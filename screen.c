@@ -37,7 +37,7 @@ static const unsigned char font[26][7] = {
     {17,17,17,21,21,21,10}, {17,17,10,4,10,17,17},
     {17,17,10,4,4,4,4}, {31,1,2,4,8,16,31},
 };
-static const unsigned char three[7] = {30,1,1,14,1,1,30};
+static const unsigned char four[7] = {2,6,10,18,31,2,2};
 static const unsigned char five[7] = {31,16,16,30,1,1,30};
 
 static void rect(unsigned x, unsigned y, unsigned w, unsigned h, uint32_t c)
@@ -51,7 +51,7 @@ static void text(unsigned x, unsigned y, const char *s, unsigned scale, uint32_t
 {
     for (; *s; ++s, x += 6 * scale) {
         const unsigned char *glyph = *s >= 'A' && *s <= 'Z' ? font[*s - 'A']
-                                   : *s == '3' ? three : *s == '5' ? five : NULL;
+                                   : *s == '4' ? four : *s == '5' ? five : NULL;
         if (!glyph)
             continue;
         for (unsigned row = 0; row < 7; ++row)
@@ -67,28 +67,34 @@ static void frame(const char *section)
     rect(0, 0, WIDTH, 56, INK);
     rect(16, 16, 4, 24, CITRUS);
     text(32, 17, "FLIP", 3, WHITE);
-    text(265, 22, "DEV3", 2, CITRUS);
+    text(265, 22, "DEV4", 2, CITRUS);
     rect(0, 56, WIDTH, 2, CITRUS);
     text(20, 72, section, 2, MUTED);
 }
 
-static void row(unsigned y, const char *label, bool active)
+static void row(unsigned y, unsigned h, const char *label, bool active)
 {
-    rect(16, y, 288, 41, active ? INK : LINE);
-    rect(17, y + 1, 286, 39, active ? CITRUS : WHITE);
+    rect(16, y, 288, h, active ? INK : LINE);
+    rect(17, y + 1, 286, h - 2, active ? CITRUS : WHITE);
     if (active) {
-        rect(17, y + 1, 5, 39, INK);
+        rect(17, y + 1, 5, h - 2, INK);
         for (unsigned i = 0; i < 6; ++i)
-            rect(29 + i, y + 15 + i, 2, 12 - i * 2, INK);
+            rect(29 + i, y + (h - 12) / 2 + i, 2, 12 - i * 2, INK);
     }
-    text(50, y + 12, label, 2, INK);
+    text(50, y + (h - 14) / 2, label, 2, INK);
 }
 
 static void render_menu(unsigned selected, bool confirming, bool proceed)
 {
-    frame(confirming ? (selected ? "SHUT DOWN" : "RESTART") : "POWER");
-    row(99, confirming ? "CANCEL" : "RESTART", confirming ? !proceed : !selected);
-    row(149, confirming ? "CONFIRM" : "SHUT DOWN", confirming ? proceed : selected);
+    frame(confirming ? (selected == 2 ? "SHUT DOWN" : "RESTART") : "SYSTEM");
+    if (confirming) {
+        row(99, 41, "CANCEL", !proceed);
+        row(149, 41, "CONFIRM", proceed);
+    } else {
+        row(93, 30, "TEST AUDIO", selected == 0);
+        row(130, 30, "RESTART", selected == 1);
+        row(167, 30, "SHUT DOWN", selected == 2);
+    }
     rect(16, 207, 288, 1, LINE);
     text(20, 218, "A SELECT", 1, INK);
     if (confirming)
@@ -193,12 +199,14 @@ bool screen_status(const char *title, const char *line)
 
 int screen_preview(const char *state, const char *path)
 {
-    if (!strcmp(state, "restart"))
+    if (!strcmp(state, "audio"))
         render_menu(0, false, false);
-    else if (!strcmp(state, "shutdown"))
+    else if (!strcmp(state, "restart"))
         render_menu(1, false, false);
+    else if (!strcmp(state, "shutdown"))
+        render_menu(2, false, false);
     else if (!strcmp(state, "confirm"))
-        render_menu(1, true, true);
+        render_menu(2, true, true);
     else
         return 2;
 

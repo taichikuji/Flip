@@ -2,7 +2,7 @@
 
 Flip is a music-first operating system in development for the original Powkiddy V90. The goal is to pick an album with the D-pad, turn the screen off, close the lid, and keep listening. Music comes first; games and Q90 support can follow.
 
-**Status:** boot, display, buttons, restart and shutdown confirmed on a physical original V90 with a 16 GB microSD through dev2. Dev3 has a [graphical power menu](POWER-MENU.md) and switches to the official MiyooCFW Beta 2 musl boot components; this new combination still needs a hardware test.
+**Status:** boot, graphics, navigation, restart and shutdown confirmed on a physical original V90 through dev3, using the official MiyooCFW Beta 2 musl boot components. Dev4 adds a [speaker and headphone test](AUDIO.md), pending hardware verification.
 
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](BUILD.md) and [upstream sources](UPSTREAM.md).
 
@@ -10,7 +10,7 @@ Build it on Linux with `./build.sh`. The script provisions its own tools without
 
 - [x] **Boot:** Flip’s own microSD image reached its Linux userspace marker on the original V90 display.
 - [x] **Power controls:** dev2’s D-pad, Restart and Shut down worked on the original V90.
-- [ ] **Graphic menu:** check the dev3 screen and the same controls on the musl-based image.
+- [x] **Graphic menu:** dev3’s framebuffer screen, Restart and Shut down worked on the musl-based image.
 - [ ] **Debug:** bring up a USB serial console in the development image. Check whether a connected Mac sees it independently of the screen test. USB is optional for boot; keep the microSD workflow usable without it.
 - [ ] **Audio:** play a WAV through the headphone jack, then try local MP3 playback with the backlight off. Check whether listening works with the lid closed, and measure battery life on hardware.
 - [ ] **Player:** add album browsing and playback resume. Keep music and saved state separate from the system. Automatic lid detection is not assumed.

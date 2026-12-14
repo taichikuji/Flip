@@ -35,19 +35,23 @@ static int keypad(void)
     return -1;
 }
 
+enum { AUDIO, RESTART, SHUTDOWN, OPTION_COUNT };
+static const char *const labels[] = {"Test audio", "Restart", "Shut down"};
+
 static void draw(unsigned selected, bool confirm, bool proceed)
 {
     if (screen_menu(selected, confirm, proceed))
         return;
-    printf("\033[2J\033[H\n  FLIP dev3\n  Power menu\n\n");
+    printf("\033[2J\033[H\n  FLIP dev4\n  Power menu\n\n");
     if (confirm) {
         printf("  %s?\n\n  %s Cancel\n  %s Confirm\n\n",
-            selected ? "Shut down" : "Restart", proceed ? " " : ">",
+            labels[selected], proceed ? " " : ">",
             proceed ? ">" : " ");
         printf("  Up/Down Move   A Select   B Back\n");
     } else {
-        printf("  %s Restart\n  %s Shut down\n\n",
-            selected ? " " : ">", selected ? ">" : " ");
+        for (unsigned option = 0; option < OPTION_COUNT; ++option)
+            printf("  %s %s\n", selected == option ? ">" : " ", labels[option]);
+        putchar('\n');
         printf("  Up/Down Move   A Select\n");
     }
     fflush(stdout);
@@ -63,7 +67,7 @@ int main(int argc, char **argv)
 
     int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad();
     if (fd < 0) {
-        puts("\033[2J\033[H\n  FLIP dev3\n\n  No keypad found. Retrying...");
+        puts("\033[2J\033[H\n  FLIP dev4\n\n  No keypad found. Retrying...");
         sleep(3);
         return 1;
     }
@@ -95,24 +99,41 @@ int main(int argc, char **argv)
             if (confirm)
                 proceed = !proceed;
             else
-                selected ^= 1;
+                selected = (selected + (event.code == KEY_UP ? OPTION_COUNT - 1 : 1))
+                           % OPTION_COUNT;
             break;
         case KEY_LEFTCTRL: // Physical B, Miyoo layout 1.
             confirm = false;
             proceed = false;
             break;
         case KEY_LEFTALT: // Physical A, Miyoo layout 1.
-            if (!confirm) {
+            if (!confirm && selected == AUDIO) {
+                if (preview) {
+                    puts("audio");
+                    close(fd);
+                    return 0;
+                }
+                if (!screen_status("AUDIO TEST", "PLAYING TONE")) {
+                    puts("  Playing test tone...");
+                    fflush(stdout);
+                }
+                const bool sent = system("/etc/flip-audio") == 0;
+                if (!screen_status("AUDIO TEST", sent ? "TONE SENT" : "CHECK AUDIO LOG")) {
+                    puts(sent ? "  Tone sent." : "  Check FLIPAUDIO.TXT.");
+                    fflush(stdout);
+                }
+                sleep(2);
+            } else if (!confirm) {
                 confirm = true;
                 proceed = false;
             } else if (!proceed) {
                 confirm = false;
             } else {
-                const char *action = selected ? "poweroff" : "reboot";
-                if (!screen_status(selected ? "SHUTTING DOWN" : "RESTARTING",
-                                   selected ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
-                    printf("\033[2J\033[H\n  FLIP dev3\n\n");
-                    puts(selected ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
+                const char *action = selected == SHUTDOWN ? "poweroff" : "reboot";
+                if (!screen_status(selected == SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
+                                   selected == SHUTDOWN ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
+                    printf("\033[2J\033[H\n  FLIP dev4\n\n");
+                    puts(selected == SHUTDOWN ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
                                   : "  Restarting...");
                     fflush(stdout);
                 }
@@ -121,7 +142,7 @@ int main(int argc, char **argv)
                     close(fd);
                     return 0;
                 }
-                if (system(selected ? "/bin/poweroff" : "/bin/reboot") == 0) {
+                if (system(selected == SHUTDOWN ? "/bin/poweroff" : "/bin/reboot") == 0) {
                     // PID 1 completes shutdown; don't let it respawn the menu.
                     for (;;)
                         pause();

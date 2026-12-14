@@ -17,18 +17,20 @@ def sync(code):
     return struct.pack("<IIHHi", 0, 0, 0, code, 0)
 
 
+select_restart = key(DOWN) + key(A)
+select_shutdown = key(UP) + key(A)
+
 cases = {
-    "restart requires confirmation": (key(A) + key(DOWN) + key(A), "reboot"),
-    "shutdown requires confirmation": (
-        key(DOWN) + key(A) + key(DOWN) + key(A), "poweroff"
-    ),
-    "A on default Cancel": (key(A) + key(A), ""),
-    "B cancels": (key(A) + key(DOWN) + key(B), ""),
+    "audio is explicit and does not request power": (key(A), "audio"),
+    "restart requires confirmation": (select_restart + key(DOWN) + key(A), "reboot"),
+    "shutdown requires confirmation": (select_shutdown + key(DOWN) + key(A), "poweroff"),
+    "A on default Cancel": (select_restart + key(A), ""),
+    "B cancels": (select_restart + key(DOWN) + key(B), ""),
     "repeats and releases ignored": (
-        key(A) + key(DOWN) + key(A, 2) + key(A, 0), ""
+        select_restart + key(DOWN) + key(A, 2) + key(A, 0), ""
     ),
     "drop before synchronization cannot confirm": (
-        key(A) + key(UP) + sync(3) + key(A) + sync(0), ""
+        select_restart + key(UP) + sync(3) + key(A) + sync(0), ""
     ),
 }
 with tempfile.TemporaryDirectory() as temp:
@@ -40,20 +42,20 @@ with tempfile.TemporaryDirectory() as temp:
             capture_output=True, text=True, check=True,
         )
         actions = [line for line in result.stdout.splitlines()
-                   if line in ("poweroff", "reboot")]
+                   if line in ("poweroff", "reboot", "audio")]
         assert actions == ([expected] if expected else []), (title, result.stdout)
-        assert "FLIP dev3" in result.stdout, (title, result.stdout)
+        assert "FLIP dev4" in result.stdout, (title, result.stdout)
         print(f"PASS: {title}")
 
     header = b"P6\n320 240\n255\n"
     active = bytes.fromhex("d9ec86")
     inactive = bytes.fromhex("faf9e9")
-    for mode, highlighted in (("restart", 0), ("shutdown", 1), ("confirm", 1)):
+    for mode, highlighted in (("audio", 0), ("restart", 1), ("shutdown", 2), ("confirm", 1)):
         frame = Path(temp, f"{mode}.ppm")
         subprocess.run([*sys.argv[1:], "--frame", mode, str(frame)], check=True)
         data = frame.read_bytes()
         assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
-        for row, y in enumerate((106, 156)):
+        for row, y in enumerate((106, 156) if mode == "confirm" else (104, 141, 178)):
             offset = len(header) + (y * 320 + 200) * 3
             assert data[offset:offset+3] == (active if row == highlighted else inactive)
         print(f"PASS: framebuffer preview {mode}")

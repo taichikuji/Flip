@@ -1,14 +1,25 @@
 #!/bin/sh
 # Temporary bring-up logging. Only touch the FAT partition on the boot card.
 boot=/run/flip-boot
+lock=/run/flip-checkpoint.lock
+tries=0
+while ! mkdir "$lock" 2>/dev/null; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 4 ] || exit 1
+    sleep 1
+done
+trap 'rmdir "$lock"' EXIT
 mkdir -p "$boot" || exit 1
 mount -t vfat -o rw,sync /dev/mmcblk0p1 "$boot" || exit 1
-trap 'umount "$boot"' EXIT
+trap 'umount "$boot"; rmdir "$lock"' EXIT
 if [ "$1" = init ]; then
-    printf 'Flip dev3: reached userspace\n' > "$boot/FLIPBOOT.TXT"
+    printf 'Flip dev4: reached userspace\n' > "$boot/FLIPBOOT.TXT"
     cat /proc/cmdline >> "$boot/FLIPBOOT.TXT"
 else
     printf '%s\n' "$1" >> "$boot/FLIPBOOT.TXT"
 fi
 dmesg > "$boot/FLIPDMESG.TXT"
+if [ -f /run/flip-audio.log ]; then
+    cat /run/flip-audio.log > "$boot/FLIPAUDIO.TXT"
+fi
 sync

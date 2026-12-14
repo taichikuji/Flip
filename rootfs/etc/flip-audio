@@ -1,0 +1,10 @@
+#!/bin/sh
+{
+    echo 'Flip dev4: test tone, 44100 Hz stereo'
+    cat /proc/asound/cards /proc/asound/pcm
+    /bin/timeout -k 2 6 /usr/bin/aplay -q -D plughw:0,0 /etc/flip-tone.wav
+} > /run/flip-audio.log 2>&1
+rc=$?
+printf 'aplay exit=%s\n' "$rc" >> /run/flip-audio.log
+/etc/flip-checkpoint "audio aplay exit=$rc"
+exit "$rc"
