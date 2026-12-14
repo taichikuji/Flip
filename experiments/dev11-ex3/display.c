@@ -62,7 +62,8 @@ static int panel_init(struct flip_display *lcd, struct gpio_desc *reset)
 		{0x2a, 4, {0, 0, 1, 0x3f}},
 		{0x2b, 4, {0, 0, 0, 0xef}},
 		{0xb2, 5, {9, 10, 0, 0x33, 0x33}},
-		{0x20, 0},
+		/* INVON restores the panel polarity without changing RGB565 data. */
+		{0x21, 0},
 		{0xc6, 1, {3}, 50},
 		{0x29, 0, {}, 50},
 		{0x2c, 0, {}, 100},
