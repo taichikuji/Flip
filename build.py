@@ -8,6 +8,7 @@ import struct
 import subprocess
 import tempfile
 from zipfile import ZipFile
+from zlib import crc32
 
 KIT = Path(__file__).resolve().parent
 SECTOR = 512
@@ -15,7 +16,7 @@ BOOT_LBA, BOOT_SECTORS, ROOT_LBA = 2048, 16384, 18432
 RELEASE_SHA = "901aa22f7c672df97cf33c2ec58d594058c64c634b4c050edbc00919453891c7"
 BUSYBOX_DEB_SHA = "f1fe993c6f6e36bef6e8bee505d04681661635c4c917e9d33b56984ebd9f9d31"
 IMG = "build image (uClibc)/miyoo-cfw-2.0.0-67298a0_uclibc-BETAv2.img"
-BOOT_FILES = ("boot.scr", "zImage", "suniv-f1c100s-miyoo.dtb")
+BOOT_FILES = ("zImage", "suniv-f1c100s-miyoo.dtb")
 
 
 def run(*args):
@@ -49,6 +50,17 @@ def entry(start, length, kind, active=False):
                        kind, chs(start + length - 1), start, length)
 
 
+def boot_script(commands):
+    # U-Boot legacy script: one component, zero terminator, then shell text.
+    data = struct.pack(">II", len(commands), 0) + commands
+    header = bytearray(struct.pack(
+        ">7I4B32s", 0x27051956, 0, 0, len(data), 0, 0, crc32(data),
+        5, 2, 6, 0, b"Flip V90 boot",
+    ))
+    struct.pack_into(">I", header, 4, crc32(header))
+    return header + data
+
+
 def build(release, busybox, out, work):
     with ZipFile(release) as archive, archive.open(IMG) as original:
         mbr = original.read(SECTOR)
@@ -76,6 +88,8 @@ def build(release, busybox, out, work):
     for filename in BOOT_FILES:
         run("mcopy", "-i", stock_boot, "::" + filename, work)
         run("mcopy", "-i", boot, work / filename, "::")
+    (work / "boot.scr").write_bytes(boot_script((KIT / "boot.cmd").read_bytes()))
+    run("mcopy", "-i", boot, work / "boot.scr", "::")
     (work / "console.cfg").write_text("CONSOLE_VARIANT=v90\n##DO_NOT_REMOVE_THIS_LINE##\n")
     run("mcopy", "-i", boot, work / "console.cfg", "::")
 
@@ -84,13 +98,13 @@ def build(release, busybox, out, work):
     run("btrfs", "restore", "-S", "--path-regex", r"^/(|lib(|/modules(|/.*)))$", stock_root, root)
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
-    for name in ("flip-init", "flip-usb-console"):
+    for name in ("flip-init", "flip-usb-console", "flip-checkpoint"):
         (root / "etc" / name).chmod(0o755)
     run("dpkg-deb", "-x", busybox, work / "deb")
     shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")
     (root / "bin/busybox").chmod(0o755)
     for name in ("sh", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
-                 "ls", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty"):
+                 "ls", "mkdir", "umount", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty"):
         (root / "bin" / name).symlink_to("busybox")
     for name in ("init", "modprobe"):
         (root / "sbin" / name).symlink_to("../bin/busybox")

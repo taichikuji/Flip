@@ -1,4 +1,4 @@
-# Build Flip dev0
+# Build Flip
 
 This creates a development SD image for the **original Powkiddy V90**. It does not flash a drive and it does not require the console.
 
@@ -19,7 +19,7 @@ cd Flip
 ./build.sh
 ```
 
-The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev0.img` in the current directory and prints its checksum. It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
+The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev1.img` in the current directory and prints its checksum. See [dev1 hardware diagnostics](DIAGNOSTICS.md) for what changed and what to collect. It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
 
 ```sh
 ./build.sh --keep-work my-flip-v90.img

@@ -7,12 +7,17 @@ mount -t tmpfs -o mode=0755 tmpfs /run
 mount -t tmpfs -o mode=1777 tmpfs /tmp
 hostname flip
 
-modprobe st7789sfb lowcurrent=1 || echo 'FLIP: could not load ST7789S'
+/etc/flip-checkpoint init
+
+modprobe st7789sfb lowcurrent=1
+panel_status=$?
+/etc/flip-checkpoint "panel modprobe exit=$panel_status"
 if [ -w /sys/class/backlight/backlight/brightness ]; then
     echo 5 > /sys/class/backlight/backlight/brightness
 fi
-printf '\n  FLIP dev0\n\n  V90: Linux booted\n  USB serial: try connecting to the host\n\n'
+printf '\n  FLIP dev1\n\n  V90: Linux booted\n  USB serial: try connecting to the host\n\n'
 if [ -c /dev/tty1 ]; then
     chvt 1 || true
-    printf '\033[2J\033[H\n  FLIP dev0\n\n  V90: Linux booted\n  USB serial: try connecting to the host\n\n' > /dev/tty1
+    printf '\033[2J\033[H\n  FLIP dev1\n\n  V90: Linux booted\n  USB serial: try connecting to the host\n\n' > /dev/tty1
 fi
+/etc/flip-checkpoint "display setup complete; starting USB"
