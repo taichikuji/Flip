@@ -17,11 +17,15 @@ def sync(code):
     return struct.pack("<IIHHi", 0, 0, 0, code, 0)
 
 
-select_restart = key(DOWN) * 3 + key(A)
-select_shutdown = key(DOWN) * 4 + key(A)
-select_usb = key(DOWN) * 2 + key(A)
+select_restart = key(DOWN) * 4 + key(A)
+select_shutdown = key(DOWN) * 5 + key(A)
+select_usb = key(DOWN) * 3 + key(A)
 
 cases = {
+    "Sound starts at 5 and has minimum and maximum bounds": (
+        key(DOWN) * 2 + key(A) + key(LEFT) * 9 + key(RIGHT) * 13 + key(B),
+        ["volume " + str(i) for i in (*range(4, -1, -1), *range(1, 11))],
+    ),
     "Display adjusts brightness in Settings and never selects off": (
         key(DOWN) + key(A) + key(LEFT) * 4 + key(RIGHT) * 6 + key(B),
         ["brightness " + str(n) for n in (2, 1, 2, 3, 4, 5)],
@@ -69,20 +73,32 @@ with tempfile.TemporaryDirectory() as temp:
             capture_output=True, text=True, check=True,
         )
         actions = [line for line in result.stdout.splitlines()
-                   if line in ("poweroff", "reboot") or line.startswith(("/etc/flip-usb ", "theme ", "brightness "))]
+                   if line in ("poweroff", "reboot") or line.startswith(("/etc/flip-usb ", "theme ", "brightness ", "volume "))]
         assert actions == (expected if isinstance(expected, list) else [expected] if expected else []), (title, result.stdout)
         assert "FLIP" in result.stdout and "Test audio" not in result.stdout, (title, result.stdout)
         print(f"PASS: {title}")
 
+    for name, sequence, expected in (
+        ("Start begins on Cancel", key(A) + key(DOWN) + key(A), []),
+        ("B cancels quick power even with Confirm selected", key(DOWN) + key(B) + key(A), []),
+        ("quick power requires a fresh confirmation", key(A, 2) + key(DOWN) + key(A), ["poweroff"]),
+    ):
+        events.write_bytes(sequence)
+        result = subprocess.run([*sys.argv[1:], "--preview-power", str(events)],
+                                capture_output=True, text=True, check=True)
+        actions = [l for l in result.stdout.splitlines() if l in ("poweroff", "reboot")]
+        assert actions == expected and "Shut down?" in result.stdout, (name, result.stdout)
+        print(f"PASS: {name}")
+
     header = b"P6\n320 240\n255\n"
     active = bytes.fromhex("d9ec86")
     inactive = bytes.fromhex("485b50")
-    for mode, highlighted in (("settings", 0), ("restart", 3), ("shutdown", 4), ("confirm", 1), ("usb", 0)):
+    for mode, highlighted in (("settings", 0), ("restart", 4), ("shutdown", 5), ("confirm", 1), ("usb", 0)):
         frame = Path(temp, f"{mode}.ppm")
         subprocess.run([*sys.argv[1:], "--frame", mode, str(frame)], check=True)
         data = frame.read_bytes()
         assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
-        for row, y in enumerate((106, 156) if mode == "confirm" else (101, 130, 159, 188) if mode == "usb" else (87, 113, 139, 165, 191)):
+        for row, y in enumerate((106, 156) if mode == "confirm" else (101, 130, 159, 188) if mode == "usb" else (85, 107, 129, 151, 173, 195)):
             offset = len(header) + (y * 320 + 290) * 3
             assert data[offset:offset+3] == (active if row == highlighted else inactive)
         print(f"PASS: framebuffer preview {mode}")

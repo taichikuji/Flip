@@ -17,7 +17,7 @@ export AR="$zig ar" RANLIB="$zig ranlib"
 make -j"${JOBS:-4}" src/libmpg123/libmpg123.la
 "$zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -dynamic -s -Wall -Wextra -Werror \
     -I"$work/alsa-dev/usr/include" -I"$work/mpg123-1.34.0/src/include" \
-    "$kit"/{screen,theme,keypad,battery}.c "$kit"/music/{main,library,player,buttons,button-menu}.c \
+    "$kit"/{screen,theme,keypad,battery}.c "$kit"/music/{main,library,player,buttons,button-menu,title}.c \
     src/libmpg123/.libs/libmpg123.a "$root/usr/lib/libasound.so.2" -lm -o "$root/bin/flip-music"
 mkdir -p "$root/usr/share/licenses/flip-music"
 cp "$work/mpg123-1.34.0/"{COPYING,AUTHORS} "$root/usr/share/licenses/flip-music/"

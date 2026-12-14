@@ -13,7 +13,7 @@
 const struct music_map music_default_map = {{
     [MUSIC_L1] = {MUSIC_PREV_TRACK, MUSIC_SEEK_BACK},
     [MUSIC_R1] = {MUSIC_NEXT_TRACK, MUSIC_SEEK_FORWARD},
-    [MUSIC_L2] = {MUSIC_NEXT_ALBUM, MUSIC_PREV_ALBUM},
+    [MUSIC_L2] = {MUSIC_SHUFFLE, MUSIC_PREV_ALBUM},
     [MUSIC_R2] = {MUSIC_PAUSE, MUSIC_NONE},
 }};
 const char *const music_key_label[] = {"L1", "R1", "L2", "R2"};

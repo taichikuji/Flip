@@ -19,7 +19,7 @@ cd Flip
 ./build.sh
 ```
 
-The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev13.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md) and [launcher checks](LAUNCHER.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow at least 4 GB of free space in the working temporary directory.
+The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev14.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md) and [launcher checks](LAUNCHER.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow at least 4 GB of free space in the working temporary directory.
 
 ```sh
 ./build.sh --keep-work my-flip-v90.img

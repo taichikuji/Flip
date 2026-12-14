@@ -13,13 +13,12 @@ frontend; we are not importing that dependency for the MP3-only app.
 | --- | --- | --- |
 | L1 | Previous track | Seek back in 5-second steps |
 | R1 | Next track | Seek forward in 5-second steps |
-| L2 | Next album | Previous album |
+| L2 | Toggle shuffle | Previous album |
 | R2 | Pause/resume | No action |
 
 Hold wins over tap. Only seek actions repeat, and releasing a hold
 never triggers the tap. The mapper allows any listed action or None in
-each slot. Shuffle defaults to a Music menu action, not a shoulder
-button. The editor uses the D-pad and A to change a selection; X
+each slot. Previously saved mappings are preserved. The editor uses the D-pad and A to change a selection; X
 restores defaults to the current draft. B saves changes atomically
 to FLIPDATA on the way back. An unchanged map isn't written. If saving
 fails, B retries, and Start goes back without applying the draft.
@@ -61,3 +60,5 @@ framebuffer layout with sample data. This does not start audio.
 
 [mpg123]: https://www.mpg123.de/
 [Apaczer's Miyoo port of GMU]: https://github.com/Apaczer/gmu/tree/daa7ec6b87619491a218c4312f01debac8d046a6
+
+Long Now Playing titles scroll after a short pause and restart on a track change. The title animation stops while the screen is off.

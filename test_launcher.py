@@ -6,7 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-LEFT, RIGHT, A, B, HOME = 105, 106, 56, 29, 97
+LEFT, RIGHT, A, B, HOME, START = 105, 106, 56, 29, 97, 28
 BIN = sys.argv[1:]
 
 
@@ -31,6 +31,14 @@ def check_launch(directory):
             ["page SETTINGS focus", "page APPS focus", "page APPS open",
              "page APPS focus", "page GAMES focus", "page GAMES open",
              "page GAMES focus", "page SETTINGS focus"],
+        ),
+        (
+            "Start opens power only on a fresh press with the screen on",
+            event(START) + event(START, 2) + event(HOME) + event(START)
+            + event(HOME) + event(RIGHT) + event(A) + event(START),
+            ["page SETTINGS focus", "power", "page SETTINGS focus",
+             "brightness 0", "brightness 3", "page APPS focus", "page APPS open",
+             "power", "page APPS focus"],
         ),
         (
             "events dropped by evdev do not act until sync",

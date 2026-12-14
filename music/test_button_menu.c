@@ -2,6 +2,7 @@
 #include "button-menu.h"
 #include "../screen.h"
 
+#undef NDEBUG
 #include <assert.h>
 #include <fcntl.h>
 #include "../keypad.h"

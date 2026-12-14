@@ -107,5 +107,7 @@ activate >>"$log" 2>&1 || {
     [ "$requested" = log ] || stop_usb >>"$log" 2>&1 || true
 }
 snapshot "$rc" >>"$log" 2>&1
-/etc/flip-checkpoint "USB $requested result=$rc"
+if [ "${FLIP_SHUTDOWN:-0}" != 1 ]; then
+    /etc/flip-checkpoint "USB $requested result=$rc"
+fi
 exit "$rc"

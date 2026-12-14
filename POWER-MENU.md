@@ -17,9 +17,12 @@ The original MiyooCFW system and applications are not copied.
    **Cancel**. Use **B** to go back without restarting.
 4. To test **Restart**, select it, move to **Confirm**, and press **A**.
    Flip should return to the menu without touching the physical switch.
-5. To test **Shut down**, select it and confirm. When the shutdown message
-   appears, give Linux at least five seconds to finish, then move the physical
-   switch to **OFF**. Switch **ON** to boot again.
+5. On builds with the shutdown completion signal, select **Shut down** and
+   confirm. Wait for the screen to go dark (or say **Safe to switch off**),
+   then move the physical switch to **OFF**. Flip shows this only after
+   FLIPDATA is unmounted and disk writes are synced. If it reports that
+   FLIPDATA was not unmounted, don't treat that as a safe-to-remove signal.
+   On dev3 through dev13 the old menu used a fixed five-second prompt.
 
 If the graphical menu does not appear, tell us the last thing on the screen
 (graphics, text menu, or bootloader). The FAT boot volume may contain

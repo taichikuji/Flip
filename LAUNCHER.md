@@ -6,6 +6,8 @@ Flip starts the built-in tools automatically. The next boot attempts Home again.
 
 - **Left/Right** highlights the Settings, Apps, or Games tile; **A** opens it.
   Use **B** to return. Settings contains the USB and power tools.
+- **Start** opens the shutdown confirmation from the launcher. **Cancel**
+  is selected first; **B** also takes you back without shutting down.
 - On Home and in the built-in tools, the **center button** turns only the
   backlight off or restores its previous level. Presses made while the screen
   is off aren't passed to the menu. Settings → Display has 20% steps; this is not suspend.

@@ -2,11 +2,11 @@
 #include "button-menu.h"
 #include "library.h"
 #include "player.h"
+#include "title.h"
 #include "../keypad.h"
 #include "../screen.h"
 #include "../theme.h"
 
-#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
@@ -31,6 +31,9 @@ static unsigned view, selected, option, random_state;
 static bool shuffle, dark, dirty = true;
 static int folder, data;
 static const char *notice;
+static char track_title[MUSIC_NAME], track_artist[34];
+static size_t title_length;
+static uint64_t title_started;
 
 static uint64_t millis(void)
 {
@@ -39,15 +42,28 @@ static uint64_t millis(void)
     return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-static void label(char *dst, size_t width, const char *src, size_t limit)
+static void read_track_labels(const struct music_track *track)
 {
-    size_t i = 0;
-    for (; i < width && i < limit && src[i]; ++i) {
-        unsigned char c = (unsigned char)src[i];
-        dst[i] = c < 128 && isalnum(c) ? (char)toupper(c) : ' ';
+    music_label(track_title, sizeof(track_title) - 1, track->name, strlen(track->name) - 4);
+    const char *album = library.albums[track->album];
+    music_label(track_artist, sizeof(track_artist) - 1, album, strlen(album));
+    mpg123_id3v1 *v1;
+    mpg123_id3v2 *v2;
+    if (mpg123_id3(player.mp3, &v1, &v2) == MPG123_OK && v2) {
+        char tagged[MUSIC_NAME];
+        if (v2->title && v2->title->p && v2->title->fill) {
+            music_label(tagged, sizeof(tagged) - 1, v2->title->p, v2->title->fill - 1);
+            if (*tagged)
+                strcpy(track_title, tagged);
+        }
+        if (v2->artist && v2->artist->p && v2->artist->fill) {
+            music_label(tagged, sizeof(track_artist) - 1, v2->artist->p, v2->artist->fill - 1);
+            if (*tagged)
+                strcpy(track_artist, tagged);
+        }
     }
-    while (i && dst[i - 1] == ' ') --i;
-    dst[i] = 0;
+    title_length = strlen(track_title);
+    title_started = millis();
 }
 
 static bool start(unsigned track)
@@ -62,6 +78,8 @@ static bool start(unsigned track)
         : folder;
     bool ok = album >= 0 && player_open(&player, album, item->name, PCM);
     if (album >= 0 && album != folder) close(album);
+    if (ok)
+        read_track_labels(item);
     view = ok ? PLAYING : LIBRARY;
     notice = ok ? NULL : "CANNOT PLAY THIS FILE";
     dirty = true;
@@ -99,7 +117,7 @@ static void action(enum music_action a)
     }
 }
 
-static void draw(void)
+static void draw(size_t offset)
 {
     char titles[3][21];
     const char *lines[3] = {NULL, NULL, NULL};
@@ -109,26 +127,15 @@ static void draw(void)
     } else if (view == LIBRARY) {
         for (unsigned i = 0; i < 3 && first + i < library.count; ++i) {
             const char *name = library.tracks[first + i].name;
-            label(titles[i], sizeof titles[i] - 1, name, strlen(name) - 4);
+            music_label(titles[i], sizeof titles[i] - 1, name, strlen(name) - 4);
             lines[i] = titles[i];
         }
         screen_music_library(lines, first, selected, library.count, notice);
     } else {
-        const struct music_track *t = &library.tracks[selected];
-        char title[18], artist[34];
-        label(title, sizeof title - 1, t->name, strlen(t->name) - 4);
-        const char *album = library.albums[t->album];
-        label(artist, sizeof artist - 1, album, strlen(album));
-        mpg123_id3v1 *v1;
-        mpg123_id3v2 *v2;
-        if (mpg123_id3(player.mp3, &v1, &v2) == MPG123_OK && v2) {
-            if (v2->title && v2->title->fill)
-                label(title, sizeof title - 1, v2->title->p, v2->title->fill - 1);
-            if (v2->artist && v2->artist->fill)
-                label(artist, sizeof artist - 1, v2->artist->p, v2->artist->fill - 1);
-        }
+        char title[TITLE_CELLS + 1];
+        music_title_window(title, track_title, offset);
         unsigned duration = player.duration > 0 ? (unsigned)(player.duration / player.rate) : 0;
-        screen_music_now(title, artist, selected, library.count,
+        screen_music_now(title, track_artist, selected, library.count,
                          (unsigned)(player_position(&player) / player.rate),
                          duration, player.paused, shuffle);
     }
@@ -154,6 +161,8 @@ static bool dim(int light, int restore)
     if (pwrite(light, value, (size_t)n, 0) != n)
         return false;
     dark = !dark;
+    if (!dark)
+        title_started = millis();
     dirty = true;
     return true;
 }
@@ -216,6 +225,7 @@ static int run(int keypad, int light, int level)
 {
     bool dropped = false;
     uint64_t refresh = 0;
+    size_t shown_offset = 0;
     for (;;) {
         uint64_t at = millis();
         if (view == PLAYING) {
@@ -239,15 +249,20 @@ static int run(int keypad, int light, int level)
                 }
             }
         }
-        if (!dark && (dirty || (view == PLAYING && !player.paused && at >= refresh))) {
-            draw();
+        bool marquee = !dark && view == PLAYING && title_length > TITLE_CELLS;
+        size_t offset = marquee && at >= title_started
+            ? music_title_offset(title_length, at - title_started) : 0;
+        if (!dark && (dirty || offset != shown_offset ||
+                      (view == PLAYING && !player.paused && at >= refresh))) {
+            draw(offset);
+            shown_offset = offset;
             refresh = at + 1000;
             dirty = false;
         }
 
         struct pollfd fds[9] = {{.fd = keypad, .events = POLLIN}};
         unsigned nfds = 1;
-        int timeout = -1;
+        int timeout = marquee ? TITLE_STEP_MS : -1;
         if (view == PLAYING && !player.paused) {
             int n = snd_pcm_poll_descriptors_count(player.pcm);
             if (n > 0 && n <= 8 && snd_pcm_poll_descriptors(player.pcm, fds + 1, (unsigned)n) == n)

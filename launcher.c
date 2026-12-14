@@ -172,7 +172,32 @@ int main(int argc, char **argv)
         }
         if (blank)
             continue;
-        if (opened) {
+        const bool quick_power = key == KEY_ENTER;
+        if (quick_power || (!opened && selected == HOME_SETTINGS && key == KEY_LEFTALT)) {
+            if (folder >= 0) {
+                close(folder);
+                folder = -1;
+            }
+            opened = false;
+            if (preview)
+                puts(quick_power ? "power" : "settings");
+            else {
+                // Don't keep a second evdev queue collecting keys during the menu.
+                close(fd);
+                fd = -1;
+                bool ok;
+                const char *entry = quick_power ? "--power-from-launcher" : "--from-launcher";
+                if (!run_system_app("/bin/flip-menu", entry, &ok) || !ok ||
+                    (fd = keypad_open()) < 0)
+                    break;
+                dropped = false;
+                screen_set_theme(theme_load());
+                max = screen_light(true);
+                level = screen_light(false);
+                if (max <= 0 || level <= 0 || level > max)
+                    max = -1;
+            }
+        } else if (opened) {
             if (key == KEY_LEFTCTRL) {
                 opened = false;
                 if (folder >= 0) {
@@ -213,38 +238,18 @@ int main(int argc, char **argv)
         } else if (key == KEY_LEFT || key == KEY_RIGHT) {
             selected = (selected + (key == KEY_LEFT ? HOME_TILE_COUNT - 1 : 1)) % HOME_TILE_COUNT;
         } else if (key == KEY_LEFTALT) {
-            if (selected == HOME_SETTINGS) {
-                if (preview)
-                    puts("settings");
-                else {
-                    // There must be no second evdev queue collecting settings input.
-                    close(fd);
-                    fd = -1;
-                    bool ok;
-                    if (!run_system_app("/bin/flip-menu", "--from-launcher", &ok) || !ok ||
-                        (fd = keypad_open()) < 0)
-                        break;
-                    dropped = false;
-                    screen_set_theme(theme_load());
-                    max = screen_light(true);
-                    level = screen_light(false);
-                    if (max <= 0 || level <= 0 || level > max)
-                        max = -1;
-                }
-            } else {
-                opened = true;
-                if (selected == HOME_APPS && !preview) {
-                    folder = open(APP_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-                    app_count = music_available ? 1 : 0;
-                    if (music_available)
-                        strcpy(apps[0], "Music");
-                    if (folder >= 0)
-                        app_count += apps_scan(folder, apps + app_count);
-                    app_index = 0;
-                    if (app_count > 0) {
-                        screen_app(apps[0], 1, app_count, charge, charging, "A RUN");
-                        continue;
-                    }
+            opened = true;
+            if (selected == HOME_APPS && !preview) {
+                folder = open(APP_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+                app_count = music_available ? 1 : 0;
+                if (music_available)
+                    strcpy(apps[0], "Music");
+                if (folder >= 0)
+                    app_count += apps_scan(folder, apps + app_count);
+                app_index = 0;
+                if (app_count > 0) {
+                    screen_app(apps[0], 1, app_count, charge, charging, "A RUN");
+                    continue;
                 }
             }
         } else {

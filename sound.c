@@ -1,0 +1,117 @@
+#include "sound.h"
+
+#include <fcntl.h>
+#include <stdio.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define MIXER "/dev/miyoo_snd"
+#define DATA_DIR "/run/flip-data"
+#define DATA_MARKER "/run/flip-data.mounted"
+#define SOUND_FILE ".flip-volume"
+
+/* Match the ioctl ABI of the pinned V90 driver. GET is a logical level,
+ * not a register read: explicitly apply the boot level even when it is 5. */
+#define MIYOO_SND_SET_VOLUME _IOWR(0x100, 0, unsigned long)
+#define MIYOO_SND_GET_VOLUME _IOWR(0x101, 0, unsigned long)
+
+static bool valid_level(int level)
+{
+    return level >= 0 && level <= SOUND_MAX;
+}
+
+static int read_level(int fd)
+{
+    unsigned long level = SOUND_MAX + 1;
+    return ioctl(fd, MIYOO_SND_GET_VOLUME, &level) == 0 && level <= SOUND_MAX
+        ? (int)level : -1;
+}
+
+int sound_level(void)
+{
+    int fd = open(MIXER, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0)
+        return -1;
+    int level = read_level(fd);
+    close(fd);
+    return level;
+}
+
+bool sound_apply(int level)
+{
+    if (!valid_level(level))
+        return false;
+    int fd = open(MIXER, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
+    if (fd < 0)
+        return false;
+    bool ok = ioctl(fd, MIYOO_SND_SET_VOLUME, (unsigned long)level) == 0 &&
+              read_level(fd) == level;
+    close(fd);
+    return ok;
+}
+
+static int data_directory(void)
+{
+    return access(DATA_MARKER, F_OK) == 0
+        ? open(DATA_DIR, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW) : -1;
+}
+
+int sound_read_at(int dir)
+{
+    int fd = openat(dir, SOUND_FILE, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0)
+        return SOUND_DEFAULT;
+    struct stat st;
+    char value[4];
+    ssize_t n = fstat(fd, &st) == 0 && S_ISREG(st.st_mode)
+        ? read(fd, value, sizeof(value)) : -1;
+    close(fd);
+    if (n == 2 && value[0] >= '0' && value[0] <= '9' && value[1] == '\n')
+        return value[0] - '0';
+    if (n == 3 && value[0] == '1' && value[1] == '0' && value[2] == '\n')
+        return SOUND_MAX;
+    return SOUND_DEFAULT;
+}
+
+int sound_saved(void)
+{
+    int dir = data_directory();
+    if (dir < 0)
+        return SOUND_DEFAULT;
+    int level = sound_read_at(dir);
+    close(dir);
+    return level;
+}
+
+bool sound_write_at(int dir, int level)
+{
+    if (!valid_level(level))
+        return false;
+    char temporary[48];
+    snprintf(temporary, sizeof(temporary), ".flip-volume.%ld.tmp", (long)getpid());
+    int fd = openat(dir, temporary, O_WRONLY | O_CLOEXEC | O_CREAT | O_EXCL, 0644);
+    if (fd < 0)
+        return false;
+    bool ok = dprintf(fd, "%d\n", level) > 0 && fsync(fd) == 0;
+    if (close(fd) < 0)
+        ok = false;
+    // Keep the last complete value even if power is lost while writing.
+    if (ok && renameat(dir, temporary, dir, SOUND_FILE) == 0) {
+        if (fsync(dir) != 0)
+            sync();
+        return true;
+    }
+    unlinkat(dir, temporary, 0);
+    return false;
+}
+
+bool sound_save(int level)
+{
+    int dir = data_directory();
+    if (dir < 0)
+        return false;
+    bool ok = sound_write_at(dir, level);
+    close(dir);
+    return ok;
+}

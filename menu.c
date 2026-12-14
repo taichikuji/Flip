@@ -1,5 +1,6 @@
 /* Settings and recovery share this binary, separately from the launcher. */
 #include "screen.h"
+#include "sound.h"
 #include "keypad.h"
 #include "theme.h"
 
@@ -13,7 +14,9 @@
 #include <string.h>
 #include <unistd.h>
 
-static const char *const labels[] = {"Theme", "Display", "USB tools", "Restart", "Shut down"};
+#define POWEROFF_MARKER "/run/flip-poweroff-requested"
+
+static const char *const labels[] = {"Theme", "Display", "Sound", "USB tools", "Restart", "Shut down"};
 
 static void draw(unsigned selected, bool confirm, bool proceed)
 {
@@ -32,6 +35,15 @@ static void draw(unsigned selected, bool confirm, bool proceed)
         printf("  Up/Down Move   A Select\n");
     }
     fflush(stdout);
+}
+
+static void draw_sound(int level, const char *status)
+{
+    if (!screen_sound(level, status)) {
+        printf("\033[2J\033[H\n  FLIP\n  Sound\n  %d of %d\n  %s\n",
+               level, SOUND_MAX, status);
+        fflush(stdout);
+    }
 }
 
 enum { USB_SERIAL, USB_FILES, USB_OFF, USB_LOG, USB_COUNT };
@@ -116,6 +128,44 @@ done:
 
 int main(int argc, char **argv)
 {
+    if (argc == 3 && !strcmp(argv[1], "--shutdown-stage")) {
+        const char *title = "SHUTTING DOWN", *line;
+        if (!strcmp(argv[2], "usb"))
+            line = "CLOSING USB";
+        else if (!strcmp(argv[2], "data"))
+            line = "UNMOUNTING SD CARD";
+        else if (!strcmp(argv[2], "sync"))
+            line = "SAVING DATA";
+        else if (!strcmp(argv[2], "ready")) {
+            title = "POWER OFF";
+            line = "SAFE TO SWITCH OFF";
+        } else if (!strcmp(argv[2], "failed"))
+            line = "SD CLEANUP NOT CONFIRMED";
+        else
+            return 2;
+        if (!screen_open() || !screen_status(title, line)) {
+            int tty = open("/dev/tty1", O_WRONLY | O_CLOEXEC);
+            if (tty >= 0) {
+                dprintf(tty, "\033[2J\033[H\n  %s\n  %s\n", title, line);
+                close(tty);
+            }
+        }
+        screen_close();
+        return 0;
+    }
+
+    if (argc == 2 && !strcmp(argv[1], "--init-audio")) {
+        // PID 1 calls this once, after FLIPDATA has been mounted if available.
+        if (!sound_apply(sound_saved())) {
+            int log = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+            if (log >= 0) {
+                dprintf(log, "<5>flip: software volume not initialized\n");
+                close(log);
+            }
+        }
+        return 0;
+    }
+
     if (argc == 2 && !strcmp(argv[1], "--welcome"))
         return welcome(NULL);
     if (argc == 3 && !strcmp(argv[1], "--preview-welcome"))
@@ -140,8 +190,10 @@ int main(int argc, char **argv)
         return !screen_setup(stage);
     }
     // Preview consumes test input records without opening hardware or running commands.
-    const bool preview = argc == 3 && strcmp(argv[1], "--preview") == 0;
-    const bool from_launcher = argc == 2 && !strcmp(argv[1], "--from-launcher");
+    const bool preview_power = argc == 3 && !strcmp(argv[1], "--preview-power");
+    const bool preview = preview_power || (argc == 3 && !strcmp(argv[1], "--preview"));
+    const bool quick_power = preview_power || (argc == 2 && !strcmp(argv[1], "--power-from-launcher"));
+    const bool from_launcher = quick_power || (argc == 2 && !strcmp(argv[1], "--from-launcher"));
     if (argc != 1 && !preview && !from_launcher)
         return 2;
 
@@ -157,12 +209,13 @@ int main(int argc, char **argv)
     screen_set_theme(saved_theme);
     if (!preview)
         screen_open();
-    unsigned selected = 0;
-    bool usb = false, choosing_theme = false, display = false;
+    unsigned selected = quick_power ? SETTING_SHUTDOWN : SETTING_THEME;
+    bool usb = false, choosing_theme = false, display = false, sound = false;
+    int volume = -1;
     int level = 0, max = 0;
     unsigned usb_choice = 0;
     const char *usb_status = "SERIAL TRUSTED HOST ONLY";
-    bool confirm = false, proceed = false, dropped = false, return_home = false;
+    bool confirm = quick_power, proceed = false, dropped = false, return_home = false;
     draw(selected, confirm, proceed);
     int hidden_level = -1;
     for (;;) {
@@ -197,6 +250,29 @@ int main(int argc, char **argv)
         }
         if (hidden_level > 0)
             continue;
+
+        if (sound) {
+            if (event.code == KEY_LEFTCTRL) {
+                sound = false;
+                draw(selected, confirm, proceed);
+            } else if (volume >= 0 && (event.code == KEY_LEFT || event.code == KEY_RIGHT)) {
+                int next = volume + (event.code == KEY_RIGHT ? 1 : -1);
+                if (next >= 0 && next <= SOUND_MAX) {
+                    if (preview || sound_apply(next)) {
+                        volume = next;
+                        if (preview)
+                            printf("volume %d\n", volume);
+                        else
+                            draw_sound(volume, sound_save(volume)
+                                ? "USE WHEEL FOR EVERYDAY VOLUME" : "NOT SAVED  CHECK FLIPDATA");
+                    } else {
+                        volume = sound_level();
+                        draw_sound(volume, "MIXER CHANGE FAILED");
+                    }
+                }
+            }
+            continue;
+        }
 
         if (display) {
             if (event.code == KEY_LEFTCTRL) {
@@ -296,7 +372,7 @@ int main(int argc, char **argv)
                            % SETTING_COUNT;
             break;
         case KEY_LEFTCTRL: // Physical B, Miyoo layout 1.
-            if (from_launcher && !confirm) {
+            if (from_launcher && (!confirm || quick_power)) {
                 return_home = true;
                 goto done;
             }
@@ -319,6 +395,13 @@ int main(int argc, char **argv)
                 screen_display(max > 0 ? level * 100 / max : -1);
                 continue;
             }
+            if (!confirm && selected == SETTING_SOUND) {
+                sound = true;
+                volume = preview ? SOUND_DEFAULT : sound_level();
+                draw_sound(volume, volume < 0
+                    ? "MIXER UNAVAILABLE" : "USE WHEEL FOR EVERYDAY VOLUME");
+                continue;
+            }
             if (!confirm && selected == SETTING_USB) {
                 usb = true;
                 draw_usb(usb_choice, usb_status);
@@ -327,13 +410,17 @@ int main(int argc, char **argv)
                 confirm = true;
                 proceed = false;
             } else if (!proceed) {
+                if (quick_power) {
+                    return_home = true;
+                    goto done;
+                }
                 confirm = false;
             } else {
                 const char *action = selected == SETTING_SHUTDOWN ? "poweroff" : "reboot";
                 if (!screen_status(selected == SETTING_SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
-                                   selected == SETTING_SHUTDOWN ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
+                                   selected == SETTING_SHUTDOWN ? "SWITCH OFF WHEN DARK" : "BACK IN A MOMENT")) {
                     printf("\033[2J\033[H\n  FLIP\n\n");
-                    puts(selected == SETTING_SHUTDOWN ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
+                    puts(selected == SETTING_SHUTDOWN ? "  Shutting down...\n  Switch OFF when the screen goes dark."
                                   : "  Restarting...");
                     fflush(stdout);
                 }
@@ -342,11 +429,19 @@ int main(int argc, char **argv)
                     close(fd);
                     return 0;
                 }
-                if (system(selected == SETTING_SHUTDOWN ? "/bin/poweroff" : "/bin/reboot") == 0) {
+                bool shutdown = selected == SETTING_SHUTDOWN;
+                // The shutdown hook also runs on reboot, so mark only actual poweroff.
+                int marker = shutdown ? open(POWEROFF_MARKER,
+                    O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600) : -1;
+                if (marker >= 0)
+                    close(marker);
+                if ((!shutdown || marker >= 0) && system(shutdown ? "/bin/poweroff" : "/bin/reboot") == 0) {
                     // PID 1 completes shutdown; don't let it respawn the menu.
                     for (;;)
                         pause();
                 }
+                if (marker >= 0)
+                    unlink(POWEROFF_MARKER);
                 if (!screen_status("POWER", "REQUEST FAILED"))
                     puts("  Couldn't request shutdown/restart.");
                 fflush(stdout);

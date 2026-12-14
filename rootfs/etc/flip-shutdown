@@ -1,0 +1,27 @@
+#!/bin/sh
+# BusyBox init runs this for both reboot and halt. Only an explicit menu
+# shutdown signals safe removal by blanking the backlight.
+set -u
+stage() {
+    [ ! -f /run/flip-poweroff-requested ] ||
+        /bin/flip-menu --shutdown-stage "$1"
+}
+
+stage usb
+# Do not remount the boot volume just to save the USB log during shutdown.
+FLIP_SHUTDOWN=1 /etc/flip-usb off || true
+stage data
+data_ok=0
+/etc/flip-data stop && data_ok=1
+stage sync
+sync_ok=0
+/bin/sync && sync_ok=1
+
+[ -f /run/flip-poweroff-requested ] || exit 0
+if [ "$data_ok" = 1 ] && [ "$sync_ok" = 1 ]; then
+    # The physical V90 switch stays on until the person moves it to OFF.
+    printf '0\n' > /sys/class/backlight/backlight/brightness ||
+        /bin/flip-menu --shutdown-stage ready
+else
+    /bin/flip-menu --shutdown-stage failed
+fi

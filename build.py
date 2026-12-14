@@ -124,7 +124,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         (root / name).mkdir(exist_ok=True)
     run("bash", KIT / "music/build.sh", music_source.resolve(), alsa_headers.resolve(),
         zig.resolve(), root, work)
-    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-data", "flip-home"):
+    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-data", "flip-home", "flip-shutdown"):
         (root / "etc" / name).chmod(0o755)
     run("dpkg-deb", "-x", busybox, work / "deb")
     shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")

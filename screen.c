@@ -1,4 +1,5 @@
 #include "screen.h"
+#include "sound.h"
 #include "theme.h"
 #include "battery.h"
 
@@ -156,11 +157,12 @@ static void render_menu(unsigned selected, bool confirming, bool proceed)
         row(99, 41, "CANCEL", !proceed);
         row(149, 41, "CONFIRM", proceed);
     } else {
-        row(78, 24, "THEME", selected == SETTING_THEME);
-        row(104, 24, "DISPLAY", selected == SETTING_DISPLAY);
-        row(130, 24, "USB TOOLS", selected == SETTING_USB);
-        row(156, 24, "RESTART", selected == SETTING_RESTART);
-        row(182, 24, "SHUT DOWN", selected == SETTING_SHUTDOWN);
+        row(77, 20, "THEME", selected == SETTING_THEME);
+        row(99, 20, "DISPLAY", selected == SETTING_DISPLAY);
+        row(121, 20, "SOUND", selected == SETTING_SOUND);
+        row(143, 20, "USB TOOLS", selected == SETTING_USB);
+        row(165, 20, "RESTART", selected == SETTING_RESTART);
+        row(187, 20, "SHUT DOWN", selected == SETTING_SHUTDOWN);
     }
     footer("A SELECT", "B BACK", "UP DOWN MOVE");
 }
@@ -390,6 +392,9 @@ static void render_launcher(unsigned selected, bool opened, int charge, bool cha
         }
         const char *label = labels[selected];
         text((WIDTH - strlen(label) * 12) / 2, 170, label, 2, CITRUS);
+        rect(123, 191, 34, 11, MUTED);
+        text(126, 193, "START", 1, WHITE);
+        text(162, 193, "POWER", 1, WHITE);
     } else {
         const char *label = labels[selected];
         text((WIDTH - strlen(label) * 12) / 2, 68, label, 2, CITRUS);
@@ -429,6 +434,29 @@ bool screen_display(int percent)
     if (!fb)
         return false;
     render_display(percent);
+    return present();
+}
+
+static void render_sound(int level, const char *status)
+{
+    frame("SOUND");
+    text(18, 84, "SOFTWARE VOLUME", 2, WHITE);
+    if (level >= 0) {
+        for (int i = 0; i < SOUND_MAX; ++i)
+            rect(18 + i * 29, 117, 23, 16, i < level ? CITRUS : MUTED);
+        char value[12];
+        snprintf(value, sizeof(value), "%d OF %d", level, SOUND_MAX);
+        text(18, 146, value, 2, CITRUS);
+    }
+    text(18, 180, status, 1, WHITE);
+    footer("B BACK", NULL, level >= 0 ? "LEFT RIGHT ADJUST" : NULL);
+}
+
+bool screen_sound(int level, const char *status)
+{
+    if (!fb)
+        return false;
+    render_sound(level, status);
     return present();
 }
 
@@ -806,6 +834,8 @@ int screen_preview(const char *state, const char *path)
         render_launcher(1, false, 4, false);
     else if (!strcmp(state, "home-games"))
         render_launcher(2, false, 4, false);
+    else if (!strcmp(state, "sound"))
+        render_sound(SOUND_DEFAULT, "USE WHEEL FOR EVERYDAY VOLUME");
     else if (!strcmp(state, "display"))
         render_display(60);
     else if (!strcmp(state, "games-empty"))
@@ -837,7 +867,7 @@ int screen_preview(const char *state, const char *path)
         screen_music_options(1, false);
     else if (!strcmp(state, "music-mapping")) {
         const char *const defaults[] = {"PREV TRACK", "BACK 5 SEC",
-            "NEXT TRACK", "FWD 5 SEC", "NEXT ALBUM", "PREV ALBUM",
+            "NEXT TRACK", "FWD 5 SEC", "SHUFFLE", "PREV ALBUM",
             "PLAY PAUSE", "NONE"};
         render_music_mapping(defaults, 3, false);
     }
