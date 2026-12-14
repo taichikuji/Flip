@@ -6,7 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-UP, DOWN, A, B = 103, 108, 56, 29
+UP, DOWN, LEFT, RIGHT, A, B = 103, 108, 105, 106, 56, 29
 
 
 def key(code, value=1):
@@ -21,7 +21,23 @@ select_restart = key(DOWN) + key(A)
 select_shutdown = key(UP) + key(A)
 
 cases = {
-    "audio is explicit and does not request power": (key(A), "audio"),
+    "opening audio does not play": (key(A), []),
+    "starts at stock 7 and adjusts both ways": (
+        key(A) + key(A) + key(RIGHT) + key(A) + key(LEFT) + key(LEFT) + key(A),
+        ["audio 7", "audio 8", "audio 6"],
+    ),
+    "bounded and retained when returning": (
+        key(A) + key(LEFT) * 12 + key(A) + key(RIGHT) * 12 + key(A)
+        + key(B) + key(A) + key(A),
+        ["audio 0", "audio 10", "audio 10"],
+    ),
+    "hold, release and dropped volume events ignored": (
+        key(A) + key(RIGHT, 2) + key(LEFT, 0) + sync(3) + key(LEFT) + sync(0) + key(A),
+        ["audio 7"],
+    ),
+    "leaving audio returns to main menu": (
+        key(A) + key(B) + select_restart + key(DOWN) + key(A), "reboot",
+    ),
     "restart requires confirmation": (select_restart + key(DOWN) + key(A), "reboot"),
     "shutdown requires confirmation": (select_shutdown + key(DOWN) + key(A), "poweroff"),
     "A on default Cancel": (select_restart + key(A), ""),
@@ -42,9 +58,9 @@ with tempfile.TemporaryDirectory() as temp:
             capture_output=True, text=True, check=True,
         )
         actions = [line for line in result.stdout.splitlines()
-                   if line in ("poweroff", "reboot", "audio")]
-        assert actions == ([expected] if expected else []), (title, result.stdout)
-        assert "FLIP dev5" in result.stdout, (title, result.stdout)
+                   if line in ("poweroff", "reboot") or line.startswith("audio ")]
+        assert actions == (expected if isinstance(expected, list) else [expected] if expected else []), (title, result.stdout)
+        assert "FLIP dev6" in result.stdout, (title, result.stdout)
         print(f"PASS: {title}")
 
     header = b"P6\n320 240\n255\n"
@@ -59,3 +75,12 @@ with tempfile.TemporaryDirectory() as temp:
             offset = len(header) + (y * 320 + 200) * 3
             assert data[offset:offset+3] == (active if row == highlighted else inactive)
         print(f"PASS: framebuffer preview {mode}")
+
+    audio_frame = Path(temp, "volume.ppm")
+    subprocess.run([*sys.argv[1:], "--frame", "audio-test", str(audio_frame)], check=True)
+    data = audio_frame.read_bytes()
+    assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
+    for step in range(10):
+        offset = len(header) + (140 * 320 + 24 + 28 * step) * 3
+        assert data[offset:offset+3] == (active if step < 7 else bytes.fromhex("c6ceba"))
+    print("PASS: framebuffer shows seven active volume steps")

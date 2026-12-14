@@ -1,6 +1,7 @@
 #!/bin/sh
 {
-    echo 'Flip dev5: test tone, 44100 Hz stereo, full digital peak'
+    echo 'Flip dev6: test tone, 44100 Hz stereo, full digital peak'
+    printf 'Miyoo mixer level verified before playback: %s of 10\n' "$1"
     cat /proc/asound/cards /proc/asound/pcm
     /bin/timeout -k 2 6 /usr/bin/aplay -q -D plughw:0,0 /etc/flip-tone.wav
 } > /run/flip-audio.log 2>&1

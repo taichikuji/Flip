@@ -2,7 +2,7 @@
 
 Flip is a music-first operating system in development for the original Powkiddy V90. The goal is to pick an album with the D-pad, turn the screen off, close the lid, and keep listening. Music comes first; games and Q90 support can follow.
 
-**Status:** boot, graphics, navigation, restart and shutdown confirmed on a physical original V90 through dev3, using the official MiyooCFW Beta 2 musl boot components. Dev4’s test tone was audible but very quiet on both physical outputs. Dev5 adds a Flip startup splash and raises the [test tone](AUDIO.md) to full digital peak, without changing mixer gain. This update needs a hardware test.
+**Status:** boot, graphics, navigation, restart and shutdown confirmed on a physical original V90 through dev3, using the official MiyooCFW Beta 2 musl boot components. Dev5’s Flip splash was confirmed on hardware, but its full-scale tone remained quiet. Dev6 adds [an adjustable software volume](AUDIO.md) to Test Audio using the Miyoo mixer. Its effect on physical output is not yet verified.
 
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](BUILD.md) and [upstream sources](UPSTREAM.md).
 

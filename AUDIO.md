@@ -1,26 +1,24 @@
-# Flip dev5: test the V90 audio outputs
+# Flip dev6: test the V90 audio outputs
 
-Dev5 keeps the musl boot stack, graphical menu and power controls tested on
-dev3. **Test audio** plays one faded, 0.75-second tone at full digital peak through the V90’s
-built-in ALSA codec. It does not play at startup or change mixer settings.
-There is no music player yet.
+Test Audio uses the same brief full-scale tone as dev5, with a separate software
+volume control. The first entry sets level 7 of 10, the setting shipped in
+MiyooCFW Beta 2 musl. Changing the software level does not turn the physical wheel.
 
-1. Flash the extracted dev5 image as described in [BUILD.md](BUILD.md).
-   Reuse the known-good 16 GB test microSD; flashing erases it.
-2. With the 3.5 mm jack empty, start with the physical volume wheel at minimum. Highlight **Test audio**, press **A**, and listen to the
-   built-in speaker. Raise the wheel gradually if needed.
-3. Turn the wheel down again before connecting/wearing wired 3.5 mm headphones.
-   Then select **Test audio** again. Note
-   whether you hear the tone in each output, and whether the speaker goes
-   silent when you plug in the headphones. Both tests use the same output
-   device; the wiring and driver decide where the sound goes.
-4. If either path is silent, shut down, turn the switch OFF and read
-   `FLIPAUDIO.TXT` from the Mac-visible **FLIPBOOT** partition. It shows the
-   ALSA devices and playback exit status for the last attempt. **Tone sent**
-   means ALSA accepted playback, not that sound was heard.
+1. With the headphone jack empty, start with the wheel at minimum.
+2. Open **Test Audio** with **A**. Press **A** again to play the tone. Raise the
+   wheel gradually on the speaker, then leave it in place while comparing.
+3. Press **Left/Right** to adjust software volume immediately, then **A** to
+   replay the same tone. **B** returns to the main menu. The level is not saved
+   across reboots. Opening the screen or changing level never plays a sound.
+4. Turn the wheel back down before connecting or wearing headphones. Compare
+   the 3.5 mm output separately; note whether plugging in headphones mutes the speaker.
 
-USB-C headphones are not supported by dev5. The inherited kernel does not
-include USB Audio Class support. Digital USB audio would also require a
-working host connection and power (see [MiyooCFW USB host notes](https://github.com/TriForceX/MiyooCFW/wiki/USB-Networking)).
-Analog audio over USB-C is not established for the original V90 and is not
-part of this test.
+If the tone is still too quiet, note which software levels you compared and
+read `FLIPAUDIO.TXT` from **FLIPBOOT** after a clean shutdown. It records the
+driver-reported level, ALSA devices and last playback result. **Tone sent**
+means ALSA accepted playback, not that the tone was audible. **Mixer unavailable**
+means Flip could not apply or read back the level; returning and reopening retries.
+
+The volume requests follow the [pinned Miyoo codec driver](https://github.com/MiyooCFW/kernel/blob/437e6d57f136f50678c2327cc9d6200b44df9a28/sound/soc/suniv/miyoo.c#L444-L478).
+USB-C headphones are not supported: the inherited kernel lacks USB Audio Class
+support, and passive analog audio over USB-C is not established for the original V90.

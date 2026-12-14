@@ -37,8 +37,13 @@ static const unsigned char font[26][7] = {
     {17,17,17,21,21,21,10}, {17,17,10,4,10,17,17},
     {17,17,10,4,4,4,4}, {31,1,2,4,8,16,31},
 };
-static const unsigned char four[7] = {2,6,10,18,31,2,2};
-static const unsigned char five[7] = {31,16,16,30,1,1,30};
+static const unsigned char digits[10][7] = {
+    {14,17,19,21,25,17,14}, {4,12,4,4,4,4,14},
+    {14,17,1,2,4,8,31},   {30,1,1,14,1,1,30},
+    {2,6,10,18,31,2,2},   {31,16,16,30,1,1,30},
+    {14,16,16,30,17,17,14}, {31,1,2,4,8,8,8},
+    {14,17,17,14,17,17,14}, {14,17,17,15,1,1,14},
+};
 
 static void rect(unsigned x, unsigned y, unsigned w, unsigned h, uint32_t c)
 {
@@ -51,7 +56,7 @@ static void text(unsigned x, unsigned y, const char *s, unsigned scale, uint32_t
 {
     for (; *s; ++s, x += 6 * scale) {
         const unsigned char *glyph = *s >= 'A' && *s <= 'Z' ? font[*s - 'A']
-                                   : *s == '4' ? four : *s == '5' ? five : NULL;
+                                   : *s >= '0' && *s <= '9' ? digits[*s - '0'] : NULL;
         if (!glyph)
             continue;
         for (unsigned row = 0; row < 7; ++row)
@@ -67,7 +72,7 @@ static void frame(const char *section)
     rect(0, 0, WIDTH, 56, INK);
     rect(16, 16, 4, 24, CITRUS);
     text(32, 17, "FLIP", 3, WHITE);
-    text(265, 22, "DEV5", 2, CITRUS);
+    text(265, 22, "DEV6", 2, CITRUS);
     rect(0, 56, WIDTH, 2, CITRUS);
     text(20, 72, section, 2, MUTED);
 }
@@ -100,6 +105,24 @@ static void render_menu(unsigned selected, bool confirming, bool proceed)
     if (confirming)
         text(112, 218, "B BACK", 1, INK);
     text(218, 218, "UP DOWN MOVE", 1, INK);
+}
+
+static void render_audio(int volume, const char *status)
+{
+    frame("TEST AUDIO");
+    if (volume >= 0) {
+        char label[32];
+        snprintf(label, sizeof(label), "VOLUME %d OF 10", volume);
+        text(20, 103, label, 2, INK);
+        text(221, 110, "STOCK 7", 1, MUTED);
+        for (int step = 0; step < 10; ++step)
+            rect(20 + 28 * step, 132, 24, 16, step < volume ? CITRUS : LINE);
+    }
+    text(20, 172, status, 2, INK);
+    rect(16, 207, 288, 1, LINE);
+    text(20, 218, "A PLAY", 1, INK);
+    text(86, 218, "B BACK", 1, INK);
+    text(194, 218, "LEFT RIGHT VOLUME", 1, INK);
 }
 
 static bool component(const struct fb_bitfield *bit)
@@ -188,6 +211,14 @@ bool screen_menu(unsigned selected, bool confirming, bool proceed)
     return present();
 }
 
+bool screen_audio(int volume, const char *status)
+{
+    if (!fb)
+        return false;
+    render_audio(volume, status);
+    return present();
+}
+
 bool screen_status(const char *title, const char *line)
 {
     if (!fb)
@@ -205,6 +236,8 @@ int screen_preview(const char *state, const char *path)
         render_menu(1, false, false);
     else if (!strcmp(state, "shutdown"))
         render_menu(2, false, false);
+    else if (!strcmp(state, "audio-test"))
+        render_audio(7, "START WITH WHEEL LOW");
     else if (!strcmp(state, "confirm"))
         render_menu(2, true, true);
     else

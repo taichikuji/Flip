@@ -42,7 +42,7 @@ static void draw(unsigned selected, bool confirm, bool proceed)
 {
     if (screen_menu(selected, confirm, proceed))
         return;
-    printf("\033[2J\033[H\n  FLIP dev5\n  Power menu\n\n");
+    printf("\033[2J\033[H\n  FLIP dev6\n  Power menu\n\n");
     if (confirm) {
         printf("  %s?\n\n  %s Cancel\n  %s Confirm\n\n",
             labels[selected], proceed ? " " : ">",
@@ -57,6 +57,37 @@ static void draw(unsigned selected, bool confirm, bool proceed)
     fflush(stdout);
 }
 
+// These are the upstream Miyoo driver’s ARM32 mixer requests.
+#define MIYOO_SND_SET_VOLUME _IOWR(0x100, 0, unsigned long)
+#define MIYOO_SND_GET_VOLUME _IOWR(0x101, 0, unsigned long)
+enum { STOCK_VOLUME = 7, MAX_VOLUME = 10 };
+
+static int read_volume(int fd)
+{
+    unsigned long level = MAX_VOLUME + 1;
+    if (fd < 0 || ioctl(fd, MIYOO_SND_GET_VOLUME, &level) < 0 || level > MAX_VOLUME)
+        return -1;
+    return (int)level;
+}
+
+static int set_volume(int fd, int requested)
+{
+    if (fd < 0 || ioctl(fd, MIYOO_SND_SET_VOLUME, (unsigned long)requested) < 0)
+        return -1;
+    return read_volume(fd) == requested ? requested : -1;
+}
+
+static void draw_audio(int volume, const char *status)
+{
+    if (screen_audio(volume, status))
+        return;
+    printf("\033[2J\033[H\n  FLIP dev6\n\n  Test audio\n");
+    if (volume >= 0)
+        printf("  Software volume %d of 10 (MiyooCFW: 7)\n", volume);
+    printf("  %s\n\n  Left/Right Volume   A Play   B Back\n", status);
+    fflush(stdout);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 4 && strcmp(argv[1], "--frame") == 0)
@@ -67,7 +98,7 @@ int main(int argc, char **argv)
 
     int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad();
     if (fd < 0) {
-        puts("\033[2J\033[H\n  FLIP dev5\n\n  No keypad found. Retrying...");
+        puts("\033[2J\033[H\n  FLIP dev6\n\n  No keypad found. Retrying...");
         sleep(3);
         return 1;
     }
@@ -75,6 +106,8 @@ int main(int argc, char **argv)
     if (!preview)
         screen_open();
     unsigned selected = 0;
+    int volume = -1, mixer = -1;
+    bool audio = false;
     bool confirm = false, proceed = false, dropped = false;
     draw(selected, confirm, proceed);
     for (;;) {
@@ -93,6 +126,46 @@ int main(int argc, char **argv)
         if (dropped || event.type != EV_KEY || event.value != 1)
             continue;
 
+        if (audio) {
+            switch (event.code) {
+            case KEY_LEFTCTRL:
+                audio = false;
+                draw(selected, confirm, proceed);
+                break;
+            case KEY_LEFT:
+            case KEY_RIGHT: {
+                if (volume < 0)
+                    break;
+                const int next = volume + (event.code == KEY_RIGHT ? 1 : -1);
+                if (next >= 0 && next <= MAX_VOLUME) {
+                    volume = preview ? next : set_volume(mixer, next);
+                    draw_audio(volume, volume < 0 ? "MIXER UNAVAILABLE" : "START WITH WHEEL LOW");
+                }
+                break;
+            }
+            case KEY_LEFTALT: {
+                if (volume < 0)
+                    break;
+                if (preview) {
+                    printf("audio %d\n", volume);
+                    break;
+                }
+                volume = read_volume(mixer);
+                if (volume < 0) {
+                    draw_audio(volume, "MIXER UNAVAILABLE");
+                    break;
+                }
+                char command[32];
+                snprintf(command, sizeof(command), "/etc/flip-audio %d", volume);
+                draw_audio(volume, "PLAYING TONE");
+                const bool sent = system(command) == 0;
+                draw_audio(volume, sent ? "TONE SENT" : "CHECK AUDIO LOG");
+                break;
+            }
+            }
+            continue;
+        }
+
         switch (event.code) {
         case KEY_UP:
         case KEY_DOWN:
@@ -108,21 +181,13 @@ int main(int argc, char **argv)
             break;
         case KEY_LEFTALT: // Physical A, Miyoo layout 1.
             if (!confirm && selected == AUDIO) {
-                if (preview) {
-                    puts("audio");
-                    close(fd);
-                    return 0;
-                }
-                if (!screen_status("AUDIO TEST", "PLAYING TONE")) {
-                    puts("  Playing test tone...");
-                    fflush(stdout);
-                }
-                const bool sent = system("/etc/flip-audio") == 0;
-                if (!screen_status("AUDIO TEST", sent ? "TONE SENT" : "CHECK AUDIO LOG")) {
-                    puts(sent ? "  Tone sent." : "  Check FLIPAUDIO.TXT.");
-                    fflush(stdout);
-                }
-                sleep(2);
+                if (!preview && mixer < 0)
+                    mixer = open("/dev/miyoo_snd", O_RDWR | O_CLOEXEC);
+                if (volume < 0)
+                    volume = preview ? STOCK_VOLUME : set_volume(mixer, STOCK_VOLUME);
+                audio = true;
+                draw_audio(volume, volume < 0 ? "MIXER UNAVAILABLE" : "START WITH WHEEL LOW");
+                continue;
             } else if (!confirm) {
                 confirm = true;
                 proceed = false;
@@ -132,7 +197,7 @@ int main(int argc, char **argv)
                 const char *action = selected == SHUTDOWN ? "poweroff" : "reboot";
                 if (!screen_status(selected == SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
                                    selected == SHUTDOWN ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
-                    printf("\033[2J\033[H\n  FLIP dev5\n\n");
+                    printf("\033[2J\033[H\n  FLIP dev6\n\n");
                     puts(selected == SHUTDOWN ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
                                   : "  Restarting...");
                     fflush(stdout);
@@ -160,6 +225,8 @@ int main(int argc, char **argv)
         }
         draw(selected, confirm, proceed);
     }
+    if (mixer >= 0)
+        close(mixer);
     screen_close();
     close(fd);
     return preview ? 0 : 1;
