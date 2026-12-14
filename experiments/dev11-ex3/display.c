@@ -57,6 +57,8 @@ static int panel_init(struct flip_display *lcd, struct gpio_desc *reset)
 	} seq[] = {
 		{0x11, 0, {}, 250},
 		{0x36, 1, {0xb0}},
+		/* COLMOD: reset defaults to 18 bpp, but DEBE sends RGB565. */
+		{0x3a, 1, {0x05}},
 		{0x2a, 4, {0, 0, 1, 0x3f}},
 		{0x2b, 4, {0, 0, 0, 0xef}},
 		{0xb2, 5, {9, 10, 0, 0x33, 0x33}},
