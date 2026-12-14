@@ -13,8 +13,7 @@
 #include <string.h>
 #include <unistd.h>
 
-enum { THEME, USB, RESTART, SHUTDOWN, OPTION_COUNT };
-static const char *const labels[] = {"Theme", "USB tools", "Restart", "Shut down"};
+static const char *const labels[] = {"Theme", "Display", "USB tools", "Restart", "Shut down"};
 
 static void draw(unsigned selected, bool confirm, bool proceed)
 {
@@ -27,7 +26,7 @@ static void draw(unsigned selected, bool confirm, bool proceed)
             proceed ? ">" : " ");
         printf("  Up/Down Move   A Select   B Back\n");
     } else {
-        for (unsigned option = 0; option < OPTION_COUNT; ++option)
+        for (unsigned option = 0; option < SETTING_COUNT; ++option)
             printf("  %s %s\n", selected == option ? ">" : " ", labels[option]);
         putchar('\n');
         printf("  Up/Down Move   A Select\n");
@@ -159,7 +158,8 @@ int main(int argc, char **argv)
     if (!preview)
         screen_open();
     unsigned selected = 0;
-    bool usb = false, choosing_theme = false;
+    bool usb = false, choosing_theme = false, display = false;
+    int level = 0, max = 0;
     unsigned usb_choice = 0;
     const char *usb_status = "SERIAL TRUSTED HOST ONLY";
     bool confirm = false, proceed = false, dropped = false, return_home = false;
@@ -197,6 +197,29 @@ int main(int argc, char **argv)
         }
         if (hidden_level > 0)
             continue;
+
+        if (display) {
+            if (event.code == KEY_LEFTCTRL) {
+                display = false;
+                draw(selected, confirm, proceed);
+            } else if (max > 0 && (event.code == KEY_LEFT || event.code == KEY_RIGHT)) {
+                int scaled = level * 5;
+                int step = event.code == KEY_RIGHT ? scaled / max + 1 : (scaled + max - 1) / max - 1;
+                if (step >= 1 && step <= 5) {
+                    int next = (max * step + 2) / 5;
+                    if (next < 1)
+                        next = 1;
+                    if (preview || screen_set_light(next)) {
+                        level = next;
+                        if (preview)
+                            printf("brightness %d\n", level);
+                        else
+                            screen_display(level * 100 / max);
+                    }
+                }
+            }
+            continue;
+        }
 
         if (choosing_theme) {
             if (event.code == KEY_LEFTALT) {
@@ -269,8 +292,8 @@ int main(int argc, char **argv)
             if (confirm)
                 proceed = !proceed;
             else
-                selected = (selected + (event.code == KEY_UP ? OPTION_COUNT - 1 : 1))
-                           % OPTION_COUNT;
+                selected = (selected + (event.code == KEY_UP ? SETTING_COUNT - 1 : 1))
+                           % SETTING_COUNT;
             break;
         case KEY_LEFTCTRL: // Physical B, Miyoo layout 1.
             if (from_launcher && !confirm) {
@@ -281,13 +304,22 @@ int main(int argc, char **argv)
             proceed = false;
             break;
         case KEY_LEFTALT: // Physical A, Miyoo layout 1.
-            if (!confirm && selected == THEME) {
+            if (!confirm && selected == SETTING_THEME) {
                 candidate = saved_theme;
                 choosing_theme = true;
                 draw_theme(candidate, saved_theme, false, preview);
                 continue;
             }
-            if (!confirm && selected == USB) {
+            if (!confirm && selected == SETTING_DISPLAY) {
+                display = true;
+                max = preview ? 5 : screen_light(true);
+                level = preview ? 3 : screen_light(false);
+                if (level <= 0 || level > max)
+                    max = -1;
+                screen_display(max > 0 ? level * 100 / max : -1);
+                continue;
+            }
+            if (!confirm && selected == SETTING_USB) {
                 usb = true;
                 draw_usb(usb_choice, usb_status);
                 continue;
@@ -297,11 +329,11 @@ int main(int argc, char **argv)
             } else if (!proceed) {
                 confirm = false;
             } else {
-                const char *action = selected == SHUTDOWN ? "poweroff" : "reboot";
-                if (!screen_status(selected == SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
-                                   selected == SHUTDOWN ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
+                const char *action = selected == SETTING_SHUTDOWN ? "poweroff" : "reboot";
+                if (!screen_status(selected == SETTING_SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
+                                   selected == SETTING_SHUTDOWN ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
                     printf("\033[2J\033[H\n  FLIP\n\n");
-                    puts(selected == SHUTDOWN ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
+                    puts(selected == SETTING_SHUTDOWN ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
                                   : "  Restarting...");
                     fflush(stdout);
                 }
@@ -310,7 +342,7 @@ int main(int argc, char **argv)
                     close(fd);
                     return 0;
                 }
-                if (system(selected == SHUTDOWN ? "/bin/poweroff" : "/bin/reboot") == 0) {
+                if (system(selected == SETTING_SHUTDOWN ? "/bin/poweroff" : "/bin/reboot") == 0) {
                     // PID 1 completes shutdown; don't let it respawn the menu.
                     for (;;)
                         pause();

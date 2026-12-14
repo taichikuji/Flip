@@ -18,7 +18,7 @@ BOOT_LBA, BOOT_SECTORS, ROOT_LBA = 2048, 16384, 18432
 RELEASE_SHA = "901aa22f7c672df97cf33c2ec58d594058c64c634b4c050edbc00919453891c7"
 BUSYBOX_DEB_SHA = "f1fe993c6f6e36bef6e8bee505d04681661635c4c917e9d33b56984ebd9f9d31"
 IMG = "build image (musl)/miyoo-cfw-2.0.0-67298a0_musl-BETAv2.img"
-BOOT_FILES = ("zImage", "suniv-f1c100s-miyoo.dtb")
+KERNEL_RELEASE = "5.15.141-miyoo-flip"
 
 
 def run(*args):
@@ -63,7 +63,12 @@ def boot_script(commands):
     return header + data
 
 
-def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, work):
+def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, kernel, work):
+    config = (kernel / "obj/.config").read_text().splitlines()
+    if "CONFIG_MULTIUSER=y" not in config:
+        raise ValueError("the kernel needs CONFIG_MULTIUSER=y for unprivileged apps")
+    if (kernel / "obj/include/config/kernel.release").read_text().strip() != KERNEL_RELEASE:
+        raise ValueError("unexpected kernel release")
     with ZipFile(release) as archive, archive.open(IMG) as original:
         mbr = original.read(SECTOR)
         if mbr[510:] != b"\x55\xaa":
@@ -87,9 +92,9 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     with boot.open("wb") as stream:
         stream.truncate(BOOT_SECTORS * SECTOR)
     run("mformat", "-i", boot, "-T", str(BOOT_SECTORS), "-v", "FLIPBOOT", "::")
-    for filename in BOOT_FILES:
-        run("mcopy", "-i", stock_boot, "::" + filename, work)
-        run("mcopy", "-i", boot, work / filename, "::")
+    run("mcopy", "-i", stock_boot, "::suniv-f1c100s-miyoo.dtb", work)
+    run("mcopy", "-i", boot, work / "suniv-f1c100s-miyoo.dtb", "::")
+    run("mcopy", "-i", boot, kernel / "obj/arch/arm/boot/zImage", "::")
     (work / "boot.scr").write_bytes(boot_script((KIT / "boot.cmd").read_bytes()))
     run("mcopy", "-i", boot, work / "boot.scr", "::")
     # The inherited U-Boot uses this fixed filename; the content is Flip's.
@@ -103,11 +108,13 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     # Import only matched modules and the small userspace programs Flip calls.
     # The upstream launcher, init scripts and partition contents are not carried over.
     stock_files = (
-        r"^/(|sbin(|/mkfs[.]fat)|lib(|/modules(|/.*)|/libc[.]so|/ld-musl-arm[.]so[.]1)"
+        r"^/(|sbin(|/mkfs[.]fat)|lib(|/libc[.]so|/ld-musl-arm[.]so[.]1)"
         r"|usr(|/bin(|/aplay)|/sbin(|/umtprd)|/lib(|/libasound[.]so[.]2(|[.]0[.]0))"
         r"|/share(|/alsa(|/.*))))$"
     )
     run("btrfs", "restore", "-S", "--path-regex", stock_files, stock_root, root)
+    shutil.copytree(kernel / "installed/lib/modules" / KERNEL_RELEASE,
+                    root / "lib/modules" / KERNEL_RELEASE, symlinks=True)
     for executable in ("usr/bin/aplay", "usr/sbin/umtprd", "sbin/mkfs.fat", "lib/libc.so"):
         (root / executable).chmod(0o755)
     for required in ("lib/ld-musl-arm.so.1", "usr/lib/libasound.so.2", "usr/share/alsa/alsa.conf"):
@@ -169,6 +176,7 @@ def main():
     parser.add_argument("music_source", type=Path)
     parser.add_argument("alsa_headers", type=Path)
     parser.add_argument("zig", type=Path)
+    parser.add_argument("kernel", type=Path)
     args = parser.parse_args()
     if args.output.exists() or args.output.is_symlink() or args.output.suffix != ".img":
         parser.error("output must be a new .img file")
@@ -176,7 +184,7 @@ def main():
     check_hash(args.busybox_deb, BUSYBOX_DEB_SHA)
     with tempfile.TemporaryDirectory(prefix="flip-", dir=args.output.parent) as tmp:
         build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, args.storage,
-              args.launcher, args.music_source, args.alsa_headers, args.zig, Path(tmp).resolve())
+              args.launcher, args.music_source, args.alsa_headers, args.zig, args.kernel.resolve(), Path(tmp).resolve())
 
 
 if __name__ == "__main__":

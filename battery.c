@@ -24,7 +24,7 @@ int battery_bars(int mv)
     // Match MiyooCFW gmenu2x/src/platform/miyoo.h's strict thresholds
     // without treating an invalid voltage as a charging indicator.
     static const int thresholds[BATTERY_BARS] = {3520, 3700, 3800, 3900, 4100};
-    if (mv < 2500 || mv > 4300)
+    if (mv < 2500 || mv > 4320)
         return -1;
     int bars = 0;
     while (bars < BATTERY_BARS && mv > thresholds[bars])

@@ -95,16 +95,48 @@ static void frame(const char *section)
     text(18, 57, section, 2, CITRUS);
 }
 
-// Keep controls in the same place across Home, Settings and first boot.
+static void face_button(unsigned x, unsigned y, const char *label, uint32_t color);
+static void music_pad(unsigned x, unsigned y, bool horizontal);
+
+static void center_button(unsigned x, unsigned y)
+{
+    face_button(x, y, "", WHITE);
+    rect(x + 6, y + 6, 3, 3, CITRUS);
+}
+
+static void hint(unsigned x, const char *label, bool right)
+{
+    if (!label)
+        return;
+    unsigned icon = 0, skip = 0;
+    if ((label[0] == 'A' || label[0] == 'B') && label[1] == ' ') {
+        icon = 20; skip = 2;
+    } else if (!strncmp(label, "UP DOWN ", 8)) {
+        icon = 24; skip = 8;
+    } else if (!strncmp(label, "LEFT RIGHT ", 11)) {
+        icon = 24; skip = 11;
+    } else if (!strncmp(label, "CENTER ", 7)) {
+        icon = 20; skip = 7;
+    }
+    if (right)
+        x -= icon + strlen(label + skip) * 6;
+    if (skip == 2) {
+        char button[] = {label[0], 0};
+        face_button(x, 215, button, label[0] == 'A' ? CITRUS : WHITE);
+    } else if (skip == 7) {
+        center_button(x, 215);
+    } else if (skip) {
+        music_pad(x, 213, skip == 11);
+    }
+    text(x + icon, 219, label + skip, 1, WHITE);
+}
+
 static void footer(const char *left, const char *middle, const char *right)
 {
     rect(12, 207, 296, 1, MUTED);
-    if (left)
-        text(14, 220, left, 1, WHITE);
-    if (middle)
-        text(112, 220, middle, 1, WHITE);
-    if (right)
-        text(306 - strlen(right) * 6, 220, right, 1, WHITE);
+    hint(14, left, false);
+    hint(112, middle, false);
+    hint(306, right, true);
 }
 
 static void row(unsigned y, unsigned h, const char *label, bool active)
@@ -119,15 +151,16 @@ static void row(unsigned y, unsigned h, const char *label, bool active)
 
 static void render_menu(unsigned selected, bool confirming, bool proceed)
 {
-    frame(confirming ? (selected == 3 ? "SHUT DOWN" : "RESTART") : "SETTINGS");
+    frame(confirming ? (selected == SETTING_SHUTDOWN ? "SHUT DOWN" : "RESTART") : "SETTINGS");
     if (confirming) {
         row(99, 41, "CANCEL", !proceed);
         row(149, 41, "CONFIRM", proceed);
     } else {
-        row(90, 26, "THEME", selected == 0);
-        row(119, 26, "USB TOOLS", selected == 1);
-        row(148, 26, "RESTART", selected == 2);
-        row(177, 26, "SHUT DOWN", selected == 3);
+        row(78, 24, "THEME", selected == SETTING_THEME);
+        row(104, 24, "DISPLAY", selected == SETTING_DISPLAY);
+        row(130, 24, "USB TOOLS", selected == SETTING_USB);
+        row(156, 24, "RESTART", selected == SETTING_RESTART);
+        row(182, 24, "SHUT DOWN", selected == SETTING_SHUTDOWN);
     }
     footer("A SELECT", "B BACK", "UP DOWN MOVE");
 }
@@ -269,12 +302,42 @@ bool screen_theme(unsigned selected, unsigned saved, bool save_failed)
     return present();
 }
 
-// Deliberate pixel silhouettes, legible at the V90's native resolution.
-static const unsigned char icons[3][9] = {
-    {0x08,0x2a,0x3e,0x63,0xe3,0x63,0x3e,0x2a,0x08}, // gear
-    {0x00,0x7f,0x41,0x49,0x55,0x41,0x7f,0x08,0x1c}, // display
-    {0x00,0x77,0x55,0x77,0x00,0x77,0x55,0x77,0x00}, // apps
+// Original pixel masks: one ink (#) with details cut out (.).
+enum { ICON_W = 15, ICON_H = 13 };
+static const char icons[HOME_TILE_COUNT][ICON_H][ICON_W + 1] = {
+    [HOME_SETTINGS] = {
+        "......###......",
+        "......###......",
+        "..##.#####.##..",
+        "..###########..",
+        "...###...###...",
+        "..###.....###..",
+        "#####.....#####",
+        "..###.....###..",
+        "...###...###...",
+        "..###########..",
+        "..##.#####.##..",
+        "......###......",
+        "......###......",
+    },
+    [HOME_GAMES] = {
+        "...............",
+        "...###...###...",
+        "..###########..",
+        "..###########..",
+        ".#############.",
+        ".###.#####.###.",
+        ".##...###.#.##.",
+        "####.#####.####",
+        "#####.....#####",
+        "#####.....#####",
+        ".###.......###.",
+        "..#.........#..",
+        "...............",
+    },
 };
+// Preserve the original four squares at their original sizes.
+static const unsigned char apps_icon[] = {0, 0x77, 0x55, 0x77, 0, 0x77, 0x55, 0x77, 0};
 static void battery_icon(int bars, bool charging)
 {
     rect(265, 16, 34, 13, WHITE);
@@ -296,50 +359,76 @@ static void battery_icon(int bars, bool charging)
     }
 }
 
-static void render_launcher(unsigned selected, bool opened, int percent, int charge, bool charging)
+static void render_launcher(unsigned selected, bool opened, int charge, bool charging)
 {
-    static const char *const labels[] = {"SETTINGS", "DISPLAY", "APPS"};
+    static const char *const labels[] = {"SETTINGS", "APPS", "GAMES"};
     flip_header();
     battery_icon(charge, charging);
     if (!opened) {
         for (unsigned tile = 0; tile < 3; ++tile) {
-            unsigned size = tile == selected ? 4 : 3;
+            unsigned size = tile == selected ? 3 : 2;
             unsigned x = 56 + tile * 104, y = 110;
             unsigned tile_width = tile == selected ? 86 : 68;
             rect(x - tile_width / 2, y - tile_width / 2, tile_width, tile_width,
                 tile == selected ? CITRUS : MUTED);
-            for (unsigned row = 0; row < 9; ++row)
-                for (unsigned col = 0; col < 7; ++col)
-                    if (icons[tile][row] & (1u << (6 - col)))
-                        rect(x - 3 * size + col * size, y - 4 * size + row * size,
-                            size, size, tile == selected ? INK : WHITE);
+            uint32_t ink = tile == selected ? INK : WHITE;
+            if (tile == HOME_APPS) {
+                unsigned step = tile == selected ? 4 : 3;
+                for (unsigned row = 0; row < sizeof(apps_icon); ++row)
+                    for (unsigned col = 0; col < 7; ++col)
+                        if (apps_icon[row] & (1u << (6 - col)))
+                            rect(x - 3 * step + col * step, y - 4 * step + row * step,
+                                 step, step, ink);
+                continue;
+            }
+            for (unsigned row = 0; row < ICON_H; ++row)
+                for (unsigned col = 0; col < ICON_W; ++col) {
+                    if (icons[tile][row][col] == '#')
+                        rect(x - ICON_W * size / 2 + col * size,
+                             y - ICON_H * size / 2 + row * size, size, size, ink);
+                }
         }
         const char *label = labels[selected];
         text((WIDTH - strlen(label) * 12) / 2, 170, label, 2, CITRUS);
     } else {
         const char *label = labels[selected];
         text((WIDTH - strlen(label) * 12) / 2, 68, label, 2, CITRUS);
-        if (selected == 1 && percent >= 0) {
-            for (unsigned i = 0; i < 5; ++i)
-                rect(62 + i * 40, 115, 36, 16,
-                    (i + 1) * 20 <= (unsigned)percent + 3 ? CITRUS : MUTED);
-            char description[32];
-            snprintf(description, sizeof(description), "LEVEL %d OF 100", percent);
-            text((WIDTH - strlen(description) * 6) / 2, 145, description, 1, WHITE);
-        } else {
-            const char *line = selected == 1 ? "BACKLIGHT UNAVAILABLE" : "NO APPS INSTALLED";
-            text((WIDTH - strlen(line) * 12) / 2, 116, line, 2, WHITE);
-        }
+        const char *line = selected == HOME_GAMES ? "NO GAMES YET" : "NO APPS INSTALLED";
+        text((WIDTH - strlen(line) * 12) / 2, 116, line, 2, WHITE);
     }
-    footer(opened ? "B BACK" : "A OPEN", NULL,
-           opened && selected == 1 ? "LEFT RIGHT ADJUST" : "CENTER SCREEN ON OFF");
+    footer(opened ? "B BACK" : "A OPEN", opened ? NULL : "LEFT RIGHT BROWSE",
+           opened ? NULL : "CENTER SCREEN ON OFF");
 }
 
-bool screen_launcher(unsigned selected, bool opened, int percent, int charge, bool charging)
+bool screen_launcher(unsigned selected, bool opened, int charge, bool charging)
 {
     if (!fb)
         return false;
-    render_launcher(selected, opened, percent, charge, charging);
+    render_launcher(selected, opened, charge, charging);
+    return present();
+}
+
+static void render_display(int percent)
+{
+    frame("DISPLAY");
+    if (percent >= 0) {
+        for (unsigned i = 0; i < 5; ++i)
+            rect(62 + i * 40, 115, 36, 16,
+                (i + 1) * 20 <= (unsigned)percent + 3 ? CITRUS : MUTED);
+        char description[32];
+        snprintf(description, sizeof(description), "LEVEL %d OF 100", percent);
+        text((WIDTH - strlen(description) * 6) / 2, 145, description, 1, WHITE);
+    } else {
+        text(32, 116, "BACKLIGHT UNAVAILABLE", 2, WHITE);
+    }
+    footer("B BACK", NULL, "LEFT RIGHT ADJUST");
+}
+
+bool screen_display(int percent)
+{
+    if (!fb)
+        return false;
+    render_display(percent);
     return present();
 }
 
@@ -370,7 +459,7 @@ void screen_app(const char *name, size_t index, size_t count,
 {
     if (!fb)
         return;
-    render_launcher(2, true, -1, charge, charging);
+    render_launcher(HOME_APPS, true, charge, charging);
     rect(12, 104, 296, 96, INK);
     char label[32], position[24];
     size_t len = strlen(name);
@@ -443,18 +532,23 @@ static void render_welcome(unsigned page)
         welcome_handheld();
         break;
     case 1:
-        text(18, 94, "D PAD    CHOOSE A TILE", 2, WHITE);
-        text(18, 122, "A OPEN   B GO BACK", 2, WHITE);
-        text(18, 150, "CENTER   SCREEN ON OFF", 2, WHITE);
+        music_pad(18, 90, true);
+        text(46, 94, "CHOOSE A TILE", 2, WHITE);
+        face_button(20, 121, "A", CITRUS);
+        text(46, 122, "OPEN", 2, WHITE);
+        face_button(138, 121, "B", WHITE);
+        text(163, 122, "GO BACK", 2, WHITE);
+        center_button(20, 149);
+        text(46, 150, "SCREEN ON OFF", 2, WHITE);
         text(18, 178, "THE V90 STAYS ON WHEN THE SCREEN IS OFF", 1, CITRUS);
         break;
     case 2:
         text(18, 94, "SETTINGS", 2, CITRUS);
-        text(139, 98, "USB AND POWER TOOLS", 1, WHITE);
-        text(18, 126, "DISPLAY", 2, CITRUS);
-        text(139, 130, "ADJUST BRIGHTNESS", 1, WHITE);
-        text(18, 158, "APPS", 2, CITRUS);
-        text(139, 162, "RUN YOUR SD CARD SHORTCUTS", 1, WHITE);
+        text(139, 98, "DISPLAY, USB AND POWER", 1, WHITE);
+        text(18, 126, "APPS", 2, CITRUS);
+        text(139, 130, "MUSIC AND SHORTCUTS", 1, WHITE);
+        text(18, 158, "GAMES", 2, CITRUS);
+        text(139, 162, "EMPTY FOR NOW", 1, WHITE);
         break;
     case 3:
         text(18, 91, "MAKE ROOM FOR FILES", 2, WHITE);
@@ -695,21 +789,27 @@ int screen_preview(const char *state, const char *path)
     if (!strcmp(state, "settings"))
         render_menu(0, false, false);
     else if (!strcmp(state, "restart"))
-        render_menu(2, false, false);
+        render_menu(SETTING_RESTART, false, false);
     else if (!strcmp(state, "shutdown"))
-        render_menu(3, false, false);
+        render_menu(SETTING_SHUTDOWN, false, false);
     else if (!strcmp(state, "usb"))
         render_usb(0, "SERIAL TRUSTED HOST ONLY");
     else if (!strcmp(state, "home"))
-        render_launcher(0, false, 60, 4, false);
+        render_launcher(0, false, 4, false);
     else if (!strcmp(state, "home-empty"))
-        render_launcher(0, false, 60, 0, false);
+        render_launcher(0, false, 0, false);
     else if (!strcmp(state, "home-unknown"))
-        render_launcher(0, false, 60, -1, false);
+        render_launcher(0, false, -1, false);
     else if (!strcmp(state, "home-charging"))
-        render_launcher(0, false, 60, 4, true);
-    else if (!strcmp(state, "home-display"))
-        render_launcher(1, true, 60, -1, false);
+        render_launcher(0, false, 4, true);
+    else if (!strcmp(state, "home-apps"))
+        render_launcher(1, false, 4, false);
+    else if (!strcmp(state, "home-games"))
+        render_launcher(2, false, 4, false);
+    else if (!strcmp(state, "display"))
+        render_display(60);
+    else if (!strcmp(state, "games-empty"))
+        render_launcher(HOME_GAMES, true, 4, false);
     else if (!strncmp(state, "welcome-", 8) && strlen(state) == 9 &&
              state[8] >= '1' && state[8] - '1' < WELCOME_PAGES)
         render_welcome((unsigned)(state[8] - '1'));
@@ -721,7 +821,7 @@ int screen_preview(const char *state, const char *path)
         render_theme((unsigned)theme_find(state + 6), 0, false);
     else if (!strncmp(state, "home-", 5) && theme_find(state + 5) >= 0) {
         screen_set_theme((unsigned)theme_find(state + 5));
-        render_launcher(0, false, 60, 4, false);
+        render_launcher(0, false, 4, false);
     }
     else if (!strcmp(state, "setup-before-restart"))
         render_setup(SETUP_FORMAT_BEFORE);
@@ -742,7 +842,7 @@ int screen_preview(const char *state, const char *path)
         render_music_mapping(defaults, 3, false);
     }
     else if (!strcmp(state, "confirm"))
-        render_menu(3, true, true);
+        render_menu(SETTING_SHUTDOWN, true, true);
     else
         return 2;
 

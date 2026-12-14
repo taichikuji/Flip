@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Build the matching V90 kernel and modules without changing the bootloader/DTB.
+set -euo pipefail
+archive=$(realpath "$1")
+toolchain=$(realpath "$2")
+work=$(realpath -m "$3")
+mkdir -p "$work/obj" "$work/toolchain"
+tar -xf "$archive" -C "$work"
+tar -xf "$toolchain" -C "$work/toolchain"
+src="$work/kernel-437e6d57f136f50678c2327cc9d6200b44df9a28"
+export ARCH=arm CROSS_COMPILE="$work/toolchain/gcc-14.2.0-nolibc/arm-linux-gnueabi/bin/arm-linux-gnueabi-"
+export KBUILD_BUILD_TIMESTAMP='2025-11-30 00:00:00 UTC'
+export KBUILD_BUILD_USER=flip KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
+make -C "$src" O="$work/obj" miyoo_defconfig
+# The upstream single-user build cannot drop privileges from root.
+"$src/scripts/config" --file "$work/obj/.config" --enable MULTIUSER --set-str LOCALVERSION '-miyoo-flip'
+make -C "$src" O="$work/obj" olddefconfig
+make -C "$src" O="$work/obj" -j"${JOBS:-8}" zImage modules
+make -C "$src" O="$work/obj" INSTALL_MOD_PATH="$work/installed" INSTALL_MOD_STRIP=1 modules_install
+rm -f -- "$work/installed/lib/modules/5.15.141-miyoo-flip/"{build,source}

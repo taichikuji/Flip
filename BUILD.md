@@ -8,7 +8,7 @@ Run this on an x86-64 Linux host (tested on Debian 13). The host needs Bash, Pyt
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y ca-certificates curl python3 dpkg coreutils tar xz-utils bzip2 make
+sudo apt-get install -y ca-certificates curl python3 dpkg coreutils tar xz-utils bzip2 make gcc flex bison bc kmod
 ```
 
 From a fresh checkout:
@@ -19,7 +19,7 @@ cd Flip
 ./build.sh
 ```
 
-The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev12.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md) and [launcher checks](LAUNCHER.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
+The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev13.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md) and [launcher checks](LAUNCHER.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow at least 4 GB of free space in the working temporary directory.
 
 ```sh
 ./build.sh --keep-work my-flip-v90.img

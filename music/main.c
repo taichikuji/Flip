@@ -288,18 +288,26 @@ int main(void)
 {
     screen_set_theme(theme_load());
     int keypad = keypad_open();
-    if (keypad < 0 || !screen_open())
-        return 1;
+    // The launcher records distinct startup failures in the kernel log.
+    if (keypad < 0)
+        return 10;
+    if (!screen_open())
+        return 11;
     int level = screen_light(false), light = open(BRIGHTNESS, O_WRONLY | O_CLOEXEC);
 
     /* Open only device handles needed by the UI before dropping privileges.
      * Music files and their metadata are never decoded as root. */
     const uid_t music_uid = 1001;
     if (setgroups(0, NULL) || setgid(music_uid) || setuid(music_uid) ||
-        geteuid() != music_uid || prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) ||
-        setenv("HOME", "/", 1) || mpg123_init() != MPG123_OK) {
+        getuid() != music_uid || geteuid() != music_uid ||
+        getgid() != music_uid || getegid() != music_uid ||
+        prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)) {
         screen_close();
-        return 1;
+        return 12;
+    }
+    if (setenv("HOME", "/", 1) || mpg123_init() != MPG123_OK) {
+        screen_close();
+        return 13;
     }
     player.fd = -1;
     random_state = (unsigned)millis();

@@ -73,6 +73,7 @@ int app_run(int folder, const char *name)
         const uid_t app_uid = 1000;
         if (fchdir(folder) || setgroups(0, NULL) || setgid(app_uid) ||
             setuid(app_uid) || getuid() != app_uid || geteuid() != app_uid ||
+            getgid() != app_uid || getegid() != app_uid ||
             prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || dup2(fd, STDIN_FILENO) < 0)
             _exit(126);
         if (fd != STDIN_FILENO)

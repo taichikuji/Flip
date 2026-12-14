@@ -28,8 +28,8 @@ int main(int argc, char **argv)
         assert(battery_bars(thresholds[i]) == (int)i);
         assert(battery_bars(thresholds[i] + 1) == (int)i + 1);
     }
-    assert(battery_bars(2499) == -1 && battery_bars(4301) == -1);
-    assert(battery_bars(3960) == 4 && battery_bars(4140) == 5);
+    assert(battery_bars(2499) == -1 && battery_bars(4321) == -1);
+    assert(battery_bars(3960) == 4 && battery_bars(4140) == 5 && battery_bars(4320) == 5);
     struct battery_filter filter = {0};
     assert(battery_smooth(&filter, 3960) == 4);
     assert(battery_smooth(&filter, 4140) == 4); // isolated higher reading

@@ -25,14 +25,12 @@ def check_launch(directory):
              "settings", "page SETTINGS focus"],
         ),
         (
-            "brightness steps do not include off; B returns to home",
-            event(RIGHT) + event(A) + event(LEFT) * 4 + event(RIGHT) * 6 + event(B),
-            ["page SETTINGS focus", "page DISPLAY focus", "page DISPLAY open",
-             "brightness 2", "page DISPLAY open", "brightness 1", "page DISPLAY open",
-             "page DISPLAY open", "page DISPLAY open", "brightness 2", "page DISPLAY open",
-             "brightness 3", "page DISPLAY open", "brightness 4", "page DISPLAY open",
-             "brightness 5", "page DISPLAY open", "page DISPLAY open", "page DISPLAY open",
-             "page DISPLAY focus"],
+            "Home orders Settings, Apps, Games and leaves Games empty",
+            event(RIGHT) + event(A) + event(B) + event(RIGHT) + event(A)
+            + event(A) + event(B) + event(RIGHT),
+            ["page SETTINGS focus", "page APPS focus", "page APPS open",
+             "page APPS focus", "page GAMES focus", "page GAMES open",
+             "page GAMES focus", "page SETTINGS focus"],
         ),
         (
             "events dropped by evdev do not act until sync",
@@ -57,6 +55,18 @@ def check_launch(directory):
         pos = len(header) + (y * 320 + x) * 3
         return pixels[pos:pos + 3]
 
+    # Each tile gets exactly its background and one ink, selected or not.
+    for state, selected in (("home", 0), ("home-apps", 1), ("home-games", 2)):
+        subprocess.run([*BIN, "--frame", state, str(frame)], check=True)
+        pixels = frame.read_bytes()
+        for tile, center in enumerate((56, 160, 264)):
+            expected = {"d9ec86", "182720"} if tile == selected else {"485b50", "faf9e9"}
+            colors = {pixel(x, y).hex() for y in range(90, 130)
+                      for x in range(center - 24, center + 25)}
+            assert colors == expected, (state, tile, colors)
+    subprocess.run([*BIN, "--frame", "home", str(frame)], check=True)
+    pixels = frame.read_bytes()
+    print("PASS: icons use exactly two colors in each tile")
     assert pixel(20, 90) == bytes.fromhex("d9ec86")
     assert pixel(130, 90) == bytes.fromhex("485b50")
     for i in range(5):

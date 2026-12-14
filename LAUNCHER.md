@@ -1,14 +1,14 @@
-# Flip dev9 launcher (development)
+# Flip launcher (development)
 
 Flip ships two separate binaries: the home screen and the built-in tools.
 Normal boot goes directly to Home. If the launcher is missing or fails,
 Flip starts the built-in tools automatically. The next boot attempts Home again.
 
-- **Left/Right** highlights the Settings, Display, or Apps tile; **A** opens it.
+- **Left/Right** highlights the Settings, Apps, or Games tile; **A** opens it.
   Use **B** to return. Settings contains the USB and power tools.
 - On Home and in the built-in tools, the **center button** turns only the
   backlight off or restores its previous level. Presses made while the screen
-  is off aren't passed to the menu. Display has 20% steps; this is not suspend.
+  is off aren't passed to the menu. Settings → Display has 20% steps; this is not suspend.
   The shortcut does not take over while a third-party app owns input.
 - The battery has **five bars**, not a percentage. Flip uses
   [MiyooCFW's voltage bands](https://github.com/MiyooCFW/gmenu2x/blob/master/src/platform/miyoo.h)
@@ -59,3 +59,12 @@ From the same source revision, cross-build the binaries and run
 `python3 test_launcher.py qemu-arm -cpu arm926 /path/to/flip-launcher`.
 It covers menu navigation, blank/wake input, image output and recovery entry
 logic. Actual panel backlight, charging status, and SD boot require a V90.
+
+
+## Privileged debugging
+
+Shortcuts under FLIPDATA always run as UID/GID 1000. Editable SD card
+files cannot request root, including with `debug=true` or `root=true`.
+Music drops to UID/GID 1001 before opening the media library; it aborts
+if it cannot drop privileges. Use the explicitly enabled [USB serial
+console](USB.md) for trusted root diagnostics.

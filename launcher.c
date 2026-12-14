@@ -14,9 +14,7 @@
 #include <time.h>
 #include <unistd.h>
 
-enum { SETTINGS, DISPLAY, APPS, TILE_COUNT };
-static const char *const names[] = {"SETTINGS", "DISPLAY", "APPS"};
-enum { BRIGHTNESS_STEP = 20 };
+static const char *const names[] = {"SETTINGS", "APPS", "GAMES"};
 
 static long long now_ms(void)
 {
@@ -66,15 +64,13 @@ static bool write_level(int value, bool preview)
     return true;
 }
 
-static void draw(unsigned selected, bool opened, int level, int max,
-                 int charge, bool charging, bool preview)
+static void draw(unsigned selected, bool opened, int charge, bool charging, bool preview)
 {
-    int percent = max > 0 ? (level * 100 + max / 2) / max : -1;
     if (preview) {
         printf("page %s %s\n", names[selected], opened ? "open" : "focus");
         return;
     }
-    screen_launcher(selected, opened, percent, charge, charging);
+    screen_launcher(selected, opened, charge, charging);
 }
 
 static bool run_system_app(const char *path, const char *arg, bool *ok)
@@ -96,6 +92,16 @@ static bool run_system_app(const char *path, const char *arg, bool *ok)
         result = waitpid(pid, &status, 0);
     } while (result < 0 && errno == EINTR);
     *ok = result == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    if (!*ok && result == pid) {
+        int log = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
+        if (log >= 0) {
+            if (WIFEXITED(status))
+                dprintf(log, "<6>flip: %s exited with status %d\n", path, WEXITSTATUS(status));
+            else if (WIFSIGNALED(status))
+                dprintf(log, "<6>flip: %s killed by signal %d\n", path, WTERMSIG(status));
+            close(log);
+        }
+    }
     return screen_open();
 }
 
@@ -118,7 +124,7 @@ int main(int argc, char **argv)
     }
 
     bool dropped = false;
-    unsigned selected = SETTINGS;
+    unsigned selected = HOME_SETTINGS;
     int max = preview ? 5 : screen_light(true);
     int level = preview ? 3 : screen_light(false);
     if (max <= 0 || level <= 0 || level > max)
@@ -131,7 +137,7 @@ int main(int argc, char **argv)
     struct battery_filter battery = {0};
     int charge = preview ? -1 : battery_smooth(&battery, battery_mv());
     bool charging = !preview && battery_charging();
-    draw(selected, opened, level, max, charge, charging, preview);
+    draw(selected, opened, charge, charging, preview);
     long long refresh = preview ? -1 : now_ms() + 10000;
     for (;;) {
         int key = key_press(fd, &dropped, refresh);
@@ -141,8 +147,8 @@ int main(int argc, char **argv)
             int next = battery_smooth(&battery, battery_mv());
             bool plugged = battery_charging();
             if ((next != charge || plugged != charging) && !blank &&
-                !(opened && selected == APPS && app_count > 0))
-                draw(selected, opened, level, max, next, plugged, false);
+                !(opened && selected == HOME_APPS && app_count > 0))
+                draw(selected, opened, next, plugged, false);
             charge = next;
             charging = plugged;
             refresh = now_ms() + 10000;
@@ -156,10 +162,10 @@ int main(int argc, char **argv)
             if (max > 0 && write_level(blank ? level : 0, preview)) {
                 blank = !blank;
                 if (!blank && !preview) {
-                    if (opened && selected == APPS && app_count > 0)
+                    if (opened && selected == HOME_APPS && app_count > 0)
                         screen_app(apps[app_index], app_index + 1, app_count, charge, charging, "A RUN");
                     else
-                        draw(selected, opened, level, max, charge, charging, false);
+                        draw(selected, opened, charge, charging, false);
                 }
             }
             continue;
@@ -173,7 +179,7 @@ int main(int argc, char **argv)
                     close(folder);
                     folder = -1;
                 }
-            } else if (selected == APPS && app_count > 0) {
+            } else if (selected == HOME_APPS && app_count > 0) {
                 if (key == KEY_LEFT || key == KEY_RIGHT) {
                     app_index = (app_index + (key == KEY_LEFT ? app_count - 1 : 1)) % app_count;
                     screen_app(apps[app_index], app_index + 1, app_count, charge, charging, "A RUN");
@@ -201,24 +207,13 @@ int main(int argc, char **argv)
                 screen_app(apps[app_index], app_index + 1, app_count, charge, charging,
                            failed ? "APP FAILED" : "APP FINISHED");
                 continue;
-            } else if (selected == DISPLAY && max > 0 && (key == KEY_LEFT || key == KEY_RIGHT)) {
-                const int scaled = level * (100 / BRIGHTNESS_STEP);
-                // Between steps, move to the next step in the requested direction.
-                int step = key == KEY_RIGHT ? scaled / max + 1 : (scaled + max - 1) / max - 1;
-                if (step >= 1 && step <= 100 / BRIGHTNESS_STEP) {
-                    int next = (max * step * BRIGHTNESS_STEP + 50) / 100;
-                    if (next < 1)
-                        next = 1;
-                    if (write_level(next, preview))
-                        level = next;
-                }
             } else {
                 continue;
             }
         } else if (key == KEY_LEFT || key == KEY_RIGHT) {
-            selected = (selected + (key == KEY_LEFT ? TILE_COUNT - 1 : 1)) % TILE_COUNT;
+            selected = (selected + (key == KEY_LEFT ? HOME_TILE_COUNT - 1 : 1)) % HOME_TILE_COUNT;
         } else if (key == KEY_LEFTALT) {
-            if (selected == SETTINGS) {
+            if (selected == HOME_SETTINGS) {
                 if (preview)
                     puts("settings");
                 else {
@@ -231,10 +226,14 @@ int main(int argc, char **argv)
                         break;
                     dropped = false;
                     screen_set_theme(theme_load());
+                    max = screen_light(true);
+                    level = screen_light(false);
+                    if (max <= 0 || level <= 0 || level > max)
+                        max = -1;
                 }
             } else {
                 opened = true;
-                if (selected == APPS && !preview) {
+                if (selected == HOME_APPS && !preview) {
                     folder = open(APP_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
                     app_count = music_available ? 1 : 0;
                     if (music_available)
@@ -251,7 +250,7 @@ int main(int argc, char **argv)
         } else {
             continue;
         }
-        draw(selected, opened, level, max, charge, charging, preview);
+        draw(selected, opened, charge, charging, preview);
     }
     if (folder >= 0)
         close(folder);
