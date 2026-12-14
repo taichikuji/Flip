@@ -1,3 +1,4 @@
+/* First-boot storage allocator. Only edits the third MBR entry on a marked Flip card. */
 #define _POSIX_C_SOURCE 200809L
 #include <fcntl.h>
 #include <inttypes.h>
@@ -13,6 +14,7 @@
 enum { SECTOR = 512, TABLE = 446, BOOT_LEN = 16384, ROOT_START = 18432,
        ROOT_LEN = 262144, DATA_START = ROOT_START + ROOT_LEN,
        MIN_DATA = 131072, PENDING = 0xda, FAT32_LBA = 0x0c };
+// Coupled to build.py’s MBR signature; a previous Flip release is not a blank installer.
 static const char marker[] = "FLP8";
 static const unsigned char blank[SECTOR];
 
@@ -120,6 +122,8 @@ static bool run(const char *action, const char *path, bool fixture)
          !extent(p, 0, FAT32_LBA, DATA_START, length)) ||
         pread(fd, fat, SECTOR, data_off) != SECTOR)
         goto done;
+    // A recognized pending filesystem can be mounted after an interrupted setup.
+    // A finalized volume is never eligible for formatting, even if its header is damaged.
     if (flip_fat(fat, length)) {
         if (finish && p[4] == PENDING) {
             p[4] = FAT32_LBA;

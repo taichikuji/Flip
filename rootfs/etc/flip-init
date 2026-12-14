@@ -1,6 +1,7 @@
 #!/bin/sh
 set -u
 
+# Writable runtime state lives in RAM; the booted root filesystem stays read-only.
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t tmpfs -o mode=0755 tmpfs /run

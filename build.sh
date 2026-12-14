@@ -46,6 +46,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$work/tools" "$work/staging"
 
+# Every externally fetched input is checked before it is extracted or run.
 fetch() {
     local url=$1 digest=$2 dest=$3
     printf 'Fetching %s\n' "${url##*/}"

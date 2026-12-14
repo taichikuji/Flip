@@ -25,6 +25,7 @@ plan=$(/bin/flip-storage probe) || {
     exit 0
 }
 set -- $plan
+# MMC already has the root open. Restart once to let Linux discover the new entry.
 if [ "$1" = new ]; then
     report "preparing data volume; one automatic restart"
     [ "$(/bin/flip-storage prepare)" = reboot ] || {
@@ -35,6 +36,7 @@ if [ "$1" = new ]; then
     exit $?
 fi
 
+# Do not hand any device to mkfs until Linux agrees with the checked MBR extent.
 [ "$#" -eq 3 ] && [ -b "$disk" ] &&
     [ "$(cat "$sys/start")" = "$2" ] &&
     [ "$(cat "$sys/size")" = "$3" ] || {

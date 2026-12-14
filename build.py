@@ -116,6 +116,8 @@ def build(release, busybox, out, menu, storage, work):
 
     root = work / "root"
     shutil.copytree(KIT / "rootfs", root)
+    # Import only matched modules and the small userspace programs Flip calls.
+    # The upstream launcher, init scripts and partition contents are not carried over.
     stock_files = (
         r"^/(|sbin(|/mkfs[.]fat)|lib(|/modules(|/.*)|/libc[.]so|/ld-musl-arm[.]so[.]1)"
         r"|usr(|/bin(|/aplay)|/sbin(|/umtprd)|/lib(|/libasound[.]so[.]2(|[.]0[.]0))"

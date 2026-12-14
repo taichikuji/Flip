@@ -10,6 +10,8 @@ Dev8 allocates a separate [FLIPDATA volume](STORAGE.md) on first boot for Music 
 
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](BUILD.md) and [upstream sources](UPSTREAM.md).
 
+For a map of the code, boot path, and launcher boundary, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ## First milestones
 
 - [x] **Boot:** Flip’s own microSD image reached its Linux userspace marker on the original V90 display.

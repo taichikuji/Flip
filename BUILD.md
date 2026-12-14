@@ -29,9 +29,9 @@ Without `--keep-work`, the downloaded packages and build workspace are removed o
 
 ## What the build does
 
-1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses its SPL/U-Boot, kernel, board DTB, boot script and matching kernel modules.
+1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses its SPL/U-Boot, kernel, board DTB, and matching kernel modules. Flip packages its own boot script from `boot.cmd`.
 2. Assembles a new 8 MiB boot FAT with the V90 profile. Builds Flip's own read-only root filesystem from `rootfs/`, using a pinned ARMv5-compatible Debian BusyBox.
-3. Checks Btrfs and assembles the image with the loader at `0x2000`, BOOT at LBA 2048 and the 128 MiB root at LBA 18432. There is no swap or games partition. The raw image is 143,654,912 bytes.
+3. Checks Btrfs and assembles the image with the loader at `0x2000`, BOOT at LBA 2048 and the 128 MiB root at LBA 18432. The flashed image has no swap or data partition; [first boot creates FLIPDATA](STORAGE.md). The raw image is 143,654,912 bytes.
 
 The build starts from a clean checkout and needs no copy of an earlier Flip image. **It does not compile U-Boot, Linux or BusyBox from source on this milestone:** the pinned binaries are inputs, not build outputs. UUIDs and timestamps vary between builds. [Corresponding upstream sources and package versions](UPSTREAM.md).
 
@@ -39,7 +39,7 @@ The build starts from a clean checkout and needs no copy of an earlier Flip imag
 
 For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 
-1. Download [`Flip-v90-dev8.zip`](https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.8/Flip-v90-dev8.zip) (when published), not GitHub's “Source code” ZIP. Extract `Flip-v90-dev8.img`. On macOS, you can verify it from the extracted folder with `shasum -a 256 -c SHA256SUMS.txt`.
+1. Download [`Flip-v90-dev8.zip`](https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.8/Flip-v90-dev8.zip), not GitHub's “Source code” ZIP. Extract `Flip-v90-dev8.img`. On macOS, you can verify it from the extracted folder with `shasum -a 256 -c SHA256SUMS.txt`.
 2. Insert a spare microSD into the computer using a card reader. Back up anything on it: **flashing erases the entire selected card**. No need to format it first.
 3. Open [balenaEtcher](https://etcher.balena.io/). Choose **Flash from file** and select the extracted `.img`. Under **Select target**, check the card's name and capacity before clicking **Flash!**. Wait for verification to finish.
 4. Eject the card if it is still mounted. If macOS says it cannot read a partition, choose **Ignore**, not **Initialize**. macOS does not normally mount Flip's Linux root partition.
@@ -47,7 +47,7 @@ For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 ## First boot and shutdown
 
 1. With the V90's physical power switch **OFF**, insert the microSD. Open the lid and slide the switch to **ON**. No USB cable or button combo is needed to boot.
-2. Give it up to a minute for this first check. **Pass:** the screen shows `FLIP DEV8` and its Power menu. Follow the [button and power tests](POWER-MENU.md). The [audio test](AUDIO.md) plays a full-level tone. Start with the volume wheel at minimum. There is no music player or emulator yet.
+2. Give it up to a minute for this first check. **Pass:** the screen shows `FLIP DEV8` and its System menu, after the first-boot storage restart. Follow the [button and power tests](POWER-MENU.md). The [audio test](AUDIO.md) plays a full-level tone. Start with the volume wheel at minimum. There is no music player or emulator yet.
 3. **To shut down:** if you have enabled the serial shell (see USB.md), run `poweroff` there and wait for Linux to halt, then slide the physical switch to **OFF**. The screen may keep the last text on it. If you have no USB shell, use **Shut down** from the Power menu, then wait at least five seconds and slide the switch **OFF**. If the menu never appears, wait at least a minute before using the physical switch. The Linux root filesystem is read-only, but the bootloader can write to the boot partition during startup, so avoid cutting power mid-boot. Remove the microSD only with the switch **OFF**.
 
 See [USB bring-up](USB.md) for the optional serial console, file transfer and diagnostics.

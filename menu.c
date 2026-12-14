@@ -1,3 +1,4 @@
+/* Built-in V90 tools menu. It is the only UI in dev8, not the future launcher. */
 #include "screen.h"
 
 #include <errno.h>
@@ -41,6 +42,7 @@ static const char *const labels[] = {"Test audio", "Restart", "Shut down", "USB 
 
 static int battery_mv(void)
 {
+    // The pinned Miyoo driver reports mV here despite the usual Linux sysfs unit.
     FILE *f = fopen("/sys/class/power_supply/miyoo-battery/voltage_now", "r");
     if (!f)
         return -1;
@@ -125,6 +127,7 @@ int main(int argc, char **argv)
 {
     if (argc == 4 && strcmp(argv[1], "--frame") == 0)
         return screen_preview(argv[2], argv[3]);
+    // Preview consumes test input records without opening hardware or running commands.
     const bool preview = argc == 3 && strcmp(argv[1], "--preview") == 0;
     if (argc != 1 && !preview)
         return 2;
@@ -174,6 +177,7 @@ int main(int argc, char **argv)
             if (event.code == SYN_REPORT)
                 dropped = false;
         }
+        // After SYN_DROPPED, discard input until the next complete evdev report.
         if (dropped || event.type != EV_KEY || event.value != 1)
             continue;
 

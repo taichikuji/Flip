@@ -15,6 +15,7 @@ enum { WIDTH = 320, HEIGHT = 240 };
 enum { INK = 0x182720, MUTED = 0x485b50, PAPER = 0xf0f0dc,
        WHITE = 0xfaf9e9, LINE = 0xc6ceba, CITRUS = 0xd9ec86 };
 
+// Compose once in RGB for both the physical framebuffer and host-side previews.
 static uint32_t pixels[HEIGHT][WIDTH];
 static int fd = -1;
 static unsigned char *fb;
@@ -202,6 +203,7 @@ bool screen_open(void)
         || (var.bits_per_pixel != 16 && var.bits_per_pixel != 24 && var.bits_per_pixel != 32)
         || !component(&var.red) || !component(&var.green) || !component(&var.blue))
         goto fail;
+    // Use driver offsets and stride; memory is not necessarily a packed 320×240 frame.
     const unsigned bytes = var.bits_per_pixel / 8;
     const uint64_t stride_end = ((uint64_t)var.xoffset + WIDTH) * bytes;
     const uint64_t required = ((uint64_t)var.yoffset + HEIGHT - 1) * fix.line_length
