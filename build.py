@@ -79,7 +79,7 @@ def audio_tone(path):
         wav.writeframes(tone)
 
 
-def build(release, busybox, out, menu, work):
+def build(release, busybox, out, menu, storage, work):
     with ZipFile(release) as archive, archive.open(IMG) as original:
         mbr = original.read(SECTOR)
         if mbr[510:] != b"\x55\xaa":
@@ -117,12 +117,12 @@ def build(release, busybox, out, menu, work):
     root = work / "root"
     shutil.copytree(KIT / "rootfs", root)
     stock_files = (
-        r"^/(|lib(|/modules(|/.*)|/libc[.]so|/ld-musl-arm[.]so[.]1)"
+        r"^/(|sbin(|/mkfs[.]fat)|lib(|/modules(|/.*)|/libc[.]so|/ld-musl-arm[.]so[.]1)"
         r"|usr(|/bin(|/aplay)|/sbin(|/umtprd)|/lib(|/libasound[.]so[.]2(|[.]0[.]0))"
         r"|/share(|/alsa(|/.*))))$"
     )
     run("btrfs", "restore", "-S", "--path-regex", stock_files, stock_root, root)
-    for executable in ("usr/bin/aplay", "usr/sbin/umtprd", "lib/libc.so"):
+    for executable in ("usr/bin/aplay", "usr/sbin/umtprd", "sbin/mkfs.fat", "lib/libc.so"):
         (root / executable).chmod(0o755)
     for required in ("lib/ld-musl-arm.so.1", "usr/lib/libasound.so.2", "usr/share/alsa/alsa.conf"):
         if not (root / required).is_file():
@@ -130,13 +130,15 @@ def build(release, busybox, out, menu, work):
     audio_tone(root / "etc/flip-tone.wav")
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
-    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-audio"):
+    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-audio", "flip-data"):
         (root / "etc" / name).chmod(0o755)
     run("dpkg-deb", "-x", busybox, work / "deb")
     shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")
     (root / "bin/busybox").chmod(0o755)
     shutil.copyfile(menu, root / "bin/flip-menu")
     (root / "bin/flip-menu").chmod(0o755)
+    shutil.copyfile(storage, root / "bin/flip-storage")
+    (root / "bin/flip-storage").chmod(0o755)
     for name in ("sh", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
                  "ls", "mkdir", "rmdir", "umount", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty", "timeout"):
         (root / "bin" / name).symlink_to("busybox")
@@ -156,6 +158,7 @@ def build(release, busybox, out, menu, work):
 
     sectors = data.stat().st_size // SECTOR
     new_mbr = bytearray(mbr)
+    new_mbr[440:444] = b"FLP8"  # provenance marker checked by the first-boot allocator
     new_mbr[446:510] = (entry(BOOT_LBA, BOOT_SECTORS, 0x0B, True)
                        + entry(ROOT_LBA, sectors, 0x83) + bytes(32))
     with out.open("xb") as disk, boot.open("rb") as p1, data.open("rb") as p2:
@@ -172,13 +175,14 @@ def main():
     parser.add_argument("busybox_deb", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("menu", type=Path)
+    parser.add_argument("storage", type=Path)
     args = parser.parse_args()
     if args.output.exists() or args.output.is_symlink() or args.output.suffix != ".img":
         parser.error("output must be a new .img file")
     check_hash(args.miyoo_zip, RELEASE_SHA)
     check_hash(args.busybox_deb, BUSYBOX_DEB_SHA)
     with tempfile.TemporaryDirectory(prefix="flip-", dir=args.output.parent) as tmp:
-        build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, Path(tmp))
+        build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, args.storage, Path(tmp))
 
 
 if __name__ == "__main__":

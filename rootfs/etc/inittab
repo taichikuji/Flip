@@ -1,4 +1,6 @@
 ::sysinit:/etc/flip-init
+::sysinit:/etc/flip-data
 ::shutdown:/etc/flip-usb off
+::shutdown:/etc/flip-data stop
 ::shutdown:/bin/sync
 tty1::respawn:/bin/flip-menu

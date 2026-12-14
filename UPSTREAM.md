@@ -39,3 +39,11 @@ musl image. Its corresponding source is
 pinned by [MiyooCFW’s Buildroot package](https://github.com/MiyooCFW/buildroot/blob/fc489c06805c6e818c30a2e19664a2a6246d7f3e/package/umtprd/umtprd.mk).
 [GPL-3.0 license](licenses/umtprd-GPL-3.0.txt). Flip supplies its own config
 that shares only a dedicated, size-bounded RAM directory.
+
+## Dev8 data formatter
+
+The unmodified mkfs.fat binary comes from the same verified MiyooCFW Beta 2
+musl image.
+[Corresponding dosfstools source](https://github.com/dosfstools/dosfstools/releases/tag/v4.2) ·
+[MiyooCFW Buildroot package](https://github.com/MiyooCFW/buildroot/blob/fc489c06805c6e818c30a2e19664a2a6246d7f3e/package/dosfstools/dosfstools.mk) ·
+[GPL-3.0 license text](licenses/umtprd-GPL-3.0.txt)

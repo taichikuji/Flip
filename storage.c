@@ -1,0 +1,148 @@
+#define _POSIX_C_SOURCE 200809L
+#include <fcntl.h>
+#include <inttypes.h>
+#include <linux/fs.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+enum { SECTOR = 512, TABLE = 446, BOOT_LEN = 16384, ROOT_START = 18432,
+       ROOT_LEN = 262144, DATA_START = ROOT_START + ROOT_LEN,
+       MIN_DATA = 131072, PENDING = 0xda, FAT32_LBA = 0x0c };
+static const char marker[] = "FLP8";
+static const unsigned char blank[SECTOR];
+
+static uint32_t get32(const unsigned char *p)
+{
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 |
+           (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static void put32(unsigned char *p, uint32_t value)
+{
+    for (unsigned i = 0; i < 4; ++i)
+        p[i] = (unsigned char)(value >> (i * 8));
+}
+
+static bool extent(const unsigned char *p, unsigned boot, unsigned type,
+                   uint32_t start, uint32_t length)
+{
+    return p[0] == boot && p[4] == type && get32(p + 8) == start
+           && get32(p + 12) == length;
+}
+
+static bool recognizable(const unsigned char *s)
+{
+    return s[510] == 0x55 && s[511] == 0xaa;
+}
+
+static bool flip_fat(const unsigned char *s, uint32_t length)
+{
+    const uint32_t usable = get32(s + 32);
+    // dosfstools can round down by a few sectors for FAT alignment.
+    return recognizable(s) && s[11] == 0 && s[12] == 2 &&
+           s[17] == 0 && s[18] == 0 && s[22] == 0 && s[23] == 0 &&
+           usable >= MIN_DATA - 2048 && usable <= length && length - usable < 2048 &&
+           !memcmp(s + 71, "FLIPDATA   ", 11) &&
+           !memcmp(s + 82, "FAT32   ", 8);
+}
+
+static bool save_sector(int fd, const unsigned char *s, off_t off)
+{
+    return pwrite(fd, s, SECTOR, off) == SECTOR && fsync(fd) == 0;
+}
+
+// A fixture may exercise the complete sector operation, but cannot select a real block device.
+static bool run(const char *action, const char *path, bool fixture)
+{
+    const bool prepare = !strcmp(action, "prepare"), finish = !strcmp(action, "finish");
+    if (!prepare && !finish && strcmp(action, "probe"))
+        return false;
+    int fd = open(path, (prepare || finish ? O_RDWR : O_RDONLY) | O_NOFOLLOW);
+    if (fd < 0)
+        return false;
+    bool ok = false;
+    struct stat mode;
+    uint64_t bytes;
+    int block_size = SECTOR;
+    if (fstat(fd, &mode) != 0)
+        goto done;
+    if (fixture && S_ISREG(mode.st_mode)) {
+        bytes = (uint64_t)mode.st_size;
+    } else if (!fixture && S_ISBLK(mode.st_mode)) {
+        if (ioctl(fd, BLKGETSIZE64, &bytes) || ioctl(fd, BLKSSZGET, &block_size))
+            goto done;
+    } else {
+        goto done;
+    }
+    const uint64_t total = bytes / SECTOR;
+    if (block_size != SECTOR || bytes % SECTOR ||
+        total < DATA_START + MIN_DATA || total > UINT32_MAX)
+        goto done;
+
+    unsigned char mbr[SECTOR], fat[SECTOR];
+    if (pread(fd, mbr, SECTOR, 0) != SECTOR || !recognizable(mbr) ||
+        memcmp(mbr + 440, marker, 4) ||
+        !extent(mbr + TABLE, 0x80, 0x0b, 2048, BOOT_LEN) ||
+        !extent(mbr + TABLE + 16, 0, 0x83, ROOT_START, ROOT_LEN) ||
+        memcmp(mbr + TABLE + 48, blank, 16))
+        goto done;
+    unsigned char *p = mbr + TABLE + 32;
+    const uint32_t length = (uint32_t)((total - DATA_START) & ~UINT64_C(1));
+    const off_t data_off = (off_t)DATA_START * SECTOR;
+    if (!memcmp(p, blank, 16)) {
+        if (finish)
+            goto done;
+        if (prepare) {
+            // Clear only the first unallocated sector, before committing the new entry.
+            // That zero sector is the explicit authorization for the one-time formatter.
+            if (!save_sector(fd, blank, data_off))
+                goto done;
+            p[1] = p[5] = 0xfe; p[2] = p[3] = p[6] = p[7] = 0xff;
+            p[4] = PENDING;
+            put32(p + 8, DATA_START);
+            put32(p + 12, length);
+            if (!save_sector(fd, mbr, 0))
+                goto done;
+            puts("reboot");
+        } else {
+            puts("new");
+        }
+        ok = true;
+        goto done;
+    }
+
+    if ((!extent(p, 0, PENDING, DATA_START, length) &&
+         !extent(p, 0, FAT32_LBA, DATA_START, length)) ||
+        pread(fd, fat, SECTOR, data_off) != SECTOR)
+        goto done;
+    if (flip_fat(fat, length)) {
+        if (finish && p[4] == PENDING) {
+            p[4] = FAT32_LBA;
+            if (!save_sector(fd, mbr, 0))
+                goto done;
+        }
+        printf("%s %u %u\n", p[4] == PENDING ? "formatted" : "ready", DATA_START, length);
+        ok = true;
+    } else if (!finish && !memcmp(fat, blank, SECTOR) && p[4] == PENDING) {
+        printf("blank %u %u\n", DATA_START, length);
+        ok = true;
+    }
+done:
+    close(fd);
+    return ok;
+}
+
+int main(int argc, char **argv)
+{
+    bool fixture = argc == 4 && !strcmp(argv[1], "--fixture");
+    if ((argc == 2 && run(argv[1], "/dev/mmcblk0", false)) ||
+        (fixture && run(argv[2], argv[3], true)))
+        return 0;
+    fputs("FLIPDATA: unexpected layout or volume; no setup performed\n", stderr);
+    return 1;
+}

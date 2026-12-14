@@ -72,7 +72,7 @@ static void frame(const char *section)
     rect(0, 0, WIDTH, 56, INK);
     rect(16, 16, 4, 24, CITRUS);
     text(32, 17, "FLIP", 3, WHITE);
-    text(265, 22, "DEV7", 2, CITRUS);
+    text(265, 22, "DEV8", 2, CITRUS);
     rect(0, 56, WIDTH, 2, CITRUS);
     text(20, 72, section, 2, MUTED);
 }

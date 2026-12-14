@@ -56,7 +56,7 @@ static void draw(unsigned selected, bool confirm, bool proceed, int mv)
 {
     if (screen_menu(selected, confirm, proceed, mv))
         return;
-    printf("\033[2J\033[H\n  FLIP dev7\n  System menu\n");
+    printf("\033[2J\033[H\n  FLIP dev8\n  System menu\n");
     if (mv >= 0)
         printf("  Battery %d mV\n", mv);
     else
@@ -100,7 +100,7 @@ static void draw_audio(int volume, const char *status)
 {
     if (screen_audio(volume, status))
         return;
-    printf("\033[2J\033[H\n  FLIP dev7\n\n  Test audio\n");
+    printf("\033[2J\033[H\n  FLIP dev8\n\n  Test audio\n");
     if (volume >= 0)
         printf("  Software volume %d of 10 (MiyooCFW: 7)\n", volume);
     printf("  %s\n\n  Left/Right Volume   A Play   B Back\n", status);
@@ -113,7 +113,7 @@ static void draw_usb(unsigned selected, const char *status)
 {
     if (screen_usb(selected, status))
         return;
-    printf("\033[2J\033[H\n  FLIP dev7\n  USB tools\n  %s\n", status);
+    printf("\033[2J\033[H\n  FLIP dev8\n  USB tools\n  %s\n", status);
     static const char *const labels[] = {"Serial console", "File transfer", "USB off", "Save USB log"};
     for (unsigned i = 0; i < USB_COUNT; ++i)
         printf("  %s %s\n", i == selected ? ">" : " ", labels[i]);
@@ -131,7 +131,7 @@ int main(int argc, char **argv)
 
     int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad();
     if (fd < 0) {
-        puts("\033[2J\033[H\n  FLIP dev7\n\n  No keypad found. Retrying...");
+        puts("\033[2J\033[H\n  FLIP dev8\n\n  No keypad found. Retrying...");
         sleep(3);
         return 1;
     }
@@ -283,7 +283,7 @@ int main(int argc, char **argv)
                 const char *action = selected == SHUTDOWN ? "poweroff" : "reboot";
                 if (!screen_status(selected == SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
                                    selected == SHUTDOWN ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
-                    printf("\033[2J\033[H\n  FLIP dev7\n\n");
+                    printf("\033[2J\033[H\n  FLIP dev8\n\n");
                     puts(selected == SHUTDOWN ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
                                   : "  Restarting...");
                     fflush(stdout);

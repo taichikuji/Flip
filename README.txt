@@ -1,4 +1,4 @@
-FLIP DEV7 · ORIGINAL POWKIDDY V90
+FLIP DEV8 · ORIGINAL POWKIDDY V90
 Startup splash and adjustable speaker/headphone test. Start with the volume wheel at minimum. No music player or games.
 
 1. Extract the .img from the ZIP. Verify it against SHA256SUMS.txt.

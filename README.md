@@ -6,6 +6,8 @@ Flip is a music-first operating system in development for the original Powkiddy 
 
 Dev7 adds opt-in [USB modes and diagnostics](USB.md), plus a read-only battery voltage display. Actual Mac connectivity still needs a hardware test.
 
+Dev8 allocates a separate [FLIPDATA volume](STORAGE.md) on first boot for Music and ROMs.
+
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](BUILD.md) and [upstream sources](UPSTREAM.md).
 
 ## First milestones

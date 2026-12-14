@@ -1,0 +1,69 @@
+#!/bin/sh
+# Invoked once by init, before the menu. Never run this on a user-supplied path.
+set -efu
+disk=/dev/mmcblk0p3
+sys=/sys/class/block/mmcblk0p3
+target=/run/flip-data
+
+if [ "${1:-}" = stop ]; then
+    [ ! -f /run/flip-data.mounted ] || umount "$target"
+    exit $?
+fi
+
+report() {
+    /etc/flip-checkpoint "FLIPDATA: $*" || true
+    printf '\nFLIPDATA: %s\n' "$*"
+}
+
+IFS= read -r cmdline < /proc/cmdline
+case " $cmdline " in
+    *" root=/dev/mmcblk0p2 "*) ;;
+    *) report "unexpected root device; skipped"; exit 0 ;;
+esac
+plan=$(/bin/flip-storage probe) || {
+    report "not set up: unexpected layout or less than 64 MiB free"
+    exit 0
+}
+set -- $plan
+if [ "$1" = new ]; then
+    report "preparing data volume; one automatic restart"
+    [ "$(/bin/flip-storage prepare)" = reboot ] || {
+        report "partition write failed; stopped"
+        exit 1
+    }
+    /bin/reboot
+    exit $?
+fi
+
+[ "$#" -eq 3 ] && [ -b "$disk" ] &&
+    [ "$(cat "$sys/start")" = "$2" ] &&
+    [ "$(cat "$sys/size")" = "$3" ] || {
+        report "kernel partition map mismatch; skipped"
+        exit 1
+    }
+if [ "$1" = blank ]; then
+    report "formatting new FLIPDATA; do not switch off"
+    /sbin/mkfs.fat -F 32 -n FLIPDATA "$disk" || {
+        report "format failed; stopped"
+        exit 1
+    }
+    sync
+fi
+
+case "$(/bin/flip-storage probe)" in
+    formatted\ *|ready\ *) ;;
+    *) report "could not verify volume; left untouched"; exit 1 ;;
+esac
+mkdir -p "$target"
+mount -t vfat -o rw,nosuid,nodev,noexec "$disk" "$target" || {
+    report "mount failed; existing data left untouched"
+    exit 1
+}
+: > /run/flip-data.mounted
+mkdir -p "$target/Music" "$target/ROMs"
+sync
+/bin/flip-storage finish >/dev/null || {
+    report "could not finalize volume; no reformat attempted"
+    exit 1
+}
+report "ready"

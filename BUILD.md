@@ -19,7 +19,7 @@ cd Flip
 ./build.sh
 ```
 
-The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev7.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
+The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev8.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
 
 ```sh
 ./build.sh --keep-work my-flip-v90.img
@@ -39,7 +39,7 @@ The build starts from a clean checkout and needs no copy of an earlier Flip imag
 
 For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 
-1. Download [`Flip-v90-dev7.zip`](https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.7/Flip-v90-dev7.zip) (when published), not GitHub's “Source code” ZIP. Extract `Flip-v90-dev7.img`. On macOS, you can verify it from the extracted folder with `shasum -a 256 -c SHA256SUMS.txt`.
+1. Download [`Flip-v90-dev8.zip`](https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.8/Flip-v90-dev8.zip) (when published), not GitHub's “Source code” ZIP. Extract `Flip-v90-dev8.img`. On macOS, you can verify it from the extracted folder with `shasum -a 256 -c SHA256SUMS.txt`.
 2. Insert a spare microSD into the computer using a card reader. Back up anything on it: **flashing erases the entire selected card**. No need to format it first.
 3. Open [balenaEtcher](https://etcher.balena.io/). Choose **Flash from file** and select the extracted `.img`. Under **Select target**, check the card's name and capacity before clicking **Flash!**. Wait for verification to finish.
 4. Eject the card if it is still mounted. If macOS says it cannot read a partition, choose **Ignore**, not **Initialize**. macOS does not normally mount Flip's Linux root partition.
@@ -47,7 +47,8 @@ For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 ## First boot and shutdown
 
 1. With the V90's physical power switch **OFF**, insert the microSD. Open the lid and slide the switch to **ON**. No USB cable or button combo is needed to boot.
-2. Give it up to a minute for this first check. **Pass:** the screen shows `FLIP DEV7` and its Power menu. Follow the [button and power tests](POWER-MENU.md). The [audio test](AUDIO.md) plays a full-level tone. Start with the volume wheel at minimum. There is no music player or emulator yet.
+2. Give it up to a minute for this first check. **Pass:** the screen shows `FLIP DEV8` and its Power menu. Follow the [button and power tests](POWER-MENU.md). The [audio test](AUDIO.md) plays a full-level tone. Start with the volume wheel at minimum. There is no music player or emulator yet.
 3. **To shut down:** if you have enabled the serial shell (see USB.md), run `poweroff` there and wait for Linux to halt, then slide the physical switch to **OFF**. The screen may keep the last text on it. If you have no USB shell, use **Shut down** from the Power menu, then wait at least five seconds and slide the switch **OFF**. If the menu never appears, wait at least a minute before using the physical switch. The Linux root filesystem is read-only, but the bootloader can write to the boot partition during startup, so avoid cutting power mid-boot. Remove the microSD only with the switch **OFF**.
 
 See [USB bring-up](USB.md) for the optional serial console, file transfer and diagnostics.
+See [first-boot storage setup](STORAGE.md) for the automatic restart and Finder test.
