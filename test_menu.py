@@ -42,5 +42,18 @@ with tempfile.TemporaryDirectory() as temp:
         actions = [line for line in result.stdout.splitlines()
                    if line in ("poweroff", "reboot")]
         assert actions == ([expected] if expected else []), (title, result.stdout)
-        assert "FLIP dev2" in result.stdout, (title, result.stdout)
+        assert "FLIP dev3" in result.stdout, (title, result.stdout)
         print(f"PASS: {title}")
+
+    header = b"P6\n320 240\n255\n"
+    active = bytes.fromhex("d9ec86")
+    inactive = bytes.fromhex("faf9e9")
+    for mode, highlighted in (("restart", 0), ("shutdown", 1), ("confirm", 1)):
+        frame = Path(temp, f"{mode}.ppm")
+        subprocess.run([*sys.argv[1:], "--frame", mode, str(frame)], check=True)
+        data = frame.read_bytes()
+        assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
+        for row, y in enumerate((106, 156)):
+            offset = len(header) + (y * 320 + 200) * 3
+            assert data[offset:offset+3] == (active if row == highlighted else inactive)
+        print(f"PASS: framebuffer preview {mode}")

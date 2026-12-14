@@ -15,7 +15,7 @@ SECTOR = 512
 BOOT_LBA, BOOT_SECTORS, ROOT_LBA = 2048, 16384, 18432
 RELEASE_SHA = "901aa22f7c672df97cf33c2ec58d594058c64c634b4c050edbc00919453891c7"
 BUSYBOX_DEB_SHA = "f1fe993c6f6e36bef6e8bee505d04681661635c4c917e9d33b56984ebd9f9d31"
-IMG = "build image (uClibc)/miyoo-cfw-2.0.0-67298a0_uclibc-BETAv2.img"
+IMG = "build image (musl)/miyoo-cfw-2.0.0-67298a0_musl-BETAv2.img"
 BOOT_FILES = ("zImage", "suniv-f1c100s-miyoo.dtb")
 
 

@@ -1,3 +1,5 @@
+#include "screen.h"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
@@ -35,7 +37,9 @@ static int keypad(void)
 
 static void draw(unsigned selected, bool confirm, bool proceed)
 {
-    printf("\033[2J\033[H\n  FLIP dev2\n  Power menu\n\n");
+    if (screen_menu(selected, confirm, proceed))
+        return;
+    printf("\033[2J\033[H\n  FLIP dev3\n  Power menu\n\n");
     if (confirm) {
         printf("  %s?\n\n  %s Cancel\n  %s Confirm\n\n",
             selected ? "Shut down" : "Restart", proceed ? " " : ">",
@@ -51,17 +55,21 @@ static void draw(unsigned selected, bool confirm, bool proceed)
 
 int main(int argc, char **argv)
 {
+    if (argc == 4 && strcmp(argv[1], "--frame") == 0)
+        return screen_preview(argv[2], argv[3]);
     const bool preview = argc == 3 && strcmp(argv[1], "--preview") == 0;
     if (argc != 1 && !preview)
         return 2;
 
     int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad();
     if (fd < 0) {
-        puts("\033[2J\033[H\n  FLIP dev2\n\n  No keypad found. Retrying...");
+        puts("\033[2J\033[H\n  FLIP dev3\n\n  No keypad found. Retrying...");
         sleep(3);
         return 1;
     }
 
+    if (!preview)
+        screen_open();
     unsigned selected = 0;
     bool confirm = false, proceed = false, dropped = false;
     draw(selected, confirm, proceed);
@@ -101,10 +109,13 @@ int main(int argc, char **argv)
                 confirm = false;
             } else {
                 const char *action = selected ? "poweroff" : "reboot";
-                printf("\033[2J\033[H\n  FLIP dev2\n\n");
-                puts(selected ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
-                              : "  Restarting...");
-                fflush(stdout);
+                if (!screen_status(selected ? "SHUTTING DOWN" : "RESTARTING",
+                                   selected ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
+                    printf("\033[2J\033[H\n  FLIP dev3\n\n");
+                    puts(selected ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
+                                  : "  Restarting...");
+                    fflush(stdout);
+                }
                 if (preview) {
                     puts(action);
                     close(fd);
@@ -115,7 +126,8 @@ int main(int argc, char **argv)
                     for (;;)
                         pause();
                 }
-                puts("  Couldn't request shutdown/restart.");
+                if (!screen_status("POWER", "REQUEST FAILED"))
+                    puts("  Couldn't request shutdown/restart.");
                 fflush(stdout);
                 sleep(3);
                 confirm = false;
@@ -127,6 +139,7 @@ int main(int argc, char **argv)
         }
         draw(selected, confirm, proceed);
     }
+    screen_close();
     close(fd);
     return preview ? 0 : 1;
 }

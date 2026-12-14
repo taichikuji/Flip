@@ -1,38 +1,43 @@
-# Flip dev2: first on-device menu
+# Flip dev3: graphical power menu
 
-Dev2 keeps the bootloader, kernel, board profile and partition layout that
-booted on the original V90 with a 16 GB microSD. It adds a small power menu.
-It does not add audio, emulators, new USB behavior or a data partition.
+On the original V90, dev2 booted from a 16 GB microSD and its buttons, Restart
+and Shut down worked. Dev3 keeps that input and power logic and adds a 320×240
+framebuffer menu with highlighted rows. If the framebuffer cannot be opened,
+it falls back to the text menu. Dev3 uses the complete matching bootloader,
+kernel, device tree and module set from the latest tagged official MiyooCFW
+musl image: [2.0.0 Beta 2](https://github.com/TriForceX/MiyooCFW/releases/tag/2.0.0-beta-2).
+The original MiyooCFW system and applications are not copied.
 
-1. Unzip the dev2 release asset, check its SHA-256, and flash the extracted
+1. Unzip the dev3 release asset, verify the SHA-256, and flash the extracted
    .img to a spare microSD using the [Etcher steps](BUILD.md#flash-with-balenaetcher).
-   Flashing erases the selected card.
-2. With the V90 switch OFF, insert the card. Slide the switch ON. The screen
-   should show **FLIP dev2** and the **Power menu**.
+   Flashing erases the selected card. Keep dev2 as the known-good fallback.
+2. With the V90 switch OFF, insert the card. Slide the switch ON. You should
+   see a cream and green **FLIP DEV3** screen with **Restart** and **Shut down**.
 3. Use the D-pad up/down to move and **A** to select. Both actions default to
    **Cancel**. Use **B** to go back without restarting.
 4. To test **Restart**, select it, move to **Confirm**, and press **A**.
    Flip should return to the menu without touching the physical switch.
 5. To test **Shut down**, select it and confirm. When the shutdown message
    appears, give Linux at least five seconds to finish, then move the physical
-   switch to **OFF**. Switch **ON** to boot again. The screen may keep the last
-   frame after Linux halts; this build cannot turn the physical switch off.
+   switch to **OFF**. Switch **ON** to boot again.
 
-The inherited diagnostic USB shell has root access without a password; connect
-only to trusted hosts. USB enumeration on the Mac was not confirmed in dev1.
-The dev2 menu and power actions still need testing on actual hardware.
+If the graphical menu does not appear, tell us the last thing on the screen
+(graphics, text menu, or bootloader). The FAT boot volume may contain
+`FLIPBOOT.TXT` and `FLIPDMESG.TXT` for diagnosing boot.
+
+The development USB shell has root access without a password; connect only to
+trusted hosts. USB enumeration on the Mac was not confirmed in dev1.
+Dev3 does not add audio, emulators or a data partition.
 
 ## Development
 
-The build script fetches a SHA-256-pinned Zig 0.15.2 toolchain and builds the
-small C menu as a static ARMv5 executable. It cleans its temporary compiler
-files and caches by default. The other build inputs remain the same.
-
-For a built menu binary, replay recorded-shaped input events under ARM926
-user-mode emulation without issuing reboot or shutdown:
+The build script fetches a SHA-256-pinned Zig toolchain and compiles the small C
+menu as a static ARMv5 executable. It cleans its temporary compiler files and
+caches by default. Offline, replay ARM32 inputs and verify rendered pixels:
 
 ```sh
 python3 test_menu.py qemu-arm -cpu arm926 ./flip-menu
+qemu-arm -cpu arm926 ./flip-menu --frame restart restart.ppm
 ```
 
 As a follow-up, reserve a separate Mac-readable data partition for music and
