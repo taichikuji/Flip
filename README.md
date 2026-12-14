@@ -4,6 +4,8 @@ Flip is a music-first operating system in development for the original Powkiddy 
 
 **Status:** boot, graphics, navigation, restart and shutdown confirmed on a physical original V90 through dev3, using the official MiyooCFW Beta 2 musl boot components. Dev5’s Flip splash was confirmed on hardware, but its full-scale tone remained quiet. Dev6 adds [an adjustable software volume](AUDIO.md) to Test Audio using the Miyoo mixer. Its effect on physical output is not yet verified.
 
+Dev7 adds opt-in [USB modes and diagnostics](USB.md), plus a read-only battery voltage display. Actual Mac connectivity still needs a hardware test.
+
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](BUILD.md) and [upstream sources](UPSTREAM.md).
 
 ## First milestones

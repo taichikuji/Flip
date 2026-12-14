@@ -72,7 +72,7 @@ static void frame(const char *section)
     rect(0, 0, WIDTH, 56, INK);
     rect(16, 16, 4, 24, CITRUS);
     text(32, 17, "FLIP", 3, WHITE);
-    text(265, 22, "DEV6", 2, CITRUS);
+    text(265, 22, "DEV7", 2, CITRUS);
     rect(0, 56, WIDTH, 2, CITRUS);
     text(20, 72, section, 2, MUTED);
 }
@@ -89,16 +89,23 @@ static void row(unsigned y, unsigned h, const char *label, bool active)
     text(50, y + (h - 14) / 2, label, 2, INK);
 }
 
-static void render_menu(unsigned selected, bool confirming, bool proceed)
+static void render_menu(unsigned selected, bool confirming, bool proceed, int mv)
 {
     frame(confirming ? (selected == 2 ? "SHUT DOWN" : "RESTART") : "SYSTEM");
     if (confirming) {
         row(99, 41, "CANCEL", !proceed);
         row(149, 41, "CONFIRM", proceed);
     } else {
-        row(93, 30, "TEST AUDIO", selected == 0);
-        row(130, 30, "RESTART", selected == 1);
-        row(167, 30, "SHUT DOWN", selected == 2);
+        row(90, 26, "TEST AUDIO", selected == 0);
+        row(119, 26, "RESTART", selected == 1);
+        row(148, 26, "SHUT DOWN", selected == 2);
+        row(177, 26, "USB TOOLS", selected == 3);
+        char charge[24];
+        if (mv >= 0)
+            snprintf(charge, sizeof(charge), "BAT %d MV", mv);
+        else
+            snprintf(charge, sizeof(charge), "BAT UNKNOWN");
+        text(222, 75, charge, 1, MUTED);
     }
     rect(16, 207, 288, 1, LINE);
     text(20, 218, "A SELECT", 1, INK);
@@ -123,6 +130,17 @@ static void render_audio(int volume, const char *status)
     text(20, 218, "A PLAY", 1, INK);
     text(86, 218, "B BACK", 1, INK);
     text(194, 218, "LEFT RIGHT VOLUME", 1, INK);
+}
+
+static void render_usb(unsigned selected, const char *status)
+{
+    frame("USB TOOLS");
+    row(90, 26, "SERIAL CONSOLE", selected == 0);
+    row(119, 26, "FILE TRANSFER", selected == 1);
+    row(148, 26, "USB OFF", selected == 2);
+    row(177, 26, "SAVE USB LOG", selected == 3);
+    text(18, 207, status, 1, INK);
+    text(18, 223, "A SELECT   B BACK   UP DOWN MOVE", 1, MUTED);
 }
 
 static bool component(const struct fb_bitfield *bit)
@@ -203,11 +221,19 @@ fail:
     return false;
 }
 
-bool screen_menu(unsigned selected, bool confirming, bool proceed)
+bool screen_menu(unsigned selected, bool confirming, bool proceed, int mv)
 {
     if (!fb)
         return false;
-    render_menu(selected, confirming, proceed);
+    render_menu(selected, confirming, proceed, mv);
+    return present();
+}
+
+bool screen_usb(unsigned selected, const char *status)
+{
+    if (!fb)
+        return false;
+    render_usb(selected, status);
     return present();
 }
 
@@ -231,15 +257,17 @@ bool screen_status(const char *title, const char *line)
 int screen_preview(const char *state, const char *path)
 {
     if (!strcmp(state, "audio"))
-        render_menu(0, false, false);
+        render_menu(0, false, false, 3780);
     else if (!strcmp(state, "restart"))
-        render_menu(1, false, false);
+        render_menu(1, false, false, -1);
     else if (!strcmp(state, "shutdown"))
-        render_menu(2, false, false);
+        render_menu(2, false, false, -1);
     else if (!strcmp(state, "audio-test"))
-        render_audio(7, "START WITH WHEEL LOW");
+        render_audio(5, "START WITH WHEEL LOW");
+    else if (!strcmp(state, "usb"))
+        render_usb(0, "SERIAL TRUSTED HOST ONLY");
     else if (!strcmp(state, "confirm"))
-        render_menu(2, true, true);
+        render_menu(2, true, true, -1);
     else
         return 2;
 

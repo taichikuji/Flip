@@ -1,4 +1,4 @@
-FLIP DEV6 · ORIGINAL POWKIDDY V90
+FLIP DEV7 · ORIGINAL POWKIDDY V90
 Startup splash and adjustable speaker/headphone test. Start with the volume wheel at minimum. No music player or games.
 
 1. Extract the .img from the ZIP. Verify it against SHA256SUMS.txt.
@@ -8,5 +8,5 @@ Startup splash and adjustable speaker/headphone test. Start with the volume whee
 5. Restart should boot back to the menu without moving the switch.
    Shut down should halt Linux; give it at least five seconds, then switch OFF.
 
-See AUDIO.md for speaker and headphone tests and BUILD.md to rebuild. The development USB shell
+See USB.md for USB modes and battery, AUDIO.md for speaker and headphone tests and BUILD.md to rebuild. The development USB shell
 has root access without a password. Only connect to a trusted machine.

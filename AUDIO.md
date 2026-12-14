@@ -1,7 +1,7 @@
-# Flip dev6: test the V90 audio outputs
+# Flip dev7: test the V90 audio outputs
 
 Test Audio uses the same brief full-scale tone as dev5, with a separate software
-volume control. The first entry sets level 7 of 10, the setting shipped in
+volume control. Dev7 starts at level 5 to avoid the reported loud buzz at 7 and above; 7 is the setting shipped in
 MiyooCFW Beta 2 musl. Changing the software level does not turn the physical wheel.
 
 1. With the headphone jack empty, start with the wheel at minimum.

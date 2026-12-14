@@ -118,11 +118,11 @@ def build(release, busybox, out, menu, work):
     shutil.copytree(KIT / "rootfs", root)
     stock_files = (
         r"^/(|lib(|/modules(|/.*)|/libc[.]so|/ld-musl-arm[.]so[.]1)"
-        r"|usr(|/bin(|/aplay)|/lib(|/libasound[.]so[.]2(|[.]0[.]0))"
+        r"|usr(|/bin(|/aplay)|/sbin(|/umtprd)|/lib(|/libasound[.]so[.]2(|[.]0[.]0))"
         r"|/share(|/alsa(|/.*))))$"
     )
     run("btrfs", "restore", "-S", "--path-regex", stock_files, stock_root, root)
-    for executable in ("usr/bin/aplay", "lib/libc.so"):
+    for executable in ("usr/bin/aplay", "usr/sbin/umtprd", "lib/libc.so"):
         (root / executable).chmod(0o755)
     for required in ("lib/ld-musl-arm.so.1", "usr/lib/libasound.so.2", "usr/share/alsa/alsa.conf"):
         if not (root / required).is_file():
@@ -130,7 +130,7 @@ def build(release, busybox, out, menu, work):
     audio_tone(root / "etc/flip-tone.wav")
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
-    for name in ("flip-init", "flip-usb-console", "flip-checkpoint", "flip-audio"):
+    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-audio"):
         (root / "etc" / name).chmod(0o755)
     run("dpkg-deb", "-x", busybox, work / "deb")
     shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")

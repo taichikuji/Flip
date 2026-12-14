@@ -1,0 +1,111 @@
+#!/bin/sh
+# One explicitly selected gadget at a time; no gadget at boot.
+set -u
+requested=${1:-}
+case "$requested" in serial|files|off|log) ;; *) exit 2 ;; esac
+control=/sys/devices/platform/soc/1c13000.usb/musb-hdrc.1.auto/mode
+staging=/run/flip-transfer
+ffs=/dev/ffs-mtp
+pidfile=/run/flip-usb.pid
+mtp_mount=/run/flip-usb.ffs
+log=/run/flip-usb.log
+
+snapshot() {
+    printf 'requested=%s result=%s\n' "$requested" "$1"
+    if [ -r "$control" ]; then
+        printf 'musb mode='
+        cat "$control"
+    else
+        echo 'musb mode=unavailable'
+    fi
+    seen=no
+    for node in /sys/class/udc/*; do
+        [ -d "$node" ] || continue
+        seen=yes
+        printf 'udc=%s\n' "${node##*/}"
+        for attr in function state current_speed; do
+            [ -r "$node/$attr" ] || continue
+            printf '%s=' "$attr"
+            cat "$node/$attr"
+        done
+    done
+    [ "$seen" = yes ] || echo 'udc=absent'
+    [ -c /dev/ttyGS0 ] && echo 'ttyGS0=present' || echo 'ttyGS0=absent'
+}
+
+stop_usb() {
+    if [ -f "$pidfile" ]; then
+        read -r pid < "$pidfile" || return 1
+        case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+        [ "$pid" -gt 1 ] || return 1
+        # This PID is the direct getty (or its exec'd shell) or MTP responder.
+        if kill -0 "$pid" 2>/dev/null; then
+            kill -HUP "$pid" 2>/dev/null || true
+            sleep 1
+            kill -KILL "$pid" 2>/dev/null || true
+        fi
+        busybox rm -f "$pidfile"
+    fi
+    if [ -f "$mtp_mount" ]; then
+        umount "$ffs" || return 1
+        busybox rm -f "$mtp_mount"
+    fi
+    for module in g_serial g_ffs; do
+        [ ! -d "/sys/module/$module" ] || modprobe -r "$module" || return 1
+    done
+}
+
+activate() {
+    [ "$requested" != log ] || return 0
+    stop_usb || return 1
+    [ "$requested" != off ] || return 0
+    [ -w "$control" ] && printf '%s\n' peripheral > "$control" || return 1
+    case "$requested" in
+      serial)
+        modprobe g_serial use_acm=1 || return 1
+        tries=0
+        while [ ! -c /dev/ttyGS0 ]; do
+            tries=$((tries + 1))
+            [ "$tries" -lt 4 ] || return 1
+            sleep 1
+        done
+        getty -L -n -l /bin/sh 115200 ttyGS0 vt100 </dev/null >/dev/null 2>&1 &
+        printf '%s\n' "$!" > "$pidfile"
+        ;;
+      files)
+        mkdir -p "$staging" "$ffs" || return 1
+        if [ ! -f /run/flip-usb.staging ]; then
+            # This bounded mount never includes card files.
+            mount -t tmpfs -o size=4m,mode=0700 tmpfs "$staging" || return 1
+            : > /run/flip-usb.staging
+            printf 'Flip dev7 USB transfer test\n' > "$staging/FLIPTEST.TXT" || return 1
+        fi
+        modprobe g_ffs idVendor=0x1d6b idProduct=0x0100 iManufacturer=Flip iProduct=Flip-File-Transfer functions=mtp || return 1
+        mount -t functionfs mtp "$ffs" || return 1
+        : > "$mtp_mount"
+        /usr/sbin/umtprd </dev/null >/run/flip-mtp.log 2>&1 &
+        pid=$!
+        printf '%s\n' "$pid" > "$pidfile"
+        tries=0
+        while [ ! -e "$ffs/ep1" ]; do
+            kill -0 "$pid" 2>/dev/null || return 1
+            tries=$((tries + 1))
+            [ "$tries" -lt 4 ] || return 1
+            sleep 1
+        done
+        ;;
+    esac
+}
+
+# One writer: menu actions and init's shutdown both call this script.
+lock=/run/flip-usb.lock
+mkdir "$lock" 2>/dev/null || exit 1
+trap 'rmdir "$lock"' EXIT
+rc=0
+activate >>"$log" 2>&1 || {
+    rc=1
+    [ "$requested" = log ] || stop_usb >>"$log" 2>&1 || true
+}
+snapshot "$rc" >>"$log" 2>&1
+/etc/flip-checkpoint "USB $requested result=$rc"
+exit "$rc"
