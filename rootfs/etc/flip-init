@@ -16,9 +16,9 @@ panel_status=$?
 if [ -w /sys/class/backlight/backlight/brightness ]; then
     echo 5 > /sys/class/backlight/backlight/brightness
 fi
-printf '\n  FLIP dev8\n\n  V90: Linux booted\n  USB off; enable from the menu\n\n'
+printf '\n  FLIP dev9\n\n  V90: Linux booted\n  USB off; enable from the menu\n\n'
 if [ -c /dev/tty1 ]; then
     chvt 1 || true
-    printf '\033[2J\033[H\n  FLIP dev8\n\n  V90: Linux booted\n  USB off; enable from the menu\n\n' > /dev/tty1
+    printf '\033[2J\033[H\n  FLIP dev9\n\n  V90: Linux booted\n  USB off; enable from the menu\n\n' > /dev/tty1
 fi
 /etc/flip-checkpoint "display setup complete; USB off"

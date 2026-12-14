@@ -17,15 +17,19 @@ not vendored or compiled by Flip's image builder.
 | Data volume | [storage.c](storage.c), [flip-data](rootfs/etc/flip-data) | Only a verified Flip boot card may gain a third partition. Do not format an existing volume or execute files from FLIPDATA. |
 | USB and audio | [flip-usb](rootfs/etc/flip-usb), [flip-audio](rootfs/etc/flip-audio), [flip-checkpoint](rootfs/etc/flip-checkpoint) | USB starts off. Serial is explicit trusted-host development access; MTP shares disposable RAM, not the SD card. Test Audio uses the pinned codec interface; no audio starts by itself. |
 
-## Planned launcher boundary
+## Launcher boundary
 
-The tools menu is the dev8 UI. The intended split is two independently built
-executables: keep a small built-in tools/recovery menu with a short boot
-selection window, then hand off to a replaceable Flip Launcher executable.
-Keep hardware, power, and storage in the base. Missing or broken launchers
-must fall back to built-in tools. Both executables may share rendering code
-without requiring a new base build to replace the launcher. SimpleMenu or
-GMenu2X can validate compatibility later; neither is a required base component.
+BusyBox init runs [flip-home](rootfs/etc/flip-home) on tty1. It attempts
+`/bin/flip-launcher` once per boot. Press B during the startup screen or
+let the launcher fail; init starts the independent built-in tools instead.
+The marker belongs to tmpfs, not the SD card. The normal launcher stays
+in the foreground with no extra supervisor. Settings temporarily runs the
+existing tools binary, while power, USB, and recovery remain in the base.
+
+[launcher.c](launcher.c) uses the same framebuffer and input helpers as
+the tools. It polls the battery on a slow timer. The center button blanks
+only the backlight and consumes the wake key. See [LAUNCHER.md](LAUNCHER.md)
+for the browser and its limits.
 
 ## Tests and hardware checks
 

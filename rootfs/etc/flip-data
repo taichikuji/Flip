@@ -62,7 +62,7 @@ mount -t vfat -o rw,nosuid,nodev,noexec "$disk" "$target" || {
     exit 1
 }
 : > /run/flip-data.mounted
-mkdir -p "$target/Music" "$target/ROMs"
+mkdir -p "$target/Music" "$target/ROMs" "$target/Apps"
 sync
 /bin/flip-storage finish >/dev/null || {
     report "could not finalize volume; no reformat attempted"

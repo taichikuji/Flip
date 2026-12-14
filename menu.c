@@ -1,5 +1,7 @@
-/* Built-in V90 tools menu. It is the only UI in dev8, not the future launcher. */
+/* Built-in V90 tools menu. It is the only UI in dev9, the fallback for the separate launcher. */
 #include "screen.h"
+#include "battery.h"
+#include "keypad.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -13,52 +15,14 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
-// ARM32 evdev uses 32-bit seconds and microseconds even with time64 libc.
-struct flip_event {
-    uint32_t seconds, microseconds;
-    uint16_t type, code;
-    int32_t value;
-};
-_Static_assert(sizeof(struct flip_event) == 16, "ARM32 evdev record size");
-
-static int keypad(void)
-{
-    for (unsigned i = 0; i < 32; ++i) {
-        char path[32], name[64] = {0};
-        snprintf(path, sizeof(path), "/dev/input/event%u", i);
-        int fd = open(path, O_RDONLY | O_CLOEXEC);
-        if (fd < 0)
-            continue;
-        if (ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) >= 0
-            && strcmp(name, "miyoo_keypad") == 0)
-            return fd;
-        close(fd);
-    }
-    return -1;
-}
-
 enum { AUDIO, RESTART, SHUTDOWN, USB, OPTION_COUNT };
 static const char *const labels[] = {"Test audio", "Restart", "Shut down", "USB tools"};
-
-static int battery_mv(void)
-{
-    // The pinned Miyoo driver reports mV here despite the usual Linux sysfs unit.
-    FILE *f = fopen("/sys/class/power_supply/miyoo-battery/voltage_now", "r");
-    if (!f)
-        return -1;
-    int mv = -1;
-    char extra;
-    if (fscanf(f, "%d %c", &mv, &extra) != 1 || mv < 2500 || mv > 5000)
-        mv = -1;
-    fclose(f);
-    return mv;
-}
 
 static void draw(unsigned selected, bool confirm, bool proceed, int mv)
 {
     if (screen_menu(selected, confirm, proceed, mv))
         return;
-    printf("\033[2J\033[H\n  FLIP dev8\n  System menu\n");
+    printf("\033[2J\033[H\n  FLIP dev9\n  System menu\n");
     if (mv >= 0)
         printf("  Battery %d mV\n", mv);
     else
@@ -102,7 +66,7 @@ static void draw_audio(int volume, const char *status)
 {
     if (screen_audio(volume, status))
         return;
-    printf("\033[2J\033[H\n  FLIP dev8\n\n  Test audio\n");
+    printf("\033[2J\033[H\n  FLIP dev9\n\n  Test audio\n");
     if (volume >= 0)
         printf("  Software volume %d of 10 (MiyooCFW: 7)\n", volume);
     printf("  %s\n\n  Left/Right Volume   A Play   B Back\n", status);
@@ -115,7 +79,7 @@ static void draw_usb(unsigned selected, const char *status)
 {
     if (screen_usb(selected, status))
         return;
-    printf("\033[2J\033[H\n  FLIP dev8\n  USB tools\n  %s\n", status);
+    printf("\033[2J\033[H\n  FLIP dev9\n  USB tools\n  %s\n", status);
     static const char *const labels[] = {"Serial console", "File transfer", "USB off", "Save USB log"};
     for (unsigned i = 0; i < USB_COUNT; ++i)
         printf("  %s %s\n", i == selected ? ">" : " ", labels[i]);
@@ -129,12 +93,13 @@ int main(int argc, char **argv)
         return screen_preview(argv[2], argv[3]);
     // Preview consumes test input records without opening hardware or running commands.
     const bool preview = argc == 3 && strcmp(argv[1], "--preview") == 0;
-    if (argc != 1 && !preview)
+    const bool from_launcher = argc == 2 && !strcmp(argv[1], "--from-launcher");
+    if (argc != 1 && !preview && !from_launcher)
         return 2;
 
-    int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad();
+    int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad_open();
     if (fd < 0) {
-        puts("\033[2J\033[H\n  FLIP dev8\n\n  No keypad found. Retrying...");
+        puts("\033[2J\033[H\n  FLIP dev9\n\n  No keypad found. Retrying...");
         sleep(3);
         return 1;
     }
@@ -147,8 +112,9 @@ int main(int argc, char **argv)
     unsigned usb_choice = 0;
     const char *usb_status = "SERIAL TRUSTED HOST ONLY";
     int mv = preview ? -1 : battery_mv();
-    bool confirm = false, proceed = false, dropped = false;
+    bool confirm = false, proceed = false, dropped = false, return_home = false;
     draw(selected, confirm, proceed, mv);
+    int hidden_level = -1;
     for (;;) {
         if (!preview) {
             struct pollfd key = { .fd = fd, .events = POLLIN };
@@ -179,6 +145,20 @@ int main(int argc, char **argv)
         }
         // After SYN_DROPPED, discard input until the next complete evdev report.
         if (dropped || event.type != EV_KEY || event.value != 1)
+            continue;
+
+        if (!preview && event.code == KEY_RIGHTCTRL) {
+            if (hidden_level > 0) {
+                if (screen_set_light(hidden_level))
+                    hidden_level = -1;
+            } else {
+                int level = screen_light(false);
+                if (level > 0 && screen_set_light(0))
+                    hidden_level = level;
+            }
+            continue;
+        }
+        if (hidden_level > 0)
             continue;
 
         if (usb) {
@@ -262,6 +242,10 @@ int main(int argc, char **argv)
                            % OPTION_COUNT;
             break;
         case KEY_LEFTCTRL: // Physical B, Miyoo layout 1.
+            if (from_launcher && !confirm) {
+                return_home = true;
+                goto done;
+            }
             confirm = false;
             proceed = false;
             break;
@@ -287,7 +271,7 @@ int main(int argc, char **argv)
                 const char *action = selected == SHUTDOWN ? "poweroff" : "reboot";
                 if (!screen_status(selected == SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
                                    selected == SHUTDOWN ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
-                    printf("\033[2J\033[H\n  FLIP dev8\n\n");
+                    printf("\033[2J\033[H\n  FLIP dev9\n\n");
                     puts(selected == SHUTDOWN ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
                                   : "  Restarting...");
                     fflush(stdout);
@@ -315,9 +299,12 @@ int main(int argc, char **argv)
         }
         draw(selected, confirm, proceed, mv);
     }
+done:
+    if (hidden_level > 0)
+        screen_set_light(hidden_level);
     if (mixer >= 0)
         close(mixer);
     screen_close();
     close(fd);
-    return preview ? 0 : 1;
+    return preview || return_home ? 0 : 1;
 }

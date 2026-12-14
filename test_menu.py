@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as temp:
         actions = [line for line in result.stdout.splitlines()
                    if line in ("poweroff", "reboot") or line.startswith(("audio ", "/etc/flip-usb "))]
         assert actions == (expected if isinstance(expected, list) else [expected] if expected else []), (title, result.stdout)
-        assert "FLIP dev8" in result.stdout, (title, result.stdout)
+        assert "FLIP dev9" in result.stdout, (title, result.stdout)
         print(f"PASS: {title}")
 
     header = b"P6\n320 240\n255\n"

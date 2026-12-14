@@ -3,4 +3,4 @@
 ::shutdown:/etc/flip-usb off
 ::shutdown:/etc/flip-data stop
 ::shutdown:/bin/sync
-tty1::respawn:/bin/flip-menu
+tty1::respawn:/etc/flip-home

@@ -79,7 +79,7 @@ def audio_tone(path):
         wav.writeframes(tone)
 
 
-def build(release, busybox, out, menu, storage, work):
+def build(release, busybox, out, menu, storage, launcher, work):
     with ZipFile(release) as archive, archive.open(IMG) as original:
         mbr = original.read(SECTOR)
         if mbr[510:] != b"\x55\xaa":
@@ -132,13 +132,15 @@ def build(release, busybox, out, menu, storage, work):
     audio_tone(root / "etc/flip-tone.wav")
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
-    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-audio", "flip-data"):
+    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-audio", "flip-data", "flip-home"):
         (root / "etc" / name).chmod(0o755)
     run("dpkg-deb", "-x", busybox, work / "deb")
     shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")
     (root / "bin/busybox").chmod(0o755)
     shutil.copyfile(menu, root / "bin/flip-menu")
     (root / "bin/flip-menu").chmod(0o755)
+    shutil.copyfile(launcher, root / "bin/flip-launcher")
+    (root / "bin/flip-launcher").chmod(0o755)
     shutil.copyfile(storage, root / "bin/flip-storage")
     (root / "bin/flip-storage").chmod(0o755)
     for name in ("sh", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
@@ -178,13 +180,14 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("menu", type=Path)
     parser.add_argument("storage", type=Path)
+    parser.add_argument("launcher", type=Path)
     args = parser.parse_args()
     if args.output.exists() or args.output.is_symlink() or args.output.suffix != ".img":
         parser.error("output must be a new .img file")
     check_hash(args.miyoo_zip, RELEASE_SHA)
     check_hash(args.busybox_deb, BUSYBOX_DEB_SHA)
     with tempfile.TemporaryDirectory(prefix="flip-", dir=args.output.parent) as tmp:
-        build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, args.storage, Path(tmp))
+        build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, args.storage, args.launcher, Path(tmp))
 
 
 if __name__ == "__main__":

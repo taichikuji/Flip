@@ -73,7 +73,7 @@ static void frame(const char *section)
     rect(0, 0, WIDTH, 56, INK);
     rect(16, 16, 4, 24, CITRUS);
     text(32, 17, "FLIP", 3, WHITE);
-    text(265, 22, "DEV8", 2, CITRUS);
+    text(265, 22, "DEV9", 2, CITRUS);
     rect(0, 56, WIDTH, 2, CITRUS);
     text(20, 72, section, 2, MUTED);
 }
@@ -247,6 +247,129 @@ bool screen_audio(int volume, const char *status)
     return present();
 }
 
+// Deliberate pixel silhouettes, legible at the V90's native resolution.
+static const unsigned char icons[3][9] = {
+    {0x08,0x2a,0x3e,0x63,0xe3,0x63,0x3e,0x2a,0x08}, // gear
+    {0x00,0x7f,0x41,0x49,0x55,0x41,0x7f,0x08,0x1c}, // display
+    {0x00,0x77,0x55,0x77,0x00,0x77,0x55,0x77,0x00}, // apps
+};
+static void render_launcher(unsigned selected, bool opened, int percent, int charge, bool charging)
+{
+    static const char *const labels[] = {"SETTINGS", "DISPLAY", "APPS"};
+    rect(0, 0, WIDTH, HEIGHT, INK);
+    rect(12, 14, 4, 18, CITRUS);
+    text(24, 16, "FLIP", 2, WHITE);
+    rect(244, 16, 23, 12, WHITE);
+    rect(245, 17, 21, 10, INK);
+    rect(267, 19, 2, 6, WHITE);
+    if (charge > 0)
+        rect(247, 19, ((unsigned)charge * 17 + 99) / 100, 6, CITRUS);
+    if (charging) {
+        rect(236, 16, 3, 5, CITRUS);
+        rect(233, 21, 6, 2, CITRUS);
+        rect(233, 23, 3, 5, CITRUS);
+    }
+    if (charge >= 0) {
+        char label[8];
+        snprintf(label, sizeof(label), "%d", charge);
+        text(274, 19, label, 1, WHITE);
+        const unsigned x = 274 + strlen(label) * 6;
+        rect(x, 19, 2, 2, WHITE);
+        rect(x + 3, 20, 1, 2, WHITE);
+        rect(x + 2, 22, 1, 1, WHITE);
+        rect(x + 1, 23, 1, 2, WHITE);
+        rect(x + 3, 24, 2, 2, WHITE);
+    } else {
+        rect(247, 21, 13, 2, MUTED);
+    }
+    rect(12, 42, 296, 1, MUTED);
+    if (!opened) {
+        for (unsigned tile = 0; tile < 3; ++tile) {
+            unsigned size = tile == selected ? 4 : 3;
+            unsigned x = 56 + tile * 104, y = 110;
+            unsigned tile_width = tile == selected ? 86 : 68;
+            rect(x - tile_width / 2, y - tile_width / 2, tile_width, tile_width,
+                tile == selected ? CITRUS : MUTED);
+            for (unsigned row = 0; row < 9; ++row)
+                for (unsigned col = 0; col < 7; ++col)
+                    if (icons[tile][row] & (1u << (6 - col)))
+                        rect(x - 3 * size + col * size, y - 4 * size + row * size,
+                            size, size, tile == selected ? INK : WHITE);
+        }
+        const char *label = labels[selected];
+        text((WIDTH - strlen(label) * 12) / 2, 170, label, 2, CITRUS);
+    } else {
+        const char *label = labels[selected];
+        text((WIDTH - strlen(label) * 12) / 2, 68, label, 2, CITRUS);
+        if (selected == 1 && percent >= 0) {
+            for (unsigned i = 0; i < 5; ++i)
+                rect(62 + i * 40, 115, 36, 16,
+                    (i + 1) * 20 <= (unsigned)percent + 3 ? CITRUS : MUTED);
+            char description[32];
+            snprintf(description, sizeof(description), "LEVEL %d OF 100", percent);
+            text((WIDTH - strlen(description) * 6) / 2, 145, description, 1, WHITE);
+        } else {
+            const char *line = selected == 1 ? "BACKLIGHT UNAVAILABLE" : "NO APPS INSTALLED";
+            text((WIDTH - strlen(line) * 12) / 2, 116, line, 2, WHITE);
+        }
+    }
+    rect(12, 207, 296, 1, MUTED);
+    text(14, 220, opened ? "B BACK" : "A OPEN", 1, WHITE);
+    text(112, 220, opened && selected == 1 ? "LEFT RIGHT ADJUST" : "HOME SCREEN ON OFF", 1, WHITE);
+}
+
+bool screen_launcher(unsigned selected, bool opened, int percent, int charge, bool charging)
+{
+    if (!fb)
+        return false;
+    render_launcher(selected, opened, percent, charge, charging);
+    return present();
+}
+
+#define BACKLIGHT "/sys/class/backlight/backlight/"
+
+int screen_light(bool maximum)
+{
+    FILE *f = fopen(maximum ? BACKLIGHT "max_brightness" : BACKLIGHT "brightness", "r");
+    if (!f)
+        return -1;
+    int level;
+    bool valid = fscanf(f, "%d", &level) == 1 && level >= 0 && level <= 65535;
+    fclose(f);
+    return valid ? level : -1;
+}
+
+bool screen_set_light(int level)
+{
+    FILE *f = fopen(BACKLIGHT "brightness", "w");
+    if (!f)
+        return false;
+    bool ok = fprintf(f, "%d\n", level) > 0;
+    return fclose(f) == 0 && ok;
+}
+
+void screen_app(const char *name, size_t index, size_t count,
+                int charge, bool charging, const char *info)
+{
+    if (!fb)
+        return;
+    render_launcher(2, true, -1, charge, charging);
+    rect(12, 104, 296, 96, INK);
+    char label[32], position[24];
+    size_t len = strlen(name) - 3; // the scanner accepted a basename ending in .sh
+    for (size_t i = 0; i < len; ++i)
+        label[i] = name[i] >= 'a' && name[i] <= 'z' ? name[i] - 'a' + 'A' :
+                   name[i] == '-' || name[i] == '_' ? ' ' : name[i];
+    label[len] = '\0';
+    snprintf(position, sizeof(position), "%u OF %u", (unsigned)index, (unsigned)count);
+    text((WIDTH - len * 12) / 2, 110, label, 2, WHITE);
+    text(18, 152, position, 1, CITRUS);
+    text(18, 178, info, 1, WHITE);
+    rect(105, 212, 203, 24, INK);
+    text(112, 220, "LEFT RIGHT BROWSE", 1, WHITE);
+    present();
+}
+
 bool screen_status(const char *title, const char *line)
 {
     if (!fb)
@@ -268,6 +391,10 @@ int screen_preview(const char *state, const char *path)
         render_audio(5, "START WITH WHEEL LOW");
     else if (!strcmp(state, "usb"))
         render_usb(0, "SERIAL TRUSTED HOST ONLY");
+    else if (!strcmp(state, "home"))
+        render_launcher(0, false, 60, 75, false);
+    else if (!strcmp(state, "home-display"))
+        render_launcher(1, true, 60, -1, false);
     else if (!strcmp(state, "confirm"))
         render_menu(2, true, true, -1);
     else
