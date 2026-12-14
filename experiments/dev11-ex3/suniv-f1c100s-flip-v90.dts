@@ -5,7 +5,7 @@
 #include <dt-bindings/input/input.h>
 
 / {
-	model = "Powkiddy V90 (Flip experimental)";
+	model = "Powkiddy V90 (Flip dev11-ex4)";
 	compatible = "powkiddy,v90", "allwinner,suniv-f1c100s";
 
 	aliases {
@@ -24,68 +24,68 @@
 	keypad {
 		compatible = "gpio-keys-polled";
 		label = "miyoo_keypad";
-		pinctrl-names = "default";
-		pinctrl-0 = <&flip_keys>;
+		// Let each GPIO descriptor own its pin and configure its pull-up.
+		// A gpio_in pinctrl group and a second GPIO request conflict on suniv.
 		poll-interval = <16>;
 		up {
 			linux,code = <KEY_UP>;
-			gpios = <&pio 4 2 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 4 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		down {
 			linux,code = <KEY_DOWN>;
-			gpios = <&pio 4 3 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 4 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		left {
 			linux,code = <KEY_LEFT>;
-			gpios = <&pio 4 4 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 4 4 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		right {
 			linux,code = <KEY_RIGHT>;
-			gpios = <&pio 4 5 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 4 5 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		b {
 			linux,code = <KEY_LEFTCTRL>;
-			gpios = <&pio 4 7 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 4 7 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		y {
 			linux,code = <KEY_SPACE>;
-			gpios = <&pio 4 8 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 4 8 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		a {
 			linux,code = <KEY_LEFTALT>;
-			gpios = <&pio 4 9 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 4 9 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		x {
 			linux,code = <KEY_LEFTSHIFT>;
-			gpios = <&pio 3 9 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 3 9 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		select {
 			linux,code = <KEY_ESC>;
-			gpios = <&pio 3 0 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 3 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		start {
 			linux,code = <KEY_ENTER>;
-			gpios = <&pio 4 0 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 4 0 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		home {
 			linux,code = <KEY_RIGHTCTRL>;
-			gpios = <&pio 4 1 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 4 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		l1 {
 			linux,code = <KEY_TAB>;
-			gpios = <&pio 2 1 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 2 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		r1 {
 			linux,code = <KEY_BACKSPACE>;
-			gpios = <&pio 2 2 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 2 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		l2 {
 			linux,code = <KEY_PAGEUP>;
-			gpios = <&pio 2 3 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 2 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 		r2 {
 			linux,code = <KEY_PAGEDOWN>;
-			gpios = <&pio 0 1 GPIO_ACTIVE_LOW>;
+			gpios = <&pio 0 1 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
 		};
 	};
 
@@ -137,12 +137,6 @@
 };
 
 &pio {
-	flip_keys: flip-key-pins {
-		pins = "PE0", "PE1", "PE2", "PE3", "PE4", "PE5", "PE7",
-		       "PE8", "PE9", "PD0", "PD9", "PC1", "PC2", "PC3", "PA1";
-		function = "gpio_in";
-		bias-pull-up;
-	};
 	flip_lcd_data: flip-lcd-data-pins {
 		pins = "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7", "PD8";
 		function = "lcd";
@@ -150,7 +144,7 @@
 	};
 	flip_lcd_control: flip-lcd-control-pins {
 		pins = "PD10", "PD11", "PD12", "PD13", "PD14", "PD15",
-		       "PD16", "PD17", "PD18", "PD19", "PD20", "PD21", "PD22", "PD23";
+		       "PD16", "PD17", "PD18", "PD19", "PD20", "PD21";
 		function = "lcd";
 	};
 	flip_pwm: flip-pwm-pins {
