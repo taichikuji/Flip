@@ -1,17 +1,16 @@
 # Flip dev9 launcher (development)
 
 Flip ships two separate binaries: the home screen and the built-in tools.
-At the startup prompt, press **B** for built-in tools, **A** to skip the
-2.5-second wait, or leave it to start Home. The next boot attempts Home again
-even if a previous launch failed.
+Normal boot goes directly to Home. If the launcher is missing or fails,
+Flip starts the built-in tools automatically. The next boot attempts Home again.
 
 - **Left/Right** highlights the Settings, Display, or Apps tile; **A** opens it.
-  Use **B** to return. Settings contains the existing audio, USB, and power tools.
+  Use **B** to return. Settings contains the USB and power tools.
 - On Home and in the built-in tools, the **center button** turns only the
   backlight off or restores its previous level. Presses made while the screen
   is off aren't passed to the menu. Display has 20% steps; this is not suspend.
   The shortcut does not take over while a third-party app owns input.
-- The battery icon is a rough voltage-based estimate. A charging mark is only
+- The battery icon is a rough voltage-based estimate. It ignores isolated spikes and changes by at most five points per 10-second update. A charging mark is only
   shown for an explicit driver report. The pin used by the bundled driver is
   documented for another board, so charging status may remain unavailable
   on the original V90. There is no low-battery shutdown yet.

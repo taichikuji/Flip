@@ -6,6 +6,14 @@ FAT32 volume named **FLIPDATA**. It does not grow the boot or system partitions.
 Expect one automatic restart; don't cut power during first setup. The normal
 Flip menu should return when the second boot finishes.
 
+On a fresh dev10 flash, Flip shows a short English welcome with the
+controls and a tour of Home. Press A to advance and A on the last card
+to start setup. This saves an empty `.flip-welcomed` marker on FLIPBOOT.
+Flip explains the automatic restart before adding the data partition and
+asks you to leave it on while creating FLIPDATA afterward. Normal boots
+skip the tutorial and setup screens. USB and storage diagnostics stay in
+FLIPBOOT.TXT.
+
 1. Shut down from Flip, then wait five seconds before moving the physical
    switch to OFF and removing the card.
 2. On the Mac, open **FLIPDATA**, not **FLIPBOOT**. Copy a small file into Music

@@ -25,5 +25,15 @@ int main(int argc, char **argv)
     close(dir);
     assert(battery_percent(-1) == -1 && battery_percent(6000) == -1);
     assert(battery_percent(3950) == 75 && battery_percent(4150) == 100);
+    assert(battery_percent(4000) == 83 && battery_percent(4049) == 90);
+    struct battery_filter filter = {0};
+    assert(battery_smooth(&filter, 3950) == 75);
+    assert(battery_smooth(&filter, 4050) == 75);
+    assert(battery_smooth(&filter, 3950) == 75);
+    assert(battery_smooth(&filter, 4050) == 80);
+    assert(battery_smooth(&filter, 4050) == 85);
+    assert(battery_smooth(&filter, 4050) == 90);
+    assert(battery_smooth(&filter, -1) == -1);
+    assert(battery_smooth(&filter, 3750) == 30);
     puts("PASS: shortcut scan rejects links, directories and unsafe names; battery bounds");
 }

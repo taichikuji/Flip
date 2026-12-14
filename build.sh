@@ -25,7 +25,7 @@ for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz; do
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
     { printf 'Python 3.11 or newer is required.\n' >&2; exit 2; }
-output=${output:-Flip-v90-dev9.img}
+output=${output:-Flip-v90-dev10.img}
 case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
 if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" ]]; then
     printf 'Output must be a new .img file in an existing directory: %s\n' "$output" >&2
@@ -82,9 +82,9 @@ export ZIG_GLOBAL_CACHE_DIR="$work/zig-cache" ZIG_LOCAL_CACHE_DIR="$work/zig-loc
 export PATH="$work/tools/usr/bin:$work/tools/usr/sbin:$PATH"
 export LD_LIBRARY_PATH="$work/tools/lib/x86_64-linux-gnu:$work/tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-python3 "$kit/build.py" "$work/miyoo.zip" "$work/busybox.deb" "$work/staging/Flip-v90-dev9.img" "$work/flip-menu" "$work/flip-storage" "$work/flip-launcher"
+python3 "$kit/build.py" "$work/miyoo.zip" "$work/busybox.deb" "$work/staging/Flip-v90-dev10.img" "$work/flip-menu" "$work/flip-storage" "$work/flip-launcher"
 # Copy into an exclusive regular file: don't overwrite an intervening file/link.
-python3 - "$work/staging/Flip-v90-dev9.img" "$output" <<'PY'
+python3 - "$work/staging/Flip-v90-dev10.img" "$output" <<'PY'
 from pathlib import Path
 from shutil import copyfileobj
 import sys

@@ -12,7 +12,14 @@ fi
 
 report() {
     /etc/flip-checkpoint "FLIPDATA: $*" || true
-    printf '\nFLIPDATA: %s\n' "$*"
+}
+
+show_setup() {
+    # Never make partition safety depend on whether the screen can render.
+    if [ -c /dev/tty1 ]; then
+        /bin/flip-menu --setup-stage "$1" </dev/tty1 >/dev/null 2>&1 ||
+            printf '\033[2J\033[H\n  FLIP: Setting up the SD card\n\n  %s\n  Keep the V90 switched on.\n' "$2" >/dev/tty1 || true
+    fi
 }
 
 IFS= read -r cmdline < /proc/cmdline
@@ -27,6 +34,15 @@ plan=$(/bin/flip-storage probe) || {
 set -- $plan
 # MMC already has the root open. Restart once to let Linux discover the new entry.
 if [ "$1" = new ]; then
+    # The marker remembers the tutorial if setup is retried before making a
+    # partition. A card already in the second stage never runs the tutorial.
+    if [ -c /dev/tty1 ] &&
+        ! /etc/flip-checkpoint welcome-seen >/dev/null 2>&1 &&
+        /bin/flip-menu --welcome </dev/tty1 >/dev/null 2>&1; then
+        /etc/flip-checkpoint welcome-done >/dev/null 2>&1 ||
+            report "could not save welcome marker"
+    fi
+    show_setup prepare "Flip will restart once."
     report "preparing data volume; one automatic restart"
     [ "$(/bin/flip-storage prepare)" = reboot ] || {
         report "partition write failed; stopped"
@@ -44,8 +60,9 @@ fi
         exit 1
     }
 if [ "$1" = blank ]; then
+    show_setup format "Creating Music, ROMs and Apps."
     report "formatting new FLIPDATA; do not switch off"
-    /sbin/mkfs.fat -F 32 -n FLIPDATA "$disk" || {
+    /sbin/mkfs.fat -F 32 -n FLIPDATA "$disk" >/dev/null || {
         report "format failed; stopped"
         exit 1
     }

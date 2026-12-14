@@ -12,8 +12,8 @@
 #include <unistd.h>
 
 enum { WIDTH = 320, HEIGHT = 240 };
-enum { INK = 0x182720, MUTED = 0x485b50, PAPER = 0xf0f0dc,
-       WHITE = 0xfaf9e9, LINE = 0xc6ceba, CITRUS = 0xd9ec86 };
+enum { INK = 0x182720, MUTED = 0x485b50,
+       WHITE = 0xfaf9e9, CITRUS = 0xd9ec86 };
 
 // Compose once in RGB for both the physical framebuffer and host-side previews.
 static uint32_t pixels[HEIGHT][WIDTH];
@@ -53,11 +53,14 @@ static void rect(unsigned x, unsigned y, unsigned w, unsigned h, uint32_t c)
             pixels[j][i] = c;
 }
 
+static const unsigned char exclamation[7] = {4,4,4,4,4,0,4};
+
 static void text(unsigned x, unsigned y, const char *s, unsigned scale, uint32_t c)
 {
     for (; *s; ++s, x += 6 * scale) {
         const unsigned char *glyph = *s >= 'A' && *s <= 'Z' ? font[*s - 'A']
-                                   : *s >= '0' && *s <= '9' ? digits[*s - '0'] : NULL;
+                                   : *s >= '0' && *s <= '9' ? digits[*s - '0']
+                                   : *s == '!' ? exclamation : NULL;
         if (!glyph)
             continue;
         for (unsigned row = 0; row < 7; ++row)
@@ -67,70 +70,60 @@ static void text(unsigned x, unsigned y, const char *s, unsigned scale, uint32_t
     }
 }
 
+static void flip_header(void)
+{
+    rect(0, 0, WIDTH, HEIGHT, INK);
+    rect(12, 14, 4, 18, CITRUS);
+    text(24, 16, "FLIP", 2, WHITE);
+    rect(12, 42, 296, 1, MUTED);
+}
+
 static void frame(const char *section)
 {
-    rect(0, 0, WIDTH, HEIGHT, PAPER);
-    rect(0, 0, WIDTH, 56, INK);
-    rect(16, 16, 4, 24, CITRUS);
-    text(32, 17, "FLIP", 3, WHITE);
-    text(265, 22, "DEV9", 2, CITRUS);
-    rect(0, 56, WIDTH, 2, CITRUS);
-    text(20, 72, section, 2, MUTED);
+    flip_header();
+    text(18, 57, section, 2, CITRUS);
+}
+
+// Keep controls in the same place across Home, Settings and first boot.
+static void footer(const char *left, const char *middle, const char *right)
+{
+    rect(12, 207, 296, 1, MUTED);
+    if (left)
+        text(14, 220, left, 1, WHITE);
+    if (middle)
+        text(112, 220, middle, 1, WHITE);
+    if (right)
+        text(306 - strlen(right) * 6, 220, right, 1, WHITE);
 }
 
 static void row(unsigned y, unsigned h, const char *label, bool active)
 {
-    rect(16, y, 288, h, active ? INK : LINE);
-    rect(17, y + 1, 286, h - 2, active ? CITRUS : WHITE);
+    rect(16, y, 288, h, active ? CITRUS : MUTED);
     if (active) {
-        rect(17, y + 1, 5, h - 2, INK);
         for (unsigned i = 0; i < 6; ++i)
-            rect(29 + i, y + (h - 12) / 2 + i, 2, 12 - i * 2, INK);
+            rect(27 + i, y + (h - 12) / 2 + i, 2, 12 - i * 2, INK);
     }
-    text(50, y + (h - 14) / 2, label, 2, INK);
+    text(44, y + (h - 14) / 2, label, 2, active ? INK : WHITE);
 }
 
 static void render_menu(unsigned selected, bool confirming, bool proceed, int mv)
 {
-    frame(confirming ? (selected == 2 ? "SHUT DOWN" : "RESTART") : "SYSTEM");
+    frame(confirming ? (selected == 2 ? "SHUT DOWN" : "RESTART") : "SETTINGS");
     if (confirming) {
         row(99, 41, "CANCEL", !proceed);
         row(149, 41, "CONFIRM", proceed);
     } else {
-        row(90, 26, "TEST AUDIO", selected == 0);
-        row(119, 26, "RESTART", selected == 1);
-        row(148, 26, "SHUT DOWN", selected == 2);
-        row(177, 26, "USB TOOLS", selected == 3);
+        row(89, 31, "USB TOOLS", selected == 0);
+        row(129, 31, "RESTART", selected == 1);
+        row(169, 31, "SHUT DOWN", selected == 2);
         char charge[24];
         if (mv >= 0)
             snprintf(charge, sizeof(charge), "BAT %d MV", mv);
         else
             snprintf(charge, sizeof(charge), "BAT UNKNOWN");
-        text(222, 75, charge, 1, MUTED);
+        text(222, 61, charge, 1, WHITE);
     }
-    rect(16, 207, 288, 1, LINE);
-    text(20, 218, "A SELECT", 1, INK);
-    if (confirming)
-        text(112, 218, "B BACK", 1, INK);
-    text(218, 218, "UP DOWN MOVE", 1, INK);
-}
-
-static void render_audio(int volume, const char *status)
-{
-    frame("TEST AUDIO");
-    if (volume >= 0) {
-        char label[32];
-        snprintf(label, sizeof(label), "VOLUME %d OF 10", volume);
-        text(20, 103, label, 2, INK);
-        text(221, 110, "STOCK 7", 1, MUTED);
-        for (int step = 0; step < 10; ++step)
-            rect(20 + 28 * step, 132, 24, 16, step < volume ? CITRUS : LINE);
-    }
-    text(20, 172, status, 2, INK);
-    rect(16, 207, 288, 1, LINE);
-    text(20, 218, "A PLAY", 1, INK);
-    text(86, 218, "B BACK", 1, INK);
-    text(194, 218, "LEFT RIGHT VOLUME", 1, INK);
+    footer("A SELECT", "B BACK", "UP DOWN MOVE");
 }
 
 static void render_usb(unsigned selected, const char *status)
@@ -140,8 +133,8 @@ static void render_usb(unsigned selected, const char *status)
     row(119, 26, "FILE TRANSFER", selected == 1);
     row(148, 26, "USB OFF", selected == 2);
     row(177, 26, "SAVE USB LOG", selected == 3);
-    text(18, 207, status, 1, INK);
-    text(18, 223, "A SELECT   B BACK   UP DOWN MOVE", 1, MUTED);
+    text(18, 77, status, 1, WHITE);
+    footer("A SELECT", "B BACK", "UP DOWN MOVE");
 }
 
 static bool component(const struct fb_bitfield *bit)
@@ -239,14 +232,6 @@ bool screen_usb(unsigned selected, const char *status)
     return present();
 }
 
-bool screen_audio(int volume, const char *status)
-{
-    if (!fb)
-        return false;
-    render_audio(volume, status);
-    return present();
-}
-
 // Deliberate pixel silhouettes, legible at the V90's native resolution.
 static const unsigned char icons[3][9] = {
     {0x08,0x2a,0x3e,0x63,0xe3,0x63,0x3e,0x2a,0x08}, // gear
@@ -256,9 +241,7 @@ static const unsigned char icons[3][9] = {
 static void render_launcher(unsigned selected, bool opened, int percent, int charge, bool charging)
 {
     static const char *const labels[] = {"SETTINGS", "DISPLAY", "APPS"};
-    rect(0, 0, WIDTH, HEIGHT, INK);
-    rect(12, 14, 4, 18, CITRUS);
-    text(24, 16, "FLIP", 2, WHITE);
+    flip_header();
     rect(244, 16, 23, 12, WHITE);
     rect(245, 17, 21, 10, INK);
     rect(267, 19, 2, 6, WHITE);
@@ -282,7 +265,6 @@ static void render_launcher(unsigned selected, bool opened, int percent, int cha
     } else {
         rect(247, 21, 13, 2, MUTED);
     }
-    rect(12, 42, 296, 1, MUTED);
     if (!opened) {
         for (unsigned tile = 0; tile < 3; ++tile) {
             unsigned size = tile == selected ? 4 : 3;
@@ -313,9 +295,8 @@ static void render_launcher(unsigned selected, bool opened, int percent, int cha
             text((WIDTH - strlen(line) * 12) / 2, 116, line, 2, WHITE);
         }
     }
-    rect(12, 207, 296, 1, MUTED);
-    text(14, 220, opened ? "B BACK" : "A OPEN", 1, WHITE);
-    text(112, 220, opened && selected == 1 ? "LEFT RIGHT ADJUST" : "HOME SCREEN ON OFF", 1, WHITE);
+    footer(opened ? "B BACK" : "A OPEN", NULL,
+           opened && selected == 1 ? "LEFT RIGHT ADJUST" : "CENTER SCREEN ON OFF");
 }
 
 bool screen_launcher(unsigned selected, bool opened, int percent, int charge, bool charging)
@@ -365,9 +346,88 @@ void screen_app(const char *name, size_t index, size_t count,
     text((WIDTH - len * 12) / 2, 110, label, 2, WHITE);
     text(18, 152, position, 1, CITRUS);
     text(18, 178, info, 1, WHITE);
-    rect(105, 212, 203, 24, INK);
-    text(112, 220, "LEFT RIGHT BROWSE", 1, WHITE);
+    rect(12, 212, 296, 24, INK);
+    footer("A RUN", "B BACK", "LEFT RIGHT BROWSE");
     present();
+}
+
+static void welcome_handheld(void)
+{
+    // Pixel silhouette of the V90 clamshell, drawn at native resolution.
+    rect(204, 70, 91, 62, CITRUS);
+    rect(213, 78, 73, 43, INK);
+    rect(219, 84, 61, 31, MUTED);
+    text(227, 93, "FLIP", 2, WHITE);
+    rect(211, 132, 77, 5, MUTED);
+    rect(204, 137, 91, 47, CITRUS);
+    rect(222, 146, 6, 17, INK);
+    rect(216, 152, 18, 5, INK);
+    rect(267, 148, 6, 6, INK);
+    rect(278, 156, 6, 6, INK);
+    rect(242, 172, 9, 3, INK);
+    rect(256, 172, 9, 3, INK);
+}
+
+static void render_welcome(unsigned page)
+{
+    static const char *const section[] = {"FIRST BOOT", "THE CONTROLS", "YOUR HOME", "SD CARD SETUP"};
+    frame(section[page]);
+    for (unsigned i = 0; i < WELCOME_PAGES; ++i)
+        rect(259 + i * 12, 20, 7, 7, i == page ? CITRUS : MUTED);
+    switch (page) {
+    case 0:
+        text(18, 92, "HELLO!", 3, CITRUS);
+        text(18, 126, "WELCOME TO FLIP", 2, WHITE);
+        text(18, 160, "A NEW HOME FOR YOUR V90", 1, WHITE);
+        welcome_handheld();
+        break;
+    case 1:
+        text(18, 94, "D PAD    CHOOSE A TILE", 2, WHITE);
+        text(18, 122, "A OPEN   B GO BACK", 2, WHITE);
+        text(18, 150, "CENTER   SCREEN ON OFF", 2, WHITE);
+        text(18, 178, "THE V90 STAYS ON WHEN THE SCREEN IS OFF", 1, CITRUS);
+        break;
+    case 2:
+        text(18, 94, "SETTINGS", 2, CITRUS);
+        text(139, 98, "USB AND POWER TOOLS", 1, WHITE);
+        text(18, 126, "DISPLAY", 2, CITRUS);
+        text(139, 130, "ADJUST BRIGHTNESS", 1, WHITE);
+        text(18, 158, "APPS", 2, CITRUS);
+        text(139, 162, "RUN YOUR SD CARD SHORTCUTS", 1, WHITE);
+        break;
+    case 3:
+        text(18, 91, "MAKE ROOM FOR FILES", 2, WHITE);
+        text(18, 118, "FLIP USES THE FREE SPACE ON YOUR SD CARD", 1, WHITE);
+        text(18, 143, "IT WILL RESTART ONCE", 2, CITRUS);
+        text(18, 173, "KEEP THE POWER ON UNTIL HOME APPEARS", 1, WHITE);
+        break;
+    }
+    footer(page == WELCOME_PAGES - 1 ? "A SET UP SD CARD" : "A CONTINUE",
+           NULL, page ? "B BACK" : NULL);
+}
+
+bool screen_welcome(unsigned page)
+{
+    if (!fb || page >= WELCOME_PAGES)
+        return false;
+    render_welcome(page);
+    return present();
+}
+
+static void render_setup(bool formatting)
+{
+    frame("SD CARD SETUP");
+    text(20, 105, formatting ? "CREATING FLIPDATA" : "ADDING SPACE FOR FILES", 2, WHITE);
+    text(20, 140, formatting ? "MUSIC  ROMS  APPS" : "FLIP WILL RESTART ONCE", 2, WHITE);
+    footer("KEEP THE V90 SWITCHED ON", NULL, NULL);
+}
+
+bool screen_setup(bool formatting)
+{
+    if (!fb)
+        return false;
+    render_setup(formatting);
+    return present();
 }
 
 bool screen_status(const char *title, const char *line)
@@ -375,26 +435,31 @@ bool screen_status(const char *title, const char *line)
     if (!fb)
         return false;
     frame(title);
-    text(20, 117, line, 2, INK);
+    text(20, 117, line, 2, WHITE);
     return present();
 }
 
 int screen_preview(const char *state, const char *path)
 {
-    if (!strcmp(state, "audio"))
+    if (!strcmp(state, "settings"))
         render_menu(0, false, false, 3780);
     else if (!strcmp(state, "restart"))
         render_menu(1, false, false, -1);
     else if (!strcmp(state, "shutdown"))
         render_menu(2, false, false, -1);
-    else if (!strcmp(state, "audio-test"))
-        render_audio(5, "START WITH WHEEL LOW");
     else if (!strcmp(state, "usb"))
         render_usb(0, "SERIAL TRUSTED HOST ONLY");
     else if (!strcmp(state, "home"))
         render_launcher(0, false, 60, 75, false);
     else if (!strcmp(state, "home-display"))
         render_launcher(1, true, 60, -1, false);
+    else if (!strncmp(state, "welcome-", 8) && strlen(state) == 9 &&
+             state[8] >= '1' && state[8] - '1' < WELCOME_PAGES)
+        render_welcome((unsigned)(state[8] - '1'));
+    else if (!strcmp(state, "setup-prepare"))
+        render_setup(false);
+    else if (!strcmp(state, "setup-format"))
+        render_setup(true);
     else if (!strcmp(state, "confirm"))
         render_menu(2, true, true, -1);
     else

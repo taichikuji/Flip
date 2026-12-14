@@ -10,18 +10,22 @@ while ! mkdir "$lock" 2>/dev/null; do
 done
 trap 'rmdir "$lock"' EXIT
 mkdir -p "$boot" || exit 1
-mount -t vfat -o rw,sync /dev/mmcblk0p1 "$boot" || exit 1
+options=rw,sync
+[ "$1" != welcome-seen ] || options=ro
+mount -t vfat -o "$options" /dev/mmcblk0p1 "$boot" || exit 1
 trap 'umount "$boot"; rmdir "$lock"' EXIT
+# Track completion on the boot FAT, not in the temporary /run directory.
+case "$1" in
+    welcome-seen) [ -f "$boot/.flip-welcomed" ]; exit $? ;;
+    welcome-done) : > "$boot/.flip-welcomed" || exit 1; sync; exit $? ;;
+esac
 if [ "$1" = init ]; then
-    printf 'Flip dev8: reached userspace\n' > "$boot/FLIPBOOT.TXT"
+    printf 'Flip: reached userspace\n' > "$boot/FLIPBOOT.TXT"
     cat /proc/cmdline >> "$boot/FLIPBOOT.TXT"
 else
     printf '%s\n' "$1" >> "$boot/FLIPBOOT.TXT"
 fi
 dmesg > "$boot/FLIPDMESG.TXT"
-if [ -f /run/flip-audio.log ]; then
-    cat /run/flip-audio.log > "$boot/FLIPAUDIO.TXT"
-fi
 if [ -f /run/flip-usb.log ]; then
     cat /run/flip-usb.log > "$boot/FLIPUSB.TXT"
 fi

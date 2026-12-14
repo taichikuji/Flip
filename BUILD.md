@@ -19,7 +19,7 @@ cd Flip
 ./build.sh
 ```
 
-The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev9.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md) and [launcher checks](LAUNCHER.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
+The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev10.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md) and [launcher checks](LAUNCHER.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
 
 ```sh
 ./build.sh --keep-work my-flip-v90.img
@@ -39,7 +39,7 @@ The build starts from a clean checkout and needs no copy of an earlier Flip imag
 
 For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 
-1. Download [`Flip-v90-dev8.zip`](https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.8/Flip-v90-dev8.zip), not GitHub's “Source code” ZIP. Extract `Flip-v90-dev8.img`. On macOS, you can verify it from the extracted folder with `shasum -a 256 -c SHA256SUMS.txt`.
+1. Download the Flip image ZIP from [GitHub Releases](https://github.com/taichikuji/Flip/releases), not GitHub's “Source code” ZIP. Extract the `.img`. New release ZIPs contain only that image; compare its SHA-256 with the value on the release page (`shasum -a 256 Flip-v90-devX.img` on macOS, with the actual image filename). Older releases may include `SHA256SUMS.txt`.
 2. Insert a spare microSD into the computer using a card reader. Back up anything on it: **flashing erases the entire selected card**. No need to format it first.
 3. Open [balenaEtcher](https://etcher.balena.io/). Choose **Flash from file** and select the extracted `.img`. Under **Select target**, check the card's name and capacity before clicking **Flash!**. Wait for verification to finish.
 4. Eject the card if it is still mounted. If macOS says it cannot read a partition, choose **Ignore**, not **Initialize**. macOS does not normally mount Flip's Linux root partition.

@@ -2,13 +2,11 @@
 """Build a test-only raw SD image using the pinned MiyooCFW release hardware files."""
 import argparse
 import hashlib
-import math
 from pathlib import Path
 import shutil
 import struct
 import subprocess
 import tempfile
-import wave
 from zipfile import ZipFile
 from zlib import crc32
 
@@ -65,20 +63,6 @@ def boot_script(commands):
     return header + data
 
 
-def audio_tone(path):
-    rate = 44100
-    frames = rate * 3 // 4
-    fade = rate // 50
-    tone = bytearray()
-    for i in range(frames):
-        envelope = min(i, frames - 1 - i, fade) / fade
-        sample = round(32767 * envelope * math.sin(2 * math.pi * 660 * i / rate))
-        tone.extend(struct.pack("<hh", sample, sample))
-    with wave.open(str(path), "wb") as wav:
-        wav.setparams((2, 2, rate, frames, "NONE", "not compressed"))
-        wav.writeframes(tone)
-
-
 def build(release, busybox, out, menu, storage, launcher, work):
     with ZipFile(release) as archive, archive.open(IMG) as original:
         mbr = original.read(SECTOR)
@@ -129,10 +113,9 @@ def build(release, busybox, out, menu, storage, launcher, work):
     for required in ("lib/ld-musl-arm.so.1", "usr/lib/libasound.so.2", "usr/share/alsa/alsa.conf"):
         if not (root / required).is_file():
             raise ValueError(f"audio dependency missing: {required}")
-    audio_tone(root / "etc/flip-tone.wav")
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
-    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-audio", "flip-data", "flip-home"):
+    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-data", "flip-home"):
         (root / "etc" / name).chmod(0o755)
     run("dpkg-deb", "-x", busybox, work / "deb")
     shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")

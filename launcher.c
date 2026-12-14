@@ -15,7 +15,7 @@
 
 enum { SETTINGS, DISPLAY, APPS, TILE_COUNT };
 static const char *const names[] = {"SETTINGS", "DISPLAY", "APPS"};
-enum { BRIGHTNESS_STEP = 20, BOOT_WINDOW_MS = 2500 };
+enum { BRIGHTNESS_STEP = 20 };
 
 static long long now_ms(void)
 {
@@ -113,19 +113,6 @@ int main(int argc, char **argv)
 
     bool dropped = false;
     unsigned selected = SETTINGS;
-    if (!preview) {
-        screen_status("STARTUP", "B FOR BUILT IN TOOLS");
-        long long start = now_ms();
-        if (start < 0)
-            goto done;
-        int key;
-        do {
-            key = key_press(fd, &dropped, start + BOOT_WINDOW_MS);
-        } while (key > 0 && key != KEY_LEFTCTRL && key != KEY_LEFTALT);
-        if (key < 0 || key == KEY_LEFTCTRL)
-            goto done;
-    }
-
     int max = preview ? 5 : screen_light(true);
     int level = preview ? 3 : screen_light(false);
     if (max <= 0 || level <= 0 || level > max)
@@ -134,7 +121,8 @@ int main(int argc, char **argv)
     int folder = -1;
     char apps[APP_LIMIT][APP_NAME];
     size_t app_count = 0, app_index = 0;
-    int charge = preview ? -1 : battery_percent(battery_mv());
+    struct battery_filter battery = {0};
+    int charge = preview ? -1 : battery_smooth(&battery, battery_mv());
     bool charging = !preview && battery_charging();
     draw(selected, opened, level, max, charge, charging, preview);
     long long refresh = preview ? -1 : now_ms() + 10000;
@@ -143,7 +131,7 @@ int main(int argc, char **argv)
         if (key < 0)
             break;
         if (!preview && (key == 0 || now_ms() >= refresh)) {
-            int next = battery_percent(battery_mv());
+            int next = battery_smooth(&battery, battery_mv());
             bool plugged = battery_charging();
             if ((next != charge || plugged != charging) && !blank &&
                 !(opened && selected == APPS && app_count > 0))
@@ -246,7 +234,6 @@ int main(int argc, char **argv)
     if (blank)
         write_level(level, preview);
 
-done:
     screen_close();
     if (fd >= 0)
         close(fd);

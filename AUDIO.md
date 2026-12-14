@@ -1,5 +1,9 @@
 # Flip dev7: test the V90 audio outputs
 
+The built-in Test Audio screen was used through dev9 and has since been
+removed. The headphone and speaker paths were audible on a physical V90.
+The notes below are historical and apply to the older builds.
+
 Test Audio uses the same brief full-scale tone as dev5, with a separate software
 volume control. Dev7 starts at level 5 to avoid the reported loud buzz at 7 and above; 7 is the setting shipped in
 MiyooCFW Beta 2 musl. Changing the software level does not turn the physical wheel.

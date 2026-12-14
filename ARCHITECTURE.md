@@ -15,13 +15,13 @@ not vendored or compiled by Flip's image builder.
 | Boot and splash | [boot.cmd](boot.cmd), [splash.py](splash.py), [flip-init](rootfs/etc/flip-init) | Reuse the matching musl-release boot chain. The boot script uses U-Boot’s in-memory V90 settings. The root stays read-only. |
 | Built-in tools | [menu.c](menu.c), [screen.c](screen.c), [inittab](rootfs/etc/inittab) | BusyBox init runs the menu after storage setup; the menu reads ARM32 keypad events and renders through the framebuffer. |
 | Data volume | [storage.c](storage.c), [flip-data](rootfs/etc/flip-data) | Only a verified Flip boot card may gain a third partition. Do not format an existing volume or execute files from FLIPDATA. |
-| USB and audio | [flip-usb](rootfs/etc/flip-usb), [flip-audio](rootfs/etc/flip-audio), [flip-checkpoint](rootfs/etc/flip-checkpoint) | USB starts off. Serial is explicit trusted-host development access; MTP shares disposable RAM, not the SD card. Test Audio uses the pinned codec interface; no audio starts by itself. |
+| USB | [flip-usb](rootfs/etc/flip-usb), [flip-checkpoint](rootfs/etc/flip-checkpoint) | USB starts off. Serial is explicit trusted-host development access; MTP shares disposable RAM, not the SD card. |
 
 ## Launcher boundary
 
 BusyBox init runs [flip-home](rootfs/etc/flip-home) on tty1. It attempts
-`/bin/flip-launcher` once per boot. Press B during the startup screen or
-let the launcher fail; init starts the independent built-in tools instead.
+`/bin/flip-launcher` once per boot, without waiting for input. If the launcher fails or is
+missing, init starts the independent built-in tools instead.
 The marker belongs to tmpfs, not the SD card. The normal launcher stays
 in the foreground with no extra supervisor. Settings temporarily runs the
 existing tools binary, while power, USB, and recovery remain in the base.

@@ -19,26 +19,9 @@ def sync(code):
 
 select_restart = key(DOWN) + key(A)
 select_shutdown = key(DOWN) * 2 + key(A)
-select_usb = key(UP) + key(A)
+select_usb = key(A)
 
 cases = {
-    "opening audio does not play": (key(A), []),
-    "starts at 5 and adjusts both ways": (
-        key(A) + key(A) + key(RIGHT) + key(A) + key(LEFT) + key(LEFT) + key(A),
-        ["audio 5", "audio 6", "audio 4"],
-    ),
-    "bounded and retained when returning": (
-        key(A) + key(LEFT) * 12 + key(A) + key(RIGHT) * 12 + key(A)
-        + key(B) + key(A) + key(A),
-        ["audio 0", "audio 10", "audio 10"],
-    ),
-    "hold, release and dropped volume events ignored": (
-        key(A) + key(RIGHT, 2) + key(LEFT, 0) + sync(3) + key(LEFT) + sync(0) + key(A),
-        ["audio 5"],
-    ),
-    "leaving audio returns to main menu": (
-        key(A) + key(B) + select_restart + key(DOWN) + key(A), "reboot",
-    ),
     "opening USB does not enable a gadget": (select_usb, []),
     "can select serial, files, off, then save diagnostics": (
         select_usb + key(A) + (key(DOWN) + key(A)) * 3,
@@ -67,29 +50,45 @@ with tempfile.TemporaryDirectory() as temp:
             capture_output=True, text=True, check=True,
         )
         actions = [line for line in result.stdout.splitlines()
-                   if line in ("poweroff", "reboot") or line.startswith(("audio ", "/etc/flip-usb "))]
+                   if line in ("poweroff", "reboot") or line.startswith("/etc/flip-usb ")]
         assert actions == (expected if isinstance(expected, list) else [expected] if expected else []), (title, result.stdout)
-        assert "FLIP dev9" in result.stdout, (title, result.stdout)
+        assert "FLIP" in result.stdout and "Test audio" not in result.stdout, (title, result.stdout)
         print(f"PASS: {title}")
 
     header = b"P6\n320 240\n255\n"
     active = bytes.fromhex("d9ec86")
-    inactive = bytes.fromhex("faf9e9")
-    for mode, highlighted in (("audio", 0), ("restart", 1), ("shutdown", 2), ("confirm", 1), ("usb", 0)):
+    inactive = bytes.fromhex("485b50")
+    for mode, highlighted in (("settings", 0), ("restart", 1), ("shutdown", 2), ("confirm", 1), ("usb", 0)):
         frame = Path(temp, f"{mode}.ppm")
         subprocess.run([*sys.argv[1:], "--frame", mode, str(frame)], check=True)
         data = frame.read_bytes()
         assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
-        for row, y in enumerate((106, 156) if mode == "confirm" else (101, 130, 159, 188)):
-            offset = len(header) + (y * 320 + 200) * 3
+        for row, y in enumerate((106, 156) if mode == "confirm" else (101, 130, 159, 188) if mode == "usb" else (104, 144, 184)):
+            offset = len(header) + (y * 320 + 290) * 3
             assert data[offset:offset+3] == (active if row == highlighted else inactive)
         print(f"PASS: framebuffer preview {mode}")
 
-    audio_frame = Path(temp, "volume.ppm")
-    subprocess.run([*sys.argv[1:], "--frame", "audio-test", str(audio_frame)], check=True)
-    data = audio_frame.read_bytes()
-    assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
-    for step in range(10):
-        offset = len(header) + (140 * 320 + 24 + 28 * step) * 3
-        assert data[offset:offset+3] == (active if step < 5 else bytes.fromhex("c6ceba"))
-    print("PASS: framebuffer shows five active volume steps")
+    removed = Path(temp, "removed.ppm")
+    result = subprocess.run([*sys.argv[1:], "--frame", "audio-test", str(removed)])
+    assert result.returncode == 2 and not removed.exists()
+    print("PASS: audio test is no longer a screen")
+
+
+    # A repeat and a dropped press must not count. B returns to the prior card.
+    events.write_bytes(key(A) + key(A, 2) + key(B) + key(A) + sync(3)
+                       + key(A) + sync(0) + key(A) * 2)
+    result = subprocess.run([*sys.argv[1:], "--preview-welcome", str(events)],
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == ["welcome 1", "welcome 2", "welcome 1",
+                                          "welcome 2", "welcome 3", "welcome 4"]
+    events.write_bytes(events.read_bytes() + key(A))
+    result = subprocess.run([*sys.argv[1:], "--preview-welcome", str(events)],
+                            capture_output=True, text=True, check=True)
+    assert result.stdout.splitlines()[-1] == "welcome 4"
+    print("PASS: welcome requires a fresh A per page; only final A completes")
+    for page in range(1, 5):
+        out = Path(temp, f"welcome-{page}.ppm")
+        subprocess.run([*sys.argv[1:], "--frame", f"welcome-{page}", str(out)], check=True)
+        assert out.read_bytes().startswith(header)
+        print(f"PASS: welcome card {page} renders at 320 by 240")

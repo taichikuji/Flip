@@ -1,4 +1,4 @@
-/* Built-in V90 tools menu. It is the only UI in dev9, the fallback for the separate launcher. */
+/* Settings and recovery share this binary, separately from the launcher. */
 #include "screen.h"
 #include "battery.h"
 #include "keypad.h"
@@ -12,17 +12,16 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/ioctl.h>
 #include <unistd.h>
 
-enum { AUDIO, RESTART, SHUTDOWN, USB, OPTION_COUNT };
-static const char *const labels[] = {"Test audio", "Restart", "Shut down", "USB tools"};
+enum { USB, RESTART, SHUTDOWN, OPTION_COUNT };
+static const char *const labels[] = {"USB tools", "Restart", "Shut down"};
 
 static void draw(unsigned selected, bool confirm, bool proceed, int mv)
 {
     if (screen_menu(selected, confirm, proceed, mv))
         return;
-    printf("\033[2J\033[H\n  FLIP dev9\n  System menu\n");
+    printf("\033[2J\033[H\n  FLIP\n  Settings\n");
     if (mv >= 0)
         printf("  Battery %d mV\n", mv);
     else
@@ -42,44 +41,13 @@ static void draw(unsigned selected, bool confirm, bool proceed, int mv)
     fflush(stdout);
 }
 
-// These are the upstream Miyoo driver’s ARM32 mixer requests.
-#define MIYOO_SND_SET_VOLUME _IOWR(0x100, 0, unsigned long)
-#define MIYOO_SND_GET_VOLUME _IOWR(0x101, 0, unsigned long)
-enum { START_VOLUME = 5, MAX_VOLUME = 10 };
-
-static int read_volume(int fd)
-{
-    unsigned long level = MAX_VOLUME + 1;
-    if (fd < 0 || ioctl(fd, MIYOO_SND_GET_VOLUME, &level) < 0 || level > MAX_VOLUME)
-        return -1;
-    return (int)level;
-}
-
-static int set_volume(int fd, int requested)
-{
-    if (fd < 0 || ioctl(fd, MIYOO_SND_SET_VOLUME, (unsigned long)requested) < 0)
-        return -1;
-    return read_volume(fd) == requested ? requested : -1;
-}
-
-static void draw_audio(int volume, const char *status)
-{
-    if (screen_audio(volume, status))
-        return;
-    printf("\033[2J\033[H\n  FLIP dev9\n\n  Test audio\n");
-    if (volume >= 0)
-        printf("  Software volume %d of 10 (MiyooCFW: 7)\n", volume);
-    printf("  %s\n\n  Left/Right Volume   A Play   B Back\n", status);
-    fflush(stdout);
-}
-
 enum { USB_SERIAL, USB_FILES, USB_OFF, USB_LOG, USB_COUNT };
 
 static void draw_usb(unsigned selected, const char *status)
 {
     if (screen_usb(selected, status))
         return;
-    printf("\033[2J\033[H\n  FLIP dev9\n  USB tools\n  %s\n", status);
+    printf("\033[2J\033[H\n  FLIP\n  USB tools\n  %s\n", status);
     static const char *const labels[] = {"Serial console", "File transfer", "USB off", "Save USB log"};
     for (unsigned i = 0; i < USB_COUNT; ++i)
         printf("  %s %s\n", i == selected ? ">" : " ", labels[i]);
@@ -87,10 +55,77 @@ static void draw_usb(unsigned selected, const char *status)
     fflush(stdout);
 }
 
+static int welcome(const char *fixture)
+{
+    int fd = fixture ? open(fixture, O_RDONLY | O_CLOEXEC) : keypad_open();
+    if (fd < 0)
+        return 1;
+    if (!fixture && !screen_open()) {
+        close(fd);
+        return 1;
+    }
+    unsigned page = 0;
+    bool dropped = false;
+    int result = 1;
+    for (;;) {
+        if (fixture)
+            printf("welcome %u\n", page + 1);
+        else if (!screen_welcome(page))
+            break;
+        // Only a new A press can advance; holding A never skips a card.
+        for (;;) {
+            struct flip_event event;
+            ssize_t len = read(fd, &event, sizeof(event));
+            if (len < 0 && errno == EINTR)
+                continue;
+            if (len != (ssize_t)sizeof(event))
+                goto done;
+            if (event.type == EV_SYN) {
+                if (event.code == SYN_DROPPED)
+                    dropped = true;
+                if (event.code == SYN_REPORT)
+                    dropped = false;
+            }
+            if (dropped || event.type != EV_KEY || event.value != 1)
+                continue;
+            if (event.code == KEY_LEFTALT) {
+                if (++page == WELCOME_PAGES) {
+                    result = 0;
+                    goto done;
+                }
+                break;
+            }
+            if (event.code == KEY_LEFTCTRL && page != 0) {
+                --page;
+                break;
+            }
+        }
+    }
+
+done:
+    close(fd);
+    if (result != 0)
+        screen_close();
+    // On success the next storage stage takes over the same graphics console.
+    return result;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "--welcome"))
+        return welcome(NULL);
+    if (argc == 3 && !strcmp(argv[1], "--preview-welcome"))
+        return welcome(argv[2]);
     if (argc == 4 && strcmp(argv[1], "--frame") == 0)
         return screen_preview(argv[2], argv[3]);
+    if (argc == 3 && !strcmp(argv[1], "--setup-stage")) {
+        bool format = !strcmp(argv[2], "format");
+        if ((!format && strcmp(argv[2], "prepare")) || !screen_open())
+            return 1;
+        // Leave the frame visible through partition changes and until handoff.
+        // Closing with KD_TEXT here would bring back the noisy boot console.
+        return !screen_setup(format);
+    }
     // Preview consumes test input records without opening hardware or running commands.
     const bool preview = argc == 3 && strcmp(argv[1], "--preview") == 0;
     const bool from_launcher = argc == 2 && !strcmp(argv[1], "--from-launcher");
@@ -99,7 +134,7 @@ int main(int argc, char **argv)
 
     int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad_open();
     if (fd < 0) {
-        puts("\033[2J\033[H\n  FLIP dev9\n\n  No keypad found. Retrying...");
+        puts("\033[2J\033[H\n  FLIP\n\n  No keypad found. Retrying...");
         sleep(3);
         return 1;
     }
@@ -107,8 +142,7 @@ int main(int argc, char **argv)
     if (!preview)
         screen_open();
     unsigned selected = 0;
-    int volume = -1, mixer = -1;
-    bool audio = false, usb = false;
+    bool usb = false;
     unsigned usb_choice = 0;
     const char *usb_status = "SERIAL TRUSTED HOST ONLY";
     int mv = preview ? -1 : battery_mv();
@@ -121,7 +155,7 @@ int main(int argc, char **argv)
             int ready = poll(&key, 1, 10000);
             if (ready == 0) {
                 int next = battery_mv();
-                if (next != mv && !audio && !usb)
+                if (next != mv && !usb && hidden_level < 0)
                     draw(selected, confirm, proceed, next);
                 mv = next;
                 continue;
@@ -192,46 +226,6 @@ int main(int argc, char **argv)
             continue;
         }
 
-        if (audio) {
-            switch (event.code) {
-            case KEY_LEFTCTRL:
-                audio = false;
-                draw(selected, confirm, proceed, mv);
-                break;
-            case KEY_LEFT:
-            case KEY_RIGHT: {
-                if (volume < 0)
-                    break;
-                const int next = volume + (event.code == KEY_RIGHT ? 1 : -1);
-                if (next >= 0 && next <= MAX_VOLUME) {
-                    volume = preview ? next : set_volume(mixer, next);
-                    draw_audio(volume, volume < 0 ? "MIXER UNAVAILABLE" : "START WITH WHEEL LOW");
-                }
-                break;
-            }
-            case KEY_LEFTALT: {
-                if (volume < 0)
-                    break;
-                if (preview) {
-                    printf("audio %d\n", volume);
-                    break;
-                }
-                volume = read_volume(mixer);
-                if (volume < 0) {
-                    draw_audio(volume, "MIXER UNAVAILABLE");
-                    break;
-                }
-                char command[32];
-                snprintf(command, sizeof(command), "/etc/flip-audio %d", volume);
-                draw_audio(volume, "PLAYING TONE");
-                const bool sent = system(command) == 0;
-                draw_audio(volume, sent ? "TONE SENT" : "CHECK AUDIO LOG");
-                break;
-            }
-            }
-            continue;
-        }
-
         switch (event.code) {
         case KEY_UP:
         case KEY_DOWN:
@@ -250,15 +244,7 @@ int main(int argc, char **argv)
             proceed = false;
             break;
         case KEY_LEFTALT: // Physical A, Miyoo layout 1.
-            if (!confirm && selected == AUDIO) {
-                if (!preview && mixer < 0)
-                    mixer = open("/dev/miyoo_snd", O_RDWR | O_CLOEXEC);
-                if (volume < 0)
-                    volume = preview ? START_VOLUME : set_volume(mixer, START_VOLUME);
-                audio = true;
-                draw_audio(volume, volume < 0 ? "MIXER UNAVAILABLE" : "START WITH WHEEL LOW");
-                continue;
-            } else if (!confirm && selected == USB) {
+            if (!confirm && selected == USB) {
                 usb = true;
                 draw_usb(usb_choice, usb_status);
                 continue;
@@ -271,7 +257,7 @@ int main(int argc, char **argv)
                 const char *action = selected == SHUTDOWN ? "poweroff" : "reboot";
                 if (!screen_status(selected == SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
                                    selected == SHUTDOWN ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
-                    printf("\033[2J\033[H\n  FLIP dev9\n\n");
+                    printf("\033[2J\033[H\n  FLIP\n\n");
                     puts(selected == SHUTDOWN ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
                                   : "  Restarting...");
                     fflush(stdout);
@@ -302,8 +288,6 @@ int main(int argc, char **argv)
 done:
     if (hidden_level > 0)
         screen_set_light(hidden_level);
-    if (mixer >= 0)
-        close(mixer);
     screen_close();
     close(fd);
     return preview || return_home ? 0 : 1;
