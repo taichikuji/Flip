@@ -1,0 +1,35 @@
+#!/bin/sh
+set -u
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs -o mode=0755 tmpfs /run
+mount -t tmpfs -o mode=1777 tmpfs /tmp
+hostname flip
+/etc/flip-checkpoint init
+/etc/flip-checkpoint "dev11-ex3 kernel=$(uname -r)"
+
+if [ -c /dev/snd/controlC0 ]; then
+    /bin/flip-audio-init && /etc/flip-checkpoint "audio mixer initialized" ||
+        /etc/flip-checkpoint "audio mixer setup failed"
+fi
+
+# Fail closed on initial SD setup if the controls are unavailable. Keep a
+# read-only serial beacon for hardware diagnosis, not an unattended root shell.
+keypad=no
+for name in /sys/class/input/input*/name; do
+    if [ -r "$name" ] && read -r label < "$name" && [ "$label" = miyoo_keypad ]; then
+        keypad=yes
+        break
+    fi
+done
+display=no
+[ ! -c /dev/fb0 ] || display=yes
+/etc/flip-checkpoint "display=$display keypad=$keypad"
+if [ "$display" != yes ] || [ "$keypad" != yes ]; then
+    : > /run/flip-hardware-probe
+    if modprobe g_serial use_acm=1; then
+        /etc/flip-headless "$display" "$keypad" </dev/null >/dev/null 2>&1 &
+    fi
+    exit 0
+fi
+chvt 1 || true

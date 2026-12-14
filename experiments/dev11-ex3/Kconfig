@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config FLIP_V90
+	bool "Flip Powkiddy V90 display and battery"
+	depends on MACH_SUNIV && FB
+	select FB_DMAMEM_HELPERS

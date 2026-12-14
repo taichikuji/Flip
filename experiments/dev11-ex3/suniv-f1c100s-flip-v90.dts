@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/dts-v1/;
+#include "suniv-f1c100s.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+
+/ {
+	model = "Powkiddy V90 (Flip experimental)";
+	compatible = "powkiddy,v90", "allwinner,suniv-f1c100s";
+
+	aliases {
+		mmc0 = &mmc0;
+	};
+
+	backlight {
+		compatible = "pwm-backlight";
+		pwms = <&pwm 1 58824 0>;
+		brightness-levels = <0 10 20 30 40 50 60 70 80 90 100>;
+		default-brightness-level = <5>;
+		power-supply = <&reg_sd>;
+	};
+
+	// V90 wiring and input codes from the Miyoo keyboard driver (profiles 5/1).
+	keypad {
+		compatible = "gpio-keys-polled";
+		label = "miyoo_keypad";
+		pinctrl-names = "default";
+		pinctrl-0 = <&flip_keys>;
+		poll-interval = <16>;
+		up {
+			linux,code = <KEY_UP>;
+			gpios = <&pio 4 2 GPIO_ACTIVE_LOW>;
+		};
+		down {
+			linux,code = <KEY_DOWN>;
+			gpios = <&pio 4 3 GPIO_ACTIVE_LOW>;
+		};
+		left {
+			linux,code = <KEY_LEFT>;
+			gpios = <&pio 4 4 GPIO_ACTIVE_LOW>;
+		};
+		right {
+			linux,code = <KEY_RIGHT>;
+			gpios = <&pio 4 5 GPIO_ACTIVE_LOW>;
+		};
+		b {
+			linux,code = <KEY_LEFTCTRL>;
+			gpios = <&pio 4 7 GPIO_ACTIVE_LOW>;
+		};
+		y {
+			linux,code = <KEY_SPACE>;
+			gpios = <&pio 4 8 GPIO_ACTIVE_LOW>;
+		};
+		a {
+			linux,code = <KEY_LEFTALT>;
+			gpios = <&pio 4 9 GPIO_ACTIVE_LOW>;
+		};
+		x {
+			linux,code = <KEY_LEFTSHIFT>;
+			gpios = <&pio 3 9 GPIO_ACTIVE_LOW>;
+		};
+		select {
+			linux,code = <KEY_ESC>;
+			gpios = <&pio 3 0 GPIO_ACTIVE_LOW>;
+		};
+		start {
+			linux,code = <KEY_ENTER>;
+			gpios = <&pio 4 0 GPIO_ACTIVE_LOW>;
+		};
+		home {
+			linux,code = <KEY_RIGHTCTRL>;
+			gpios = <&pio 4 1 GPIO_ACTIVE_LOW>;
+		};
+		l1 {
+			linux,code = <KEY_TAB>;
+			gpios = <&pio 2 1 GPIO_ACTIVE_LOW>;
+		};
+		r1 {
+			linux,code = <KEY_BACKSPACE>;
+			gpios = <&pio 2 2 GPIO_ACTIVE_LOW>;
+		};
+		l2 {
+			linux,code = <KEY_PAGEUP>;
+			gpios = <&pio 2 3 GPIO_ACTIVE_LOW>;
+		};
+		r2 {
+			linux,code = <KEY_PAGEDOWN>;
+			gpios = <&pio 0 1 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	reg_sd: regulator-sd {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc-sd";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+	};
+};
+
+&mmc0 {
+	// Use one data line for the first boot test; prioritize SD readability.
+	broken-cd;
+	bus-width = <1>;
+	disable-wp;
+	vmmc-supply = <&reg_sd>;
+	status = "okay";
+};
+
+&otg_sram {
+	status = "okay";
+};
+
+&usb_otg {
+	dr_mode = "peripheral";
+	status = "okay";
+};
+
+&usbphy {
+	status = "okay";
+};
+
+&{/soc} {
+	flip_display: display@1c0c000 {
+		compatible = "flip,v90-display";
+		reg = <0x01c0c000 0x1000>, <0x01e60000 0x1000>;
+		interrupts = <29>;
+		clocks = <&ccu CLK_BUS_LCD>, <&ccu CLK_TCON>, <&ccu CLK_BUS_DE_BE>,
+			 <&ccu CLK_DE_BE>, <&ccu CLK_DRAM_DE_BE>,
+			 <&ccu CLK_BUS_DE_FE>, <&ccu CLK_DE_FE>, <&ccu CLK_DRAM_DE_FE>;
+		clock-names = "bus-lcd", "tcon", "bus-be", "be", "dram-be",
+			      "bus-fe", "fe", "dram-fe";
+		resets = <&ccu RST_BUS_LCD>, <&ccu RST_BUS_DE_BE>, <&ccu RST_BUS_DE_FE>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&flip_lcd_data &flip_lcd_control>;
+		reset-gpios = <&pio 4 11 GPIO_ACTIVE_LOW>;
+	};
+};
+
+&pio {
+	flip_keys: flip-key-pins {
+		pins = "PE0", "PE1", "PE2", "PE3", "PE4", "PE5", "PE7",
+		       "PE8", "PE9", "PD0", "PD9", "PC1", "PC2", "PC3", "PA1";
+		function = "gpio_in";
+		bias-pull-up;
+	};
+	flip_lcd_data: flip-lcd-data-pins {
+		pins = "PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7", "PD8";
+		function = "lcd";
+		drive-strength = <10>;
+	};
+	flip_lcd_control: flip-lcd-control-pins {
+		pins = "PD10", "PD11", "PD12", "PD13", "PD14", "PD15",
+		       "PD16", "PD17", "PD18", "PD19", "PD20", "PD21", "PD22", "PD23";
+		function = "lcd";
+	};
+	flip_pwm: flip-pwm-pins {
+		pins = "PE6";
+		function = "pwm1";
+	};
+};
+
+&pwm {
+	pinctrl-names = "default";
+	pinctrl-0 = <&flip_pwm>;
+	status = "okay";
+};
+
+&lradc {
+	compatible = "flip,v90-battery";
+	status = "okay";
+};
+
+&codec {
+	// The V90 speaker amp enable is PA0 (Miyoo sound profile 1).
+	allwinner,pa-gpios = <&pio 0 0 GPIO_ACTIVE_HIGH>;
+	allwinner,audio-routing = "Headphone", "HP", "Headphone", "HPCOM",
+				 "Speaker", "HP", "Speaker", "HPCOM";
+	status = "okay";
+};

@@ -1,0 +1,9 @@
+#!/bin/sh
+# The fault beacon is output-only, like dev11-ex2.
+while :; do
+    if [ -c /dev/ttyGS0 ]; then
+        printf 'Flip dev11-ex3: Linux %s reached userspace; display=%s keypad=%s\r\n' \
+            "$(uname -r)" "$1" "$2" >/dev/ttyGS0
+    fi
+    sleep 3
+done
