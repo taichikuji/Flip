@@ -4,11 +4,11 @@ This creates a development SD image for the **original Powkiddy V90**. It does n
 
 ## One-command build
 
-Run this on an x86-64 Linux host (tested on Debian 13). The host needs Bash, Python 3.11+, curl, dpkg-deb, and standard coreutils. On a fresh Debian machine, install the bootstrap prerequisites if missing:
+Run this on an x86-64 Linux host (tested on Debian 13). The host needs Bash, Python 3.11+, curl, dpkg-deb, standard coreutils, tar and xz. On a fresh Debian machine, install the bootstrap prerequisites if missing:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y ca-certificates curl python3 dpkg coreutils
+sudo apt-get install -y ca-certificates curl python3 dpkg coreutils tar xz-utils
 ```
 
 From a fresh checkout:
@@ -19,7 +19,7 @@ cd Flip
 ./build.sh
 ```
 
-The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev1.img` in the current directory and prints its checksum. See [dev1 hardware diagnostics](DIAGNOSTICS.md) for what changed and what to collect. It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
+The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev2.img` in the current directory and prints its checksum. See [testing the dev2 power menu](POWER-MENU.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
 
 ```sh
 ./build.sh --keep-work my-flip-v90.img
@@ -39,7 +39,7 @@ The build starts from a clean checkout and needs no copy of an earlier Flip imag
 
 For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 
-1. Download [`Flip-v90-dev0.zip`](https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.0/Flip-v90-dev0.zip) from the release, not GitHub's “Source code” ZIP. Extract `Flip-v90-dev0.img`. On macOS, you can verify it from the extracted folder with `shasum -a 256 -c SHA256SUMS.txt`.
+1. Download [`Flip-v90-dev2.zip`](https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.2/Flip-v90-dev2.zip) from the release, not GitHub's “Source code” ZIP. Extract `Flip-v90-dev2.img`. On macOS, you can verify it from the extracted folder with `shasum -a 256 -c SHA256SUMS.txt`.
 2. Insert a spare microSD into the computer using a card reader. Back up anything on it: **flashing erases the entire selected card**. No need to format it first.
 3. Open [balenaEtcher](https://etcher.balena.io/). Choose **Flash from file** and select the extracted `.img`. Under **Select target**, check the card's name and capacity before clicking **Flash!**. Wait for verification to finish.
 4. Eject the card if it is still mounted. If macOS says it cannot read a partition, choose **Ignore**, not **Initialize**. macOS does not normally mount Flip's Linux root partition.
@@ -47,8 +47,8 @@ For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 ## First boot and shutdown
 
 1. With the V90's physical power switch **OFF**, insert the microSD. Open the lid and slide the switch to **ON**. No USB cable or button combo is needed to boot.
-2. Give it up to a minute for this first check. **Pass:** the screen shows `FLIP dev0` and `V90: Linux booted`. That means Linux reached Flip's startup script and the display works. There is no menu, music player or emulator yet, and no on-screen button test.
-3. **To shut down:** if you have the USB shell below, run `poweroff` there and wait for Linux to halt, then slide the physical switch to **OFF**. The screen may keep the last text on it. If you have no USB shell, there is no shutdown menu in dev0: once boot has settled (or after waiting a minute if the display never comes up), switch it **OFF**. The Linux root filesystem is read-only, but the bootloader can write to the boot partition during startup, so avoid cutting power mid-boot. Remove the microSD only with the switch **OFF**.
+2. Give it up to a minute for this first check. **Pass:** the screen shows `FLIP dev2` and its Power menu. Follow the [button and power tests](POWER-MENU.md). There is no music player or emulator yet.
+3. **To shut down:** if you have the USB shell below, run `poweroff` there and wait for Linux to halt, then slide the physical switch to **OFF**. The screen may keep the last text on it. If you have no USB shell, use **Shut down** from the Power menu, then wait at least five seconds and slide the switch **OFF**. If the menu never appears, wait at least a minute before using the physical switch. The Linux root filesystem is read-only, but the bootloader can write to the boot partition during startup, so avoid cutting power mid-boot. Remove the microSD only with the switch **OFF**.
 
 ### Optional: check USB from a Mac
 
@@ -64,4 +64,4 @@ If the screen stays black, do this before calling it a failed boot. A USB shell 
 2. If a new serial port appears, open it with `screen /dev/cu.usbmodemXXXX 115200`, substituting the actual port. Press Enter, then run `uname -r` and `cat /etc/os-release`. This is a local root shell without a password; connect only to a trusted machine.
 3. Record what you saw: boot text, boot logo only, backlight only, or no display; and whether a USB port or a shell appeared. No new USB device by itself does not prove that the V90 did not boot.
 
-The image was checked offline. Boot, display and USB behavior on an actual V90 remain unverified.
+The image was checked offline. The dev1 image booted and displayed on an original V90 with a 16 GB microSD. Dev2 power actions and host-side USB enumeration are still unverified.

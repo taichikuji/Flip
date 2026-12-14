@@ -5,7 +5,7 @@ mkdir -p "$boot" || exit 1
 mount -t vfat -o rw,sync /dev/mmcblk0p1 "$boot" || exit 1
 trap 'umount "$boot"' EXIT
 if [ "$1" = init ]; then
-    printf 'Flip dev1: reached userspace\n' > "$boot/FLIPBOOT.TXT"
+    printf 'Flip dev2: reached userspace\n' > "$boot/FLIPBOOT.TXT"
     cat /proc/cmdline >> "$boot/FLIPBOOT.TXT"
 else
     printf '%s\n' "$1" >> "$boot/FLIPBOOT.TXT"

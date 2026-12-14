@@ -61,7 +61,7 @@ def boot_script(commands):
     return header + data
 
 
-def build(release, busybox, out, work):
+def build(release, busybox, out, menu, work):
     with ZipFile(release) as archive, archive.open(IMG) as original:
         mbr = original.read(SECTOR)
         if mbr[510:] != b"\x55\xaa":
@@ -103,6 +103,8 @@ def build(release, busybox, out, work):
     run("dpkg-deb", "-x", busybox, work / "deb")
     shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")
     (root / "bin/busybox").chmod(0o755)
+    shutil.copyfile(menu, root / "bin/flip-menu")
+    (root / "bin/flip-menu").chmod(0o755)
     for name in ("sh", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
                  "ls", "mkdir", "umount", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty"):
         (root / "bin" / name).symlink_to("busybox")
@@ -137,13 +139,14 @@ def main():
     parser.add_argument("miyoo_zip", type=Path)
     parser.add_argument("busybox_deb", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("menu", type=Path)
     args = parser.parse_args()
     if args.output.exists() or args.output.is_symlink() or args.output.suffix != ".img":
         parser.error("output must be a new .img file")
     check_hash(args.miyoo_zip, RELEASE_SHA)
     check_hash(args.busybox_deb, BUSYBOX_DEB_SHA)
     with tempfile.TemporaryDirectory(prefix="flip-", dir=args.output.parent) as tmp:
-        build(args.miyoo_zip, args.busybox_deb, args.output, Path(tmp))
+        build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, Path(tmp))
 
 
 if __name__ == "__main__":

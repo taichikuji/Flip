@@ -1,3 +1,4 @@
 ::sysinit:/etc/flip-init
 ::once:/etc/flip-usb-console
 ::shutdown:/bin/sync
+tty1::respawn:/bin/flip-menu

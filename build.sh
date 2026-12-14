@@ -20,12 +20,12 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
-for cmd in curl python3 dpkg-deb sha256sum mktemp; do
+for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz; do
     command -v "$cmd" >/dev/null || { printf 'Missing host command: %s\n' "$cmd" >&2; exit 2; }
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
     { printf 'Python 3.11 or newer is required.\n' >&2; exit 2; }
-output=${output:-Flip-v90-dev1.img}
+output=${output:-Flip-v90-dev2.img}
 case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
 if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" ]]; then
     printf 'Output must be a new .img file in an existing directory: %s\n' "$output" >&2
@@ -66,12 +66,19 @@ fetch "$pool/b/busybox/busybox-static_1.37.0-6+b9_armel.deb" \
 fetch 'https://github.com/TriForceX/MiyooCFW/releases/download/2.0.0-beta-2/MiyooCFW.2.0.0-beta-2-67298a0.zip' \
     901aa22f7c672df97cf33c2ec58d594058c64c634b4c050edbc00919453891c7 "$work/miyoo.zip"
 
+fetch 'https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz' \
+    02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239 "$work/zig.tar.xz"
+tar -xJf "$work/zig.tar.xz" -C "$work/tools"
+export ZIG_GLOBAL_CACHE_DIR="$work/zig-cache" ZIG_LOCAL_CACHE_DIR="$work/zig-local"
+"$work/tools/zig-x86_64-linux-0.15.2/zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s \
+    -Os -static -s -Wall -Wextra -Werror "$kit/menu.c" -o "$work/flip-menu"
+
 export PATH="$work/tools/usr/bin:$work/tools/usr/sbin:$PATH"
 export LD_LIBRARY_PATH="$work/tools/lib/x86_64-linux-gnu:$work/tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-python3 "$kit/build.py" "$work/miyoo.zip" "$work/busybox.deb" "$work/staging/Flip-v90-dev1.img"
+python3 "$kit/build.py" "$work/miyoo.zip" "$work/busybox.deb" "$work/staging/Flip-v90-dev2.img" "$work/flip-menu"
 # Copy into an exclusive regular file: don't overwrite an intervening file/link.
-python3 - "$work/staging/Flip-v90-dev1.img" "$output" <<'PY'
+python3 - "$work/staging/Flip-v90-dev2.img" "$output" <<'PY'
 from pathlib import Path
 from shutil import copyfileobj
 import sys

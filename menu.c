@@ -1,0 +1,132 @@
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/input.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+// ARM32 evdev uses 32-bit seconds and microseconds even with time64 libc.
+struct flip_event {
+    uint32_t seconds, microseconds;
+    uint16_t type, code;
+    int32_t value;
+};
+_Static_assert(sizeof(struct flip_event) == 16, "ARM32 evdev record size");
+
+static int keypad(void)
+{
+    for (unsigned i = 0; i < 32; ++i) {
+        char path[32], name[64] = {0};
+        snprintf(path, sizeof(path), "/dev/input/event%u", i);
+        int fd = open(path, O_RDONLY | O_CLOEXEC);
+        if (fd < 0)
+            continue;
+        if (ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) >= 0
+            && strcmp(name, "miyoo_keypad") == 0)
+            return fd;
+        close(fd);
+    }
+    return -1;
+}
+
+static void draw(unsigned selected, bool confirm, bool proceed)
+{
+    printf("\033[2J\033[H\n  FLIP dev2\n  Power menu\n\n");
+    if (confirm) {
+        printf("  %s?\n\n  %s Cancel\n  %s Confirm\n\n",
+            selected ? "Shut down" : "Restart", proceed ? " " : ">",
+            proceed ? ">" : " ");
+        printf("  Up/Down Move   A Select   B Back\n");
+    } else {
+        printf("  %s Restart\n  %s Shut down\n\n",
+            selected ? " " : ">", selected ? ">" : " ");
+        printf("  Up/Down Move   A Select\n");
+    }
+    fflush(stdout);
+}
+
+int main(int argc, char **argv)
+{
+    const bool preview = argc == 3 && strcmp(argv[1], "--preview") == 0;
+    if (argc != 1 && !preview)
+        return 2;
+
+    int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad();
+    if (fd < 0) {
+        puts("\033[2J\033[H\n  FLIP dev2\n\n  No keypad found. Retrying...");
+        sleep(3);
+        return 1;
+    }
+
+    unsigned selected = 0;
+    bool confirm = false, proceed = false, dropped = false;
+    draw(selected, confirm, proceed);
+    for (;;) {
+        struct flip_event event;
+        ssize_t size = read(fd, &event, sizeof(event));
+        if (size < 0 && errno == EINTR)
+            continue;
+        if (size != (ssize_t)sizeof(event))
+            break;
+        if (event.type == EV_SYN) {
+            if (event.code == SYN_DROPPED)
+                dropped = true;
+            if (event.code == SYN_REPORT)
+                dropped = false;
+        }
+        if (dropped || event.type != EV_KEY || event.value != 1)
+            continue;
+
+        switch (event.code) {
+        case KEY_UP:
+        case KEY_DOWN:
+            if (confirm)
+                proceed = !proceed;
+            else
+                selected ^= 1;
+            break;
+        case KEY_LEFTCTRL: // Physical B, Miyoo layout 1.
+            confirm = false;
+            proceed = false;
+            break;
+        case KEY_LEFTALT: // Physical A, Miyoo layout 1.
+            if (!confirm) {
+                confirm = true;
+                proceed = false;
+            } else if (!proceed) {
+                confirm = false;
+            } else {
+                const char *action = selected ? "poweroff" : "reboot";
+                printf("\033[2J\033[H\n  FLIP dev2\n\n");
+                puts(selected ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
+                              : "  Restarting...");
+                fflush(stdout);
+                if (preview) {
+                    puts(action);
+                    close(fd);
+                    return 0;
+                }
+                if (system(selected ? "/bin/poweroff" : "/bin/reboot") == 0) {
+                    // PID 1 completes shutdown; don't let it respawn the menu.
+                    for (;;)
+                        pause();
+                }
+                puts("  Couldn't request shutdown/restart.");
+                fflush(stdout);
+                sleep(3);
+                confirm = false;
+                proceed = false;
+            }
+            break;
+        default:
+            continue;
+        }
+        draw(selected, confirm, proceed);
+    }
+    close(fd);
+    return preview ? 0 : 1;
+}

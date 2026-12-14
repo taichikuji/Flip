@@ -2,13 +2,14 @@
 
 Flip is a music-first operating system in development for the original Powkiddy V90. The goal is to pick an album with the D-pad, turn the screen off, close the lid, and keep listening. Music comes first; games and Q90 support can follow.
 
-**Status:** development image built and checked offline. Boot, display and USB still need testing on a physical V90.
+**Status:** dev1 boot and display confirmed on a physical original V90 with a 16 GB microSD. Dev2 adds a [power menu](POWER-MENU.md); its buttons, restart and shutdown still need a hardware test.
 
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](BUILD.md) and [upstream sources](UPSTREAM.md).
 
 ## First milestones
 
-- [ ] **Boot:** build Flip's own microSD image and show a recognizable Linux userspace marker on the V90. Confirm the screen and controls on the original V90 before adding other targets.
+- [x] **Boot:** Flip’s own microSD image reached its Linux userspace marker on the original V90 display.
+- [ ] **Power menu:** navigate with the D-pad and test Restart and Shut down on hardware.
 - [ ] **Debug:** bring up a USB serial console in the development image. Check whether a connected Mac sees it independently of the screen test. USB is optional for boot; keep the microSD workflow usable without it.
 - [ ] **Audio:** play a WAV through the headphone jack, then try local MP3 playback with the backlight off. Check whether listening works with the lid closed, and measure battery life on hardware.
 - [ ] **Player:** add album browsing and playback resume. Keep music and saved state separate from the system. Automatic lid detection is not assumed.
