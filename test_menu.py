@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory() as temp:
         actions = [line for line in result.stdout.splitlines()
                    if line in ("poweroff", "reboot", "audio")]
         assert actions == ([expected] if expected else []), (title, result.stdout)
-        assert "FLIP dev4" in result.stdout, (title, result.stdout)
+        assert "FLIP dev5" in result.stdout, (title, result.stdout)
         print(f"PASS: {title}")
 
     header = b"P6\n320 240\n255\n"

@@ -42,7 +42,7 @@ static void draw(unsigned selected, bool confirm, bool proceed)
 {
     if (screen_menu(selected, confirm, proceed))
         return;
-    printf("\033[2J\033[H\n  FLIP dev4\n  Power menu\n\n");
+    printf("\033[2J\033[H\n  FLIP dev5\n  Power menu\n\n");
     if (confirm) {
         printf("  %s?\n\n  %s Cancel\n  %s Confirm\n\n",
             labels[selected], proceed ? " " : ">",
@@ -67,7 +67,7 @@ int main(int argc, char **argv)
 
     int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad();
     if (fd < 0) {
-        puts("\033[2J\033[H\n  FLIP dev4\n\n  No keypad found. Retrying...");
+        puts("\033[2J\033[H\n  FLIP dev5\n\n  No keypad found. Retrying...");
         sleep(3);
         return 1;
     }
@@ -132,7 +132,7 @@ int main(int argc, char **argv)
                 const char *action = selected == SHUTDOWN ? "poweroff" : "reboot";
                 if (!screen_status(selected == SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
                                    selected == SHUTDOWN ? "WAIT 5S THEN SWITCH OFF" : "BACK IN A MOMENT")) {
-                    printf("\033[2J\033[H\n  FLIP dev4\n\n");
+                    printf("\033[2J\033[H\n  FLIP dev5\n\n");
                     puts(selected == SHUTDOWN ? "  Shutting down...\n  Wait 5 seconds, then switch OFF."
                                   : "  Restarting...");
                     fflush(stdout);

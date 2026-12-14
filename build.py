@@ -12,6 +12,8 @@ import wave
 from zipfile import ZipFile
 from zlib import crc32
 
+from splash import splash_bmp
+
 KIT = Path(__file__).resolve().parent
 SECTOR = 512
 BOOT_LBA, BOOT_SECTORS, ROOT_LBA = 2048, 16384, 18432
@@ -70,7 +72,7 @@ def audio_tone(path):
     tone = bytearray()
     for i in range(frames):
         envelope = min(i, frames - 1 - i, fade) / fade
-        sample = round(1000 * envelope * math.sin(2 * math.pi * 660 * i / rate))
+        sample = round(32767 * envelope * math.sin(2 * math.pi * 660 * i / rate))
         tone.extend(struct.pack("<hh", sample, sample))
     with wave.open(str(path), "wb") as wav:
         wav.setparams((2, 2, rate, frames, "NONE", "not compressed"))
@@ -106,6 +108,9 @@ def build(release, busybox, out, menu, work):
         run("mcopy", "-i", boot, work / filename, "::")
     (work / "boot.scr").write_bytes(boot_script((KIT / "boot.cmd").read_bytes()))
     run("mcopy", "-i", boot, work / "boot.scr", "::")
+    # The inherited U-Boot uses this fixed filename; the content is Flip's.
+    (work / "miyoo-splash.bmp").write_bytes(splash_bmp())
+    run("mcopy", "-i", boot, work / "miyoo-splash.bmp", "::")
     (work / "console.cfg").write_text("CONSOLE_VARIANT=v90\n##DO_NOT_REMOVE_THIS_LINE##\n")
     run("mcopy", "-i", boot, work / "console.cfg", "::")
 
