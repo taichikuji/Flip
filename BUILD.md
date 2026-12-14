@@ -35,15 +35,33 @@ Without `--keep-work`, the downloaded packages and build workspace are removed o
 
 The build starts from a clean checkout and needs no copy of an earlier Flip image. **It does not compile U-Boot, Linux or BusyBox from source on this milestone:** the pinned binaries are inputs, not build outputs. UUIDs and timestamps vary between builds. [Corresponding upstream sources and package versions](UPSTREAM.md).
 
-## Testing on the console
+## Flash with balenaEtcher
 
-Use a spare microSD. Grabbing a source ZIP from GitHub does not give you a flashable image; download the named release asset or build the `.img` above. Write the extracted `.img` to that card with your usual disk image writer. **This erases the selected card.** Do not select an internal drive and do not use a V90S or Q90 for this image.
+For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 
-Expected display: `FLIP dev0` and `V90: Linux booted`. With a known data cable, check for a new serial device on the host. On macOS:
+1. Download [`Flip-v90-dev0.zip`](https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.0/Flip-v90-dev0.zip) from the release, not GitHub's “Source code” ZIP. Extract `Flip-v90-dev0.img`. On macOS, you can verify it from the extracted folder with `shasum -a 256 -c SHA256SUMS.txt`.
+2. Insert a spare microSD into the computer using a card reader. Back up anything on it: **flashing erases the entire selected card**. No need to format it first.
+3. Open [balenaEtcher](https://etcher.balena.io/). Choose **Flash from file** and select the extracted `.img`. Under **Select target**, check the card's name and capacity before clicking **Flash!**. Wait for verification to finish.
+4. Eject the card if it is still mounted. If macOS says it cannot read a partition, choose **Ignore**, not **Initialize**. macOS does not normally mount Flip's Linux root partition.
 
-```sh
-ioreg -p IOUSB -w0
-ls /dev/cu.*
-```
+## First boot and shutdown
 
-If the port appears, open it at 115200 baud and try `uname -r` or `cat /etc/os-release`. The development cable opens a root shell without a password. Connect only to a trusted machine. The image has no network services. Physical boot, display and USB enumeration are still unverified.
+1. With the V90's physical power switch **OFF**, insert the microSD. Open the lid and slide the switch to **ON**. No USB cable or button combo is needed to boot.
+2. Give it up to a minute for this first check. **Pass:** the screen shows `FLIP dev0` and `V90: Linux booted`. That means Linux reached Flip's startup script and the display works. There is no menu, music player or emulator yet, and no on-screen button test.
+3. **To shut down:** if you have the USB shell below, run `poweroff` there and wait for Linux to halt, then slide the physical switch to **OFF**. The screen may keep the last text on it. If you have no USB shell, there is no shutdown menu in dev0: once boot has settled (or after waiting a minute if the display never comes up), switch it **OFF**. The Linux root filesystem is read-only, but the bootloader can write to the boot partition during startup, so avoid cutting power mid-boot. Remove the microSD only with the switch **OFF**.
+
+### Optional: check USB from a Mac
+
+If the screen stays black, do this before calling it a failed boot. A USB shell can confirm that Linux started independently of the display.
+
+1. On a trusted Mac, run these commands before and after connecting the V90 with a known **data** cable while it is on:
+
+   ```sh
+   ioreg -p IOUSB -w0
+   ls /dev/cu.*
+   ```
+
+2. If a new serial port appears, open it with `screen /dev/cu.usbmodemXXXX 115200`, substituting the actual port. Press Enter, then run `uname -r` and `cat /etc/os-release`. This is a local root shell without a password; connect only to a trusted machine.
+3. Record what you saw: boot text, boot logo only, backlight only, or no display; and whether a USB port or a shell appeared. No new USB device by itself does not prove that the V90 did not boot.
+
+The image was checked offline. Boot, display and USB behavior on an actual V90 remain unverified.
