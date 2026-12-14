@@ -32,7 +32,7 @@ plan=$(/bin/flip-storage probe) || {
     exit 0
 }
 set -- $plan
-# MMC already has the root open. Restart once to let Linux discover the new entry.
+restart_after_setup=false
 if [ "$1" = new ]; then
     # The marker remembers the tutorial if setup is retried before making a
     # partition. A card already in the second stage never runs the tutorial.
@@ -42,25 +42,47 @@ if [ "$1" = new ]; then
         /etc/flip-checkpoint welcome-done >/dev/null 2>&1 ||
             report "could not save welcome marker"
     fi
-    show_setup prepare "Flip will restart once."
-    report "preparing data volume; one automatic restart"
+    show_setup prepare "Flip will restart once after preparing the SD card."
+    report "preparing data volume"
     [ "$(/bin/flip-storage prepare)" = reboot ] || {
         report "partition write failed; stopped"
         exit 1
     }
-    /bin/reboot
-    exit $?
+    if /bin/flip-storage activate; then
+        plan=$(/bin/flip-storage probe) || {
+            report "could not verify new entry; left untouched"
+            exit 1
+        }
+        set -- $plan
+        restart_after_setup=true
+    else
+        # The reboot can discover the pending entry, as in dev10. Never
+        # format using the whole device.
+        report "live P3 unavailable; finishing after one automatic restart"
+        /bin/reboot
+        exit $?
+    fi
 fi
 
-# Do not hand any device to mkfs until Linux agrees with the checked MBR extent.
-[ "$#" -eq 3 ] && [ -b "$disk" ] &&
-    [ "$(cat "$sys/start")" = "$2" ] &&
-    [ "$(cat "$sys/size")" = "$3" ] || {
-        report "kernel partition map mismatch; skipped"
-        exit 1
-    }
+# Never format until Linux agrees with the checked MBR extent.
+if ! { [ "$#" -eq 3 ] && [ -b "$disk" ] &&
+       [ "$(cat "$sys/start")" = "$2" ] &&
+       [ "$(cat "$sys/size")" = "$3" ]; }; then
+    if "$restart_after_setup"; then
+        report "live P3 geometry unconfirmed; finishing after restart"
+        /bin/reboot
+        exit $?
+    fi
+    report "kernel partition map mismatch; skipped"
+    exit 1
+fi
+
 if [ "$1" = blank ]; then
-    show_setup format "Creating Music, ROMs and Apps."
+    if "$restart_after_setup"; then
+        show_setup before-restart "Formatting FLIPDATA. Flip will restart afterward."
+    else
+        show_setup format "Formatting FLIPDATA. Keep the V90 switched on."
+    fi
     report "formatting new FLIPDATA; do not switch off"
     /sbin/mkfs.fat -F 32 -n FLIPDATA "$disk" >/dev/null || {
         report "format failed; stopped"
@@ -79,10 +101,21 @@ mount -t vfat -o rw,nosuid,nodev,noexec "$disk" "$target" || {
     exit 1
 }
 : > /run/flip-data.mounted
-mkdir -p "$target/Music" "$target/ROMs" "$target/Apps"
-sync
-/bin/flip-storage finish >/dev/null || {
-    report "could not finalize volume; no reformat attempted"
-    exit 1
-}
-report "ready"
+if [ "$1" != ready ]; then
+    mkdir -p "$target/Music" "$target/ROMs" "$target/Apps"
+    sync
+    /bin/flip-storage finish >/dev/null || {
+        report "could not finalize volume; no reformat attempted"
+        exit 1
+    }
+    report "ready"
+else
+    # The next boot can mount directly without formatting or syncing the disk.
+    [ -d "$target/Music" ] && [ -d "$target/ROMs" ] && [ -d "$target/Apps" ] ||
+        mkdir -p "$target/Music" "$target/ROMs" "$target/Apps"
+fi
+
+if "$restart_after_setup"; then
+    show_setup restart "SD card ready. Restarting Flip."
+    /bin/reboot
+fi

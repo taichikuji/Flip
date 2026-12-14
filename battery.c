@@ -19,31 +19,22 @@ int battery_mv(void)
     return mv;
 }
 
-int battery_percent(int mv)
+int battery_bars(int mv)
 {
-    // Provisional single-cell curve. The ADC varies with load and USB power;
-    // never use this display estimate as a shutdown trigger.
-    static const struct { int mv, percent; } steps[] = {
-        {4150,100}, {4050,90}, {3950,75}, {3850,55},
-        {3750,30}, {3650,15}, {3500,5}, {2500,0},
-    };
-    if (mv < 2500 || mv > 5000)
+    // Match MiyooCFW gmenu2x/src/platform/miyoo.h's strict thresholds
+    // without treating an invalid voltage as a charging indicator.
+    static const int thresholds[BATTERY_BARS] = {3520, 3700, 3800, 3900, 4100};
+    if (mv < 2500 || mv > 4300)
         return -1;
-    if (mv >= steps[0].mv)
-        return steps[0].percent;
-    for (unsigned i = 1; i < sizeof(steps) / sizeof(*steps); ++i) {
-        if (mv >= steps[i].mv) {
-            int span = steps[i - 1].mv - steps[i].mv;
-            int rise = steps[i - 1].percent - steps[i].percent;
-            return steps[i].percent + ((mv - steps[i].mv) * rise + span / 2) / span;
-        }
-    }
-    return -1;
+    int bars = 0;
+    while (bars < BATTERY_BARS && mv > thresholds[bars])
+        ++bars;
+    return bars;
 }
 
 int battery_smooth(struct battery_filter *filter, int mv)
 {
-    int estimate = battery_percent(mv);
+    int estimate = battery_bars(mv);
     if (estimate < 0) {
         filter->valid = false;
         return -1;
@@ -51,20 +42,16 @@ int battery_smooth(struct battery_filter *filter, int mv)
     if (!filter->valid) {
         filter->samples[0] = filter->samples[1] = filter->samples[2] = estimate;
         filter->next = 0;
-        filter->last = estimate;
         filter->valid = true;
         return estimate;
     }
 
-    // Reject a lone spike and move by at most five points per 10-second poll.
+    // The median ignores a single spike without inventing a percentage.
     filter->samples[filter->next] = estimate;
     filter->next = (filter->next + 1) % 3;
     int a = filter->samples[0], b = filter->samples[1], c = filter->samples[2];
     int low = a < b ? a : b, high = a > b ? a : b;
-    int middle = c < low ? low : c > high ? high : c;
-    int delta = middle - filter->last;
-    filter->last += delta > 5 ? 5 : delta < -5 ? -5 : delta;
-    return filter->last;
+    return c < low ? low : c > high ? high : c;
 }
 
 bool battery_charging(void)

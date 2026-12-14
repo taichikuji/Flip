@@ -1,32 +1,26 @@
 /* Settings and recovery share this binary, separately from the launcher. */
 #include "screen.h"
-#include "battery.h"
 #include "keypad.h"
+#include "theme.h"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/input.h>
 #include <stdbool.h>
-#include <poll.h>
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-enum { USB, RESTART, SHUTDOWN, OPTION_COUNT };
-static const char *const labels[] = {"USB tools", "Restart", "Shut down"};
+enum { THEME, USB, RESTART, SHUTDOWN, OPTION_COUNT };
+static const char *const labels[] = {"Theme", "USB tools", "Restart", "Shut down"};
 
-static void draw(unsigned selected, bool confirm, bool proceed, int mv)
+static void draw(unsigned selected, bool confirm, bool proceed)
 {
-    if (screen_menu(selected, confirm, proceed, mv))
+    if (screen_menu(selected, confirm, proceed))
         return;
     printf("\033[2J\033[H\n  FLIP\n  Settings\n");
-    if (mv >= 0)
-        printf("  Battery %d mV\n", mv);
-    else
-        puts("  Battery unknown");
-    putchar('\n');
     if (confirm) {
         printf("  %s?\n\n  %s Cancel\n  %s Confirm\n\n",
             labels[selected], proceed ? " " : ">",
@@ -53,6 +47,17 @@ static void draw_usb(unsigned selected, const char *status)
         printf("  %s %s\n", i == selected ? ">" : " ", labels[i]);
     puts("  A Select   B Back   Up/Down Move");
     fflush(stdout);
+}
+
+static void draw_theme(unsigned candidate, unsigned saved, bool failed, bool preview)
+{
+    if (preview) {
+        printf("theme preview %s\n", themes[candidate].id);
+    } else if (!screen_theme(candidate, saved, failed)) {
+        printf("\033[2J\033[H\n  FLIP\n  Theme: %s\n%s\n  A Apply   B Back\n",
+               themes[candidate].label, failed ? "  Not saved. Check FLIPDATA." : "");
+        fflush(stdout);
+    }
 }
 
 static int welcome(const char *fixture)
@@ -119,12 +124,21 @@ int main(int argc, char **argv)
     if (argc == 4 && strcmp(argv[1], "--frame") == 0)
         return screen_preview(argv[2], argv[3]);
     if (argc == 3 && !strcmp(argv[1], "--setup-stage")) {
-        bool format = !strcmp(argv[2], "format");
-        if ((!format && strcmp(argv[2], "prepare")) || !screen_open())
+        enum setup_stage stage;
+        if (!strcmp(argv[2], "prepare"))
+            stage = SETUP_PREPARE;
+        else if (!strcmp(argv[2], "format"))
+            stage = SETUP_FORMAT;
+        else if (!strcmp(argv[2], "before-restart"))
+            stage = SETUP_FORMAT_BEFORE;
+        else if (!strcmp(argv[2], "restart"))
+            stage = SETUP_RESTART;
+        else
+            return 1;
+        if (!screen_open())
             return 1;
         // Leave the frame visible through partition changes and until handoff.
-        // Closing with KD_TEXT here would bring back the noisy boot console.
-        return !screen_setup(format);
+        return !screen_setup(stage);
     }
     // Preview consumes test input records without opening hardware or running commands.
     const bool preview = argc == 3 && strcmp(argv[1], "--preview") == 0;
@@ -139,32 +153,19 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    unsigned saved_theme = preview ? 0 : theme_load();
+    unsigned candidate = saved_theme;
+    screen_set_theme(saved_theme);
     if (!preview)
         screen_open();
     unsigned selected = 0;
-    bool usb = false;
+    bool usb = false, choosing_theme = false;
     unsigned usb_choice = 0;
     const char *usb_status = "SERIAL TRUSTED HOST ONLY";
-    int mv = preview ? -1 : battery_mv();
     bool confirm = false, proceed = false, dropped = false, return_home = false;
-    draw(selected, confirm, proceed, mv);
+    draw(selected, confirm, proceed);
     int hidden_level = -1;
     for (;;) {
-        if (!preview) {
-            struct pollfd key = { .fd = fd, .events = POLLIN };
-            int ready = poll(&key, 1, 10000);
-            if (ready == 0) {
-                int next = battery_mv();
-                if (next != mv && !usb && hidden_level < 0)
-                    draw(selected, confirm, proceed, next);
-                mv = next;
-                continue;
-            }
-            if (ready < 0 && errno == EINTR)
-                continue;
-            if (ready < 0)
-                break;
-        }
         struct flip_event event;
         ssize_t size = read(fd, &event, sizeof(event));
         if (size < 0 && errno == EINTR)
@@ -178,7 +179,9 @@ int main(int argc, char **argv)
                 dropped = false;
         }
         // After SYN_DROPPED, discard input until the next complete evdev report.
-        if (dropped || event.type != EV_KEY || event.value != 1)
+        if (dropped || event.type != EV_KEY ||
+            (event.value != 1 && !(choosing_theme && event.value == 2 &&
+              (event.code == KEY_UP || event.code == KEY_DOWN))))
             continue;
 
         if (!preview && event.code == KEY_RIGHTCTRL) {
@@ -195,10 +198,44 @@ int main(int argc, char **argv)
         if (hidden_level > 0)
             continue;
 
+        if (choosing_theme) {
+            if (event.code == KEY_LEFTALT) {
+                if (!preview && !theme_save(candidate)) {
+                    draw_theme(candidate, saved_theme, true, false);
+                    continue;
+                }
+                saved_theme = candidate;
+                if (preview)
+                    printf("theme saved %s\n", themes[saved_theme].id);
+            } else if (event.code == KEY_UP) {
+                candidate = (candidate + theme_count - 1) % theme_count;
+            } else if (event.code == KEY_DOWN) {
+                candidate = (candidate + 1) % theme_count;
+            } else if (event.code == KEY_LEFT || event.code == KEY_RIGHT) {
+                unsigned pages = (theme_count + THEME_ROWS - 1) / THEME_ROWS;
+                unsigned page = (candidate / THEME_ROWS +
+                           (event.code == KEY_LEFT ? pages - 1 : 1)) % pages;
+                candidate = page * THEME_ROWS;
+            } else if (event.code != KEY_LEFTCTRL) {
+                continue;
+            }
+
+            if (event.code == KEY_LEFTALT || event.code == KEY_LEFTCTRL) {
+                choosing_theme = false;
+                screen_set_theme(saved_theme);
+                if (preview)
+                    printf("theme active %s\n", themes[saved_theme].id);
+                draw(selected, confirm, proceed);
+            } else {
+                draw_theme(candidate, saved_theme, false, preview);
+            }
+            continue;
+        }
+
         if (usb) {
             if (event.code == KEY_LEFTCTRL) {
                 usb = false;
-                draw(selected, confirm, proceed, mv);
+                draw(selected, confirm, proceed);
                 continue;
             }
             if (event.code == KEY_UP || event.code == KEY_DOWN) {
@@ -244,6 +281,12 @@ int main(int argc, char **argv)
             proceed = false;
             break;
         case KEY_LEFTALT: // Physical A, Miyoo layout 1.
+            if (!confirm && selected == THEME) {
+                candidate = saved_theme;
+                choosing_theme = true;
+                draw_theme(candidate, saved_theme, false, preview);
+                continue;
+            }
             if (!confirm && selected == USB) {
                 usb = true;
                 draw_usb(usb_choice, usb_status);
@@ -283,7 +326,7 @@ int main(int argc, char **argv)
         default:
             continue;
         }
-        draw(selected, confirm, proceed, mv);
+        draw(selected, confirm, proceed);
     }
 done:
     if (hidden_level > 0)

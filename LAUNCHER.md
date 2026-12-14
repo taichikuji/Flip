@@ -10,10 +10,28 @@ Flip starts the built-in tools automatically. The next boot attempts Home again.
   backlight off or restores its previous level. Presses made while the screen
   is off aren't passed to the menu. Display has 20% steps; this is not suspend.
   The shortcut does not take over while a third-party app owns input.
-- The battery icon is a rough voltage-based estimate. It ignores isolated spikes and changes by at most five points per 10-second update. A charging mark is only
-  shown for an explicit driver report. The pin used by the bundled driver is
-  documented for another board, so charging status may remain unavailable
-  on the original V90. There is no low-battery shutdown yet.
+- The battery has **five bars**, not a percentage. Flip uses
+  [MiyooCFW's voltage bands](https://github.com/MiyooCFW/gmenu2x/blob/master/src/platform/miyoo.h)
+  with strict cutoffs at 3520, 3700, 3800, 3900 and 4100 mV. A median of
+  three polls filters isolated spikes. Empty shows a low-battery mark;
+  missing or implausible voltage shows a question mark. The charging
+  mark only appears if the driver reports charging, which may be
+  unavailable on the original V90. Read raw mV with
+  `cat /sys/class/power_supply/miyoo-battery/voltage_now` over USB serial.
+  No low-battery automatic shutdown is enabled.
+
+
+## Theme
+
+Open **Settings → Theme**. **Up/Down** previews a palette immediately,
+**Left/Right** jumps a page, **A** applies it and **B** cancels. Flip Original
+is the default; the other 27 palettes are Flip takes on the supplied swatches,
+adjusted for the handheld display.
+
+A selection is saved as a theme ID in `FLIPDATA/.flip-theme` and applies
+to Home, Display, Apps, Settings, USB, and power screens. Missing or
+unrecognized settings use Flip Original. The first-boot welcome still uses
+Flip Original before FLIPDATA is available. Flashing erases the card.
 
 ## Add a script
 

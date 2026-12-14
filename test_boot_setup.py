@@ -39,13 +39,15 @@ case "$1" in
   probe)
     if [ "$MODE" = invalid ]; then exit 1; fi
     if [ -f formatted ]; then echo "formatted 280576 262144";
+    elif [ -f staged ]; then echo "blank 280576 262144";
     else echo "$MODE 280576 262144"; fi ;;
-  prepare) echo prepare >> actions; echo reboot ;;
+  prepare) echo prepare >> actions; touch staged; echo reboot ;;
+  activate) echo activate >> actions; test "${ONLINE:-1}" = 1 ;;
   finish) echo finish >> actions ;;
 esac
 '''),
         "/bin/reboot": executable("reboot", 'echo reboot >> actions\n'),
-        "/sbin/mkfs.fat": executable("mkfs", 'echo mkfs >> actions; touch formatted\n'),
+        "/sbin/mkfs.fat": executable("mkfs", 'echo mkfs >> actions; [ "$FAIL_FORMAT" != 1 ] && touch formatted\n'),
     }
     script = (ROOT / "rootfs/etc/flip-data").read_text()
     for old, new in paths.items():
@@ -55,31 +57,52 @@ esac
     script = script.replace("mount -t vfat", "mock_mount -t vfat")
     script = "mock_mount() { echo mount >> actions; }\nsync() { :; }\n" + script
 
-    for mode, expected in {
-        "new": ["screen welcome", "marker", "screen prepare", "prepare", "reboot"],
-        "blank": ["screen format", "mkfs", "mount", "finish"],
-        "ready": ["mount", "finish"],
-        "invalid": [],
-    }.items():
+    def run(mode, *, online=True, render=True, fail_format=False, valid_geometry=True):
         (root / "actions").write_text("")
         (root / "formatted").unlink(missing_ok=True)
+        (root / "staged").unlink(missing_ok=True)
+        (root / "size").write_text("262144\n" if valid_geometry else "1\n")
         result = subprocess.run(["sh", "-eu", "-c", script], cwd=root,
-                                env={"MODE": mode}, capture_output=True, check=True)
+                                env={"MODE": mode, "ONLINE": str(int(online)),
+                                     "RENDER": str(int(not render)), "FAIL_FORMAT": str(int(fail_format))},
+                                capture_output=True, check=False)
         assert not result.stdout
-        assert (root / "actions").read_text().splitlines() == expected
-        print(f"PASS: boot setup screen and no unsolicited console logs ({mode})")
+        return result, (root / "actions").read_text().splitlines()
+
+    result, events = run("new")
+    assert result.returncode == 0
+    assert events == ["screen welcome", "marker", "screen prepare", "prepare", "activate",
+                      "screen before-restart", "mkfs", "mount", "finish", "screen restart", "reboot"], events
+    assert all((root / "data" / name).is_dir() for name in ("Music", "ROMs", "Apps"))
+    print("PASS: new card gets formatted, mounted, populated and finalized before reboot")
 
     marker = root / ".flip-welcomed"
     assert marker.is_file() and marker.stat().st_size == 0
-    (root / "actions").write_text("")
-    subprocess.run(["sh", "-eu", "-c", script], cwd=root,
-                   env={"MODE": "new"}, capture_output=True, check=True)
-    assert (root / "actions").read_text().splitlines() == ["screen prepare", "prepare", "reboot"]
-    print("PASS: empty marker skips the tutorial on a first-stage retry")
+    result, events = run("new", online=False)
+    assert result.returncode == 0
+    assert events == ["screen prepare", "prepare", "activate", "reboot"]
+    print("PASS: no formatter runs without live P3; retry skips the welcome")
+
+    result, events = run("new", valid_geometry=False)
+    assert result.returncode == 0
+    assert events == ["screen prepare", "prepare", "activate", "reboot"]
+    print("PASS: mismatched live geometry falls back to reboot without formatting")
+
+    result, events = run("new", fail_format=True)
+    assert result.returncode != 0 and events[-2:] == ["screen before-restart", "mkfs"]
+    print("PASS: format failure cannot finalize or enter the automatic reboot path")
+
+    for mode, expected in {
+        "blank": ["screen format", "mkfs", "mount", "finish"],
+        "ready": ["mount"],
+        "invalid": [],
+    }.items():
+        result, events = run(mode)
+        assert result.returncode == 0 and events == expected, (mode, events, result.stderr)
+        print(f"PASS: boot setup screen and no unsolicited console logs ({mode})")
 
     marker.unlink()
-    subprocess.run(["sh", "-eu", "-c", script], cwd=root,
-                   env={"MODE": "new", "RENDER": "1"}, capture_output=True, check=True)
-    assert not marker.exists()
-    assert "Flip will restart once." in (root / "tty").read_text()
+    result, events = run("new", online=False, render=False)
+    assert result.returncode == 0 and not marker.exists()
+    assert "Flip will restart once" in (root / "tty").read_text()
     print("PASS: text fallback still explains automatic restart")

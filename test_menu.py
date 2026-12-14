@@ -17,12 +17,27 @@ def sync(code):
     return struct.pack("<IIHHi", 0, 0, 0, code, 0)
 
 
-select_restart = key(DOWN) + key(A)
-select_shutdown = key(DOWN) * 2 + key(A)
-select_usb = key(A)
+select_restart = key(DOWN) * 2 + key(A)
+select_shutdown = key(DOWN) * 3 + key(A)
+select_usb = key(DOWN) + key(A)
 
 cases = {
     "opening USB does not enable a gadget": (select_usb, []),
+    "theme preview cancels and returns to the saved palette": (
+        key(A) + key(DOWN) + key(B),
+        ["theme preview flip", "theme preview absolutely", "theme active flip"],
+    ),
+    "A applies a theme; paging and holding A cannot save twice": (
+        key(A) + key(RIGHT) + key(DOWN) + key(A, 2) + key(A) + key(A) + key(B),
+        ["theme preview flip", "theme preview dracula", "theme preview everforest",
+         "theme saved everforest", "theme active everforest",
+         "theme preview everforest", "theme active everforest"],
+    ),
+    "theme pager wraps without invalid entries": (
+        key(A) + key(LEFT) + key(UP) + key(RIGHT) + key(B),
+        ["theme preview flip", "theme preview tokyo-night", "theme preview temple",
+         "theme preview tokyo-night", "theme active flip"],
+    ),
     "can select serial, files, off, then save diagnostics": (
         select_usb + key(A) + (key(DOWN) + key(A)) * 3,
         ["/etc/flip-usb " + mode for mode in ("serial", "files", "off", "log")],
@@ -50,7 +65,7 @@ with tempfile.TemporaryDirectory() as temp:
             capture_output=True, text=True, check=True,
         )
         actions = [line for line in result.stdout.splitlines()
-                   if line in ("poweroff", "reboot") or line.startswith("/etc/flip-usb ")]
+                   if line in ("poweroff", "reboot") or line.startswith(("/etc/flip-usb ", "theme "))]
         assert actions == (expected if isinstance(expected, list) else [expected] if expected else []), (title, result.stdout)
         assert "FLIP" in result.stdout and "Test audio" not in result.stdout, (title, result.stdout)
         print(f"PASS: {title}")
@@ -58,12 +73,12 @@ with tempfile.TemporaryDirectory() as temp:
     header = b"P6\n320 240\n255\n"
     active = bytes.fromhex("d9ec86")
     inactive = bytes.fromhex("485b50")
-    for mode, highlighted in (("settings", 0), ("restart", 1), ("shutdown", 2), ("confirm", 1), ("usb", 0)):
+    for mode, highlighted in (("settings", 0), ("restart", 2), ("shutdown", 3), ("confirm", 1), ("usb", 0)):
         frame = Path(temp, f"{mode}.ppm")
         subprocess.run([*sys.argv[1:], "--frame", mode, str(frame)], check=True)
         data = frame.read_bytes()
         assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
-        for row, y in enumerate((106, 156) if mode == "confirm" else (101, 130, 159, 188) if mode == "usb" else (104, 144, 184)):
+        for row, y in enumerate((106, 156) if mode == "confirm" else (101, 130, 159, 188)):
             offset = len(header) + (y * 320 + 290) * 3
             assert data[offset:offset+3] == (active if row == highlighted else inactive)
         print(f"PASS: framebuffer preview {mode}")

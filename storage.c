@@ -2,6 +2,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <fcntl.h>
 #include <inttypes.h>
+#include <linux/blkpg.h>
 #include <linux/fs.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -58,11 +59,32 @@ static bool save_sector(int fd, const unsigned char *s, off_t off)
     return pwrite(fd, s, SECTOR, off) == SECTOR && fsync(fd) == 0;
 }
 
+static bool activate_partition(int fd, uint32_t length, bool fixture)
+{
+    // Add only P3 to the live map, never rescan the mounted system partition.
+    struct blkpg_partition part = {
+        .start = (long long)DATA_START * SECTOR,
+        .length = (long long)length * SECTOR,
+        .pno = 3,
+    };
+    if (fixture) {
+        printf("add %d %lld %lld\n", part.pno, part.start, part.length);
+        return true;
+    }
+    struct blkpg_ioctl_arg request = {
+        .op = BLKPG_ADD_PARTITION,
+        .datalen = sizeof(part),
+        .data = &part,
+    };
+    return ioctl(fd, BLKPG, &request) == 0;
+}
+
 // A fixture may exercise the complete sector operation, but cannot select a real block device.
 static bool run(const char *action, const char *path, bool fixture)
 {
     const bool prepare = !strcmp(action, "prepare"), finish = !strcmp(action, "finish");
-    if (!prepare && !finish && strcmp(action, "probe"))
+    const bool activate = !strcmp(action, "activate");
+    if (!prepare && !finish && !activate && strcmp(action, "probe"))
         return false;
     int fd = open(path, (prepare || finish ? O_RDWR : O_RDONLY) | O_NOFOLLOW);
     if (fd < 0)
@@ -97,7 +119,7 @@ static bool run(const char *action, const char *path, bool fixture)
     const uint32_t length = (uint32_t)((total - DATA_START) & ~UINT64_C(1));
     const off_t data_off = (off_t)DATA_START * SECTOR;
     if (!memcmp(p, blank, 16)) {
-        if (finish)
+        if (finish || activate)
             goto done;
         if (prepare) {
             // Clear only the first unallocated sector, before committing the new entry.
@@ -122,6 +144,11 @@ static bool run(const char *action, const char *path, bool fixture)
          !extent(p, 0, FAT32_LBA, DATA_START, length)) ||
         pread(fd, fat, SECTOR, data_off) != SECTOR)
         goto done;
+    if (activate) {
+        if (p[4] == PENDING && (flip_fat(fat, length) || !memcmp(fat, blank, SECTOR)))
+            ok = activate_partition(fd, length, fixture);
+        goto done;
+    }
     // A recognized pending filesystem can be mounted after an interrupted setup.
     // A finalized volume is never eligible for formatting, even if its header is damaged.
     if (flip_fat(fat, length)) {

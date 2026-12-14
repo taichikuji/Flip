@@ -2,10 +2,11 @@
 #define FLIP_BATTERY_H
 #include <stdbool.h>
 
-// Percent is a coarse estimate, not a fuel gauge; invalid input returns -1.
-int battery_percent(int mv);
+// Coarse display bands from MiyooCFW; invalid input returns -1.
+enum { BATTERY_BARS = 5 };
+int battery_bars(int mv);
 struct battery_filter {
-    int samples[3], last;
+    int samples[3];
     unsigned next;
     bool valid;
 };

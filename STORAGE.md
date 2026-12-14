@@ -6,13 +6,17 @@ FAT32 volume named **FLIPDATA**. It does not grow the boot or system partitions.
 Expect one automatic restart; don't cut power during first setup. The normal
 Flip menu should return when the second boot finishes.
 
-On a fresh dev10 flash, Flip shows a short English welcome with the
-controls and a tour of Home. Press A to advance and A on the last card
-to start setup. This saves an empty `.flip-welcomed` marker on FLIPBOOT.
-Flip explains the automatic restart before adding the data partition and
-asks you to leave it on while creating FLIPDATA afterward. Normal boots
-skip the tutorial and setup screens. USB and storage diagnostics stay in
-FLIPBOOT.TXT.
+On a fresh flash, Flip shows a short English welcome with the controls
+and a tour of Home. Press A to advance and A on the last card to start
+setup. This saves an empty `.flip-welcomed` marker on FLIPBOOT.
+
+Flip tries to register only the new data partition with the running kernel,
+then formats it and creates the folders before restarting once. The next boot
+can mount FLIPDATA and go straight to Home. If the running kernel won't expose
+or confirm the new partition, Flip takes the older safe path: restart once,
+then finish formatting before opening Home. Keep the V90 on until Home
+appears. Normal boots skip both the tutorial and setup screens. USB and
+storage diagnostics stay in FLIPBOOT.TXT.
 
 1. Shut down from Flip, then wait five seconds before moving the physical
    switch to OFF and removing the card.

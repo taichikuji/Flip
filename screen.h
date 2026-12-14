@@ -3,7 +3,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 bool screen_open(void);
-bool screen_menu(unsigned selected, bool confirming, bool proceed, int mv);
+void screen_set_theme(unsigned index);
+bool screen_theme(unsigned selected, unsigned saved, bool save_failed);
+bool screen_menu(unsigned selected, bool confirming, bool proceed);
 bool screen_usb(unsigned selected, const char *status);
 bool screen_launcher(unsigned selected, bool opened, int percent, int charge, bool charging);
 int screen_light(bool maximum);
@@ -12,7 +14,8 @@ void screen_app(const char *name, size_t index, size_t count,
                 int charge, bool charging, const char *info);
 enum { WELCOME_PAGES = 4 };
 bool screen_welcome(unsigned page);
-bool screen_setup(bool formatting);
+enum setup_stage { SETUP_PREPARE, SETUP_FORMAT, SETUP_FORMAT_BEFORE, SETUP_RESTART };
+bool screen_setup(enum setup_stage stage);
 bool screen_status(const char *title, const char *line);
 void screen_close(void);
 int screen_preview(const char *state, const char *path);

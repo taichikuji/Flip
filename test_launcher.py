@@ -59,8 +59,18 @@ def check_launch(directory):
 
     assert pixel(20, 90) == bytes.fromhex("d9ec86")
     assert pixel(130, 90) == bytes.fromhex("485b50")
-    assert pixel(247, 20) == bytes.fromhex("d9ec86")
-    print("PASS: focus tile and battery fill render")
+    for i in range(5):
+        assert pixel(268 + i * 6, 20) == bytes.fromhex("d9ec86" if i < 4 else "485b50")
+    assert pixel(257, 16) == bytes.fromhex("182720")
+    for mode, sample, color in (
+        ("home-empty", (256, 19), "d9ec86"),
+        ("home-unknown", (280, 19), "faf9e9"),
+        ("home-charging", (257, 16), "d9ec86"),
+    ):
+        subprocess.run([*BIN, "--frame", mode, str(frame)], check=True)
+        pixels = frame.read_bytes()
+        assert pixel(*sample) == bytes.fromhex(color), mode
+    print("PASS: active bars, low, unknown and charging states render distinctly")
 
 
 def check_handoff(directory):

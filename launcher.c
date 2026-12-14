@@ -2,6 +2,7 @@
 #include "apps.h"
 #include "battery.h"
 #include "keypad.h"
+#include "theme.h"
 #include "screen.h"
 
 #include <errno.h>
@@ -103,6 +104,8 @@ int main(int argc, char **argv)
     if (argc != 1 && !preview)
         return 2;
 
+    if (!preview)
+        screen_set_theme(theme_load());
     int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad_open();
     if (fd < 0)
         return 1;
@@ -211,6 +214,7 @@ int main(int argc, char **argv)
                     if (!system_settings() || (fd = keypad_open()) < 0)
                         break;
                     dropped = false;
+                    screen_set_theme(theme_load());
                 }
             } else {
                 opened = true;

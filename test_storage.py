@@ -60,7 +60,9 @@ with tempfile.TemporaryDirectory() as work:
                 f.seek(x); f.write(msg)
             f.truncate(size // sector * sector)
         cmd(disk, "probe", "new")
+        cmd(disk, "activate", rc=1)
         cmd(disk, "prepare", "reboot")
+        cmd(disk, "activate", f"add 3 {data_offset} {n * sector}")
         cmd(disk, "probe", f"blank {data_start} {n}")
         cmd(disk, "prepare", f"blank {data_start} {n}")
         cmd(disk, "finish", rc=1)
@@ -84,6 +86,7 @@ with tempfile.TemporaryDirectory() as work:
         subprocess.run([mtools / 'mcopy', '-i', fs, sentinel, '::Music/keep.txt'], check=True)
         cmd(disk, "probe", f"formatted {data_start} {n}")
         cmd(disk, "finish", f"ready {data_start} {n}")
+        cmd(disk, "activate", rc=1)
         cmd(disk, "prepare", f"ready {data_start} {n}")
         cmd(disk, "finish", f"ready {data_start} {n}")
         got = subprocess.check_output([mtools / "mtype", "-i", fs, "::Music/keep.txt"])
@@ -109,6 +112,7 @@ with tempfile.TemporaryDirectory() as work:
             f.seek(data_offset); f.write(b"sentinel")
             f.truncate(2_000_000_000)
         cmd(disk, "prepare", rc=1)
+        cmd(disk, "activate", rc=1)
         with disk.open("rb") as f:
             assert f.read(512) == changed
             f.seek(data_offset); assert f.read(8) == b"sentinel"
