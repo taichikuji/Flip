@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Build a test-only raw SD image using the pinned MiyooCFW release hardware files."""
+import argparse
+import hashlib
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import tempfile
+from zipfile import ZipFile
+
+KIT = Path(__file__).resolve().parent
+SECTOR = 512
+BOOT_LBA, BOOT_SECTORS, ROOT_LBA = 2048, 16384, 18432
+RELEASE_SHA = "901aa22f7c672df97cf33c2ec58d594058c64c634b4c050edbc00919453891c7"
+BUSYBOX_DEB_SHA = "f1fe993c6f6e36bef6e8bee505d04681661635c4c917e9d33b56984ebd9f9d31"
+IMG = "build image (uClibc)/miyoo-cfw-2.0.0-67298a0_uclibc-BETAv2.img"
+BOOT_FILES = ("boot.scr", "zImage", "suniv-f1c100s-miyoo.dtb")
+
+
+def run(*args):
+    subprocess.run(args, check=True)
+
+
+def check_hash(path, digest):
+    with path.open("rb") as stream:
+        actual = hashlib.file_digest(stream, "sha256").hexdigest()
+    if actual != digest:
+        raise ValueError(f"{path.name}: unexpected SHA-256 {actual}")
+
+
+def copy_bytes(source, target, size):
+    while size:
+        chunk = source.read(min(size, 1024 * 1024))
+        if not chunk:
+            raise EOFError("unexpected end of partition")
+        target.write(chunk)
+        size -= len(chunk)
+
+
+def entry(start, length, kind, active=False):
+    # Keep DOS CHS values representable; the linear addresses are authoritative.
+    def chs(lba):
+        cyl, rem = divmod(lba, 255 * 63)
+        head, sector = divmod(rem, 63)
+        return bytes((head, sector + 1 | (cyl >> 8) << 6, cyl & 255))
+
+    return struct.pack("<B3sB3sII", 128 if active else 0, chs(start),
+                       kind, chs(start + length - 1), start, length)
+
+
+def build(release, busybox, out, work):
+    with ZipFile(release) as archive, archive.open(IMG) as original:
+        mbr = original.read(SECTOR)
+        if mbr[510:] != b"\x55\xaa":
+            raise ValueError("invalid upstream MBR")
+        upstream_boot = struct.unpack_from("<II", mbr, 454)
+        upstream_root = struct.unpack_from("<II", mbr, 470)
+        if upstream_boot != (BOOT_LBA, BOOT_SECTORS) or upstream_root[0] != ROOT_LBA:
+            raise ValueError("unexpected upstream partition layout")
+
+        gap = original.read(BOOT_LBA * SECTOR - SECTOR)
+        if gap[8196 - SECTOR:8204 - SECTOR] != b"eGON.BT0":
+            raise ValueError("missing upstream SPL signature")
+
+        stock_boot, stock_root = work / "stock.fat", work / "stock.btrfs"
+        with stock_boot.open("wb") as stream:
+            copy_bytes(original, stream, BOOT_SECTORS * SECTOR)
+        with stock_root.open("wb") as stream:
+            copy_bytes(original, stream, upstream_root[1] * SECTOR)
+
+    boot = work / "boot.fat"
+    with boot.open("wb") as stream:
+        stream.truncate(BOOT_SECTORS * SECTOR)
+    run("mformat", "-i", boot, "-T", str(BOOT_SECTORS), "-v", "FLIPBOOT", "::")
+    for filename in BOOT_FILES:
+        run("mcopy", "-i", stock_boot, "::" + filename, work)
+        run("mcopy", "-i", boot, work / filename, "::")
+    (work / "console.cfg").write_text("CONSOLE_VARIANT=v90\n##DO_NOT_REMOVE_THIS_LINE##\n")
+    run("mcopy", "-i", boot, work / "console.cfg", "::")
+
+    root = work / "root"
+    shutil.copytree(KIT / "rootfs", root)
+    run("btrfs", "restore", "-S", "--path-regex", r"^/(|lib(|/modules(|/.*)))$", stock_root, root)
+    for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
+        (root / name).mkdir(exist_ok=True)
+    for name in ("flip-init", "flip-usb-console"):
+        (root / "etc" / name).chmod(0o755)
+    run("dpkg-deb", "-x", busybox, work / "deb")
+    shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")
+    (root / "bin/busybox").chmod(0o755)
+    for name in ("sh", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
+                 "ls", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty"):
+        (root / "bin" / name).symlink_to("busybox")
+    for name in ("init", "modprobe"):
+        (root / "sbin" / name).symlink_to("../bin/busybox")
+    if len(list((root / "lib/modules").glob("*/kernel/drivers/video/fbdev/st7789sfb.ko"))) != 1:
+        raise ValueError("the panel module was not extracted")
+    if len(list((root / "lib/modules").glob("*/kernel/drivers/usb/gadget/legacy/g_serial.ko"))) != 1:
+        raise ValueError("the USB serial module was not extracted")
+
+    data = work / "root.btrfs"
+    with data.open("wb") as stream:
+        stream.truncate(128 * 1024 * 1024)
+    run("mkfs.btrfs", "-q", "-K", "-O", "^block-group-tree", "--rootdir", root,
+        "-L", "FLIPROOT", data)
+    run("btrfs", "check", "--readonly", data)
+
+    sectors = data.stat().st_size // SECTOR
+    new_mbr = bytearray(mbr)
+    new_mbr[446:510] = (entry(BOOT_LBA, BOOT_SECTORS, 0x0B, True)
+                       + entry(ROOT_LBA, sectors, 0x83) + bytes(32))
+    with out.open("xb") as disk, boot.open("rb") as p1, data.open("rb") as p2:
+        disk.write(new_mbr)
+        disk.write(gap)
+        shutil.copyfileobj(p1, disk)
+        shutil.copyfileobj(p2, disk)
+    print(f"{out.name}: {out.stat().st_size} bytes")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("miyoo_zip", type=Path)
+    parser.add_argument("busybox_deb", type=Path)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    if args.output.exists() or args.output.is_symlink() or args.output.suffix != ".img":
+        parser.error("output must be a new .img file")
+    check_hash(args.miyoo_zip, RELEASE_SHA)
+    check_hash(args.busybox_deb, BUSYBOX_DEB_SHA)
+    with tempfile.TemporaryDirectory(prefix="flip-", dir=args.output.parent) as tmp:
+        build(args.miyoo_zip, args.busybox_deb, args.output, Path(tmp))
+
+
+if __name__ == "__main__":
+    main()

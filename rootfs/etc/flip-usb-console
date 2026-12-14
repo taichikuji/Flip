@@ -1,0 +1,21 @@
+#!/bin/sh
+# The dev image has no network services. This shell is for a trusted USB host.
+for mode in /sys/devices/platform/soc/*usb/musb-hdrc.*.auto/mode; do
+    if [ -w "$mode" ]; then
+        printf '%s\n' peripheral > "$mode" || true
+        break
+    fi
+done
+
+modprobe usb_f_acm || exit 1
+modprobe g_serial use_acm=1 || exit 1
+tries=0
+while [ ! -c /dev/ttyGS0 ]; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 10 ] || exit 1
+    sleep 1
+done
+while :; do
+    getty -L -n -l /bin/sh 115200 ttyGS0 vt100
+    sleep 2
+done

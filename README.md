@@ -2,7 +2,9 @@
 
 Flip is a music-first operating system in development for the original Powkiddy V90. The goal is to pick an album with the D-pad, turn the screen off, close the lid, and keep listening. Music comes first; games and Q90 support can follow.
 
-**Status:** planning and firmware research. No downloadable image or confirmed hardware boot yet.
+**Status:** development image built and checked offline. Boot, display and USB still need testing on a physical V90.
+
+Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](BUILD.md) and [upstream sources](UPSTREAM.md).
 
 ## First milestones
 
@@ -15,12 +17,12 @@ Flip is a music-first operating system in development for the original Powkiddy 
 
 Both images in the [MiyooCFW 2.0.0 Beta 2 release](https://github.com/TriForceX/MiyooCFW/releases/tag/2.0.0-beta-2) were inspected offline. These are findings about that release, not evidence that Flip boots.
 
-- **Boot chain:** the Allwinner boot ROM finds SPL/U-Boot at byte `8192` (`0x2000`), outside the partition table entries. The first partition is an 8 MiB FAT volume containing `boot.scr`, `zImage`, and the hardware descriptions (DTBs). U-Boot writes `uEnv.txt` at boot; it is not shipped in the FAT volume. The original boot script uses that environment and mounts Linux's root from the second partition. [Image layout](https://github.com/MiyooCFW/buildroot/blob/fc489c06805c6e818c30a2e19664a2a6246d7f3e/board/miyoo/genimage-sdcard.cfg) · [U-Boot config](https://github.com/MiyooCFW/uboot/blob/8b607b00bd13a828e61e9d14839037b36772ab0d/configs/miyoo_defconfig)
+- **Boot chain:** the Allwinner boot ROM finds SPL/U-Boot at byte `8192` (`0x2000`), outside the partition table entries. The first partition is an 8 MiB FAT volume containing `boot.scr`, `zImage`, and the hardware descriptions (DTBs). U-Boot writes `uEnv.txt` at boot; it is not shipped in the FAT volume. The original boot script uses that environment and passes the second partition to Linux as its root filesystem. [Image layout](https://github.com/MiyooCFW/buildroot/blob/fc489c06805c6e818c30a2e19664a2a6246d7f3e/board/miyoo/genimage-sdcard.cfg) · [U-Boot config](https://github.com/MiyooCFW/uboot/blob/8b607b00bd13a828e61e9d14839037b36772ab0d/configs/miyoo_defconfig)
 - **V90 hardware:** the release uses a patched Linux 5.15.141 kernel and an ARMv5TEJ, soft-float userspace. The V90 profile selects the ST7789S panel driver and keypad variant `5`; the Q90 uses keypad variant `6`. Preserve the kernel/module pairing and test the actual LCD and controls. [Board profiles](https://github.com/MiyooCFW/uboot/blob/8b607b00bd13a828e61e9d14839037b36772ab0d/drivers/video/sunxi/sunxi_display.c#L285-L305) · [Kernel source](https://github.com/MiyooCFW/kernel/tree/437e6d57f136f50678c2327cc9d6200b44df9a28)
 - **USB serial:** the original serial script selects peripheral mode, stops MTP, and loads `g_serial`. BusyBox then provides a terminal on `ttyGS0`. Flip can do this from its own development init. Logs from before Linux starts USB are not available through that terminal. [Serial script](https://github.com/MiyooCFW/buildroot/blob/fc489c06805c6e818c30a2e19664a2a6246d7f3e/board/miyoo/main/apps/usb-serial-console/usb-serial.sh) · [Init configuration](https://github.com/MiyooCFW/buildroot/blob/fc489c06805c6e818c30a2e19664a2a6246d7f3e/board/miyoo/rootfs/etc/inittab)
 
-## Build direction
+## Development image
 
-Start with the known bootloader placement, BOOT partition, and a matching kernel, DTB, and module set. Build a small root filesystem with Flip's own Buildroot configuration and init. Keep the first hardware test narrowly scoped: boot, display, input, and optional USB serial. Leave out GMenu2X, RetroArch, the first-run wizard, and swap unless measurements give us a reason to add it. Use a separate test microSD and leave internal flash untouched.
+Start with the known bootloader placement, BOOT partition, and a matching kernel, DTB, and module set. The dev0 assembler builds a small root filesystem with Flip's own init and a pinned BusyBox. It reuses the known boot components; building those components from source remains future work. Keep the first hardware test narrowly scoped: boot, display, input, and optional USB serial. Leave out GMenu2X, RetroArch, the first-run wizard, and swap unless measurements give us a reason to add it. Use a separate test microSD and leave internal flash untouched.
 
 [MiyooCFW's pinned release tree](https://github.com/TriForceX/MiyooCFW/tree/67298a0d2d6960aee62bfe66d753f9aff36bda3d) is the hardware reference, not the product. Keep upstream source revisions, licenses, and notices with any components we reuse.

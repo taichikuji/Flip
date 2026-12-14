@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    printf 'Usage: %s [--keep-work] [output.img]\n' "${0##*/}"
+    printf 'Tested host: Debian 13 x86-64. No sudo or global package installation.\n'
+}
+
+keep=0
+output=
+for arg in "$@"; do
+    case "$arg" in
+        --keep-work) keep=1 ;;
+        -h|--help) usage; exit 0 ;;
+        -*) usage >&2; exit 2 ;;
+        *) [ -z "$output" ] || { usage >&2; exit 2; }; output=$arg ;;
+    esac
+done
+case "$(uname -s)/$(uname -m)" in
+    Linux/x86_64) ;;
+    *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
+esac
+for cmd in curl python3 dpkg-deb sha256sum mktemp; do
+    command -v "$cmd" >/dev/null || { printf 'Missing host command: %s\n' "$cmd" >&2; exit 2; }
+done
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
+    { printf 'Python 3.11 or newer is required.\n' >&2; exit 2; }
+output=${output:-Flip-v90-dev0.img}
+case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
+if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" ]]; then
+    printf 'Output must be a new .img file in an existing directory: %s\n' "$output" >&2
+    exit 2
+fi
+
+kit=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+work=$(mktemp -d "${TMPDIR:-/tmp}/flip-build.XXXXXXXX")
+cleanup() {
+    if [ "$keep" = 1 ]; then
+        printf 'Build workspace kept at %s\n' "$work" >&2
+    else
+        rm -rf -- "$work"
+    fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+mkdir "$work/tools" "$work/staging"
+
+fetch() {
+    local url=$1 digest=$2 dest=$3
+    printf 'Fetching %s\n' "${url##*/}"
+    curl -fsSL --retry 2 --connect-timeout 20 --max-time 300 --output "$dest" -- "$url"
+    printf '%s  %s\n' "$digest" "$dest" | sha256sum -c -
+}
+
+pool=https://deb.debian.org/debian/pool/main
+tool() {
+    fetch "$pool/$1" "$2" "$work/tool.deb"
+    dpkg-deb -x "$work/tool.deb" "$work/tools"
+}
+tool 'm/mtools/mtools_4.0.26-1_amd64.deb' 8a487e11fbd60daf9513cdc6c8035c5c67c62dc2b2d19af16b83ac6b134b8231
+tool 'b/btrfs-progs/btrfs-progs_6.14-1_amd64.deb' ae3ab86d467b8b765ea1ea3e264c11a07a6f8a73e6b3df665c787d45b9b3491f
+tool 'l/lzo2/liblzo2-2_2.10-2_amd64.deb' 4f08e092c76e425295a498cd547dc9b8f6a595473f3020ab8c96309b29872636
+fetch "$pool/b/busybox/busybox-static_1.37.0-6+b9_armel.deb" \
+    f1fe993c6f6e36bef6e8bee505d04681661635c4c917e9d33b56984ebd9f9d31 "$work/busybox.deb"
+fetch 'https://github.com/TriForceX/MiyooCFW/releases/download/2.0.0-beta-2/MiyooCFW.2.0.0-beta-2-67298a0.zip' \
+    901aa22f7c672df97cf33c2ec58d594058c64c634b4c050edbc00919453891c7 "$work/miyoo.zip"
+
+export PATH="$work/tools/usr/bin:$work/tools/usr/sbin:$PATH"
+export LD_LIBRARY_PATH="$work/tools/lib/x86_64-linux-gnu:$work/tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+python3 "$kit/build.py" "$work/miyoo.zip" "$work/busybox.deb" "$work/staging/Flip-v90-dev0.img"
+# Copy into an exclusive regular file: don't overwrite an intervening file/link.
+python3 - "$work/staging/Flip-v90-dev0.img" "$output" <<'PY'
+from pathlib import Path
+from shutil import copyfileobj
+import sys
+src, target = map(Path, sys.argv[1:])
+with src.open("rb") as source, target.open("xb") as dest:
+    copyfileobj(source, dest)
+PY
+sha256sum -- "$output"
