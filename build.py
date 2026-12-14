@@ -63,7 +63,7 @@ def boot_script(commands):
     return header + data
 
 
-def build(release, busybox, out, menu, storage, launcher, work):
+def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, work):
     with ZipFile(release) as archive, archive.open(IMG) as original:
         mbr = original.read(SECTOR)
         if mbr[510:] != b"\x55\xaa":
@@ -115,6 +115,8 @@ def build(release, busybox, out, menu, storage, launcher, work):
             raise ValueError(f"audio dependency missing: {required}")
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
+    run("bash", KIT / "music/build.sh", music_source.resolve(), alsa_headers.resolve(),
+        zig.resolve(), root, work)
     for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-data", "flip-home"):
         (root / "etc" / name).chmod(0o755)
     run("dpkg-deb", "-x", busybox, work / "deb")
@@ -164,13 +166,17 @@ def main():
     parser.add_argument("menu", type=Path)
     parser.add_argument("storage", type=Path)
     parser.add_argument("launcher", type=Path)
+    parser.add_argument("music_source", type=Path)
+    parser.add_argument("alsa_headers", type=Path)
+    parser.add_argument("zig", type=Path)
     args = parser.parse_args()
     if args.output.exists() or args.output.is_symlink() or args.output.suffix != ".img":
         parser.error("output must be a new .img file")
     check_hash(args.miyoo_zip, RELEASE_SHA)
     check_hash(args.busybox_deb, BUSYBOX_DEB_SHA)
     with tempfile.TemporaryDirectory(prefix="flip-", dir=args.output.parent) as tmp:
-        build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, args.storage, args.launcher, Path(tmp))
+        build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, args.storage,
+              args.launcher, args.music_source, args.alsa_headers, args.zig, Path(tmp).resolve())
 
 
 if __name__ == "__main__":

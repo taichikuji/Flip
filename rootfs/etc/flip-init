@@ -16,6 +16,12 @@ panel_status=$?
 if [ -w /sys/class/backlight/backlight/brightness ]; then
     echo 5 > /sys/class/backlight/backlight/brightness
 fi
+# Allow the dedicated Music uid to play sound, not read from the capture device.
+for node in /dev/snd/controlC0 /dev/snd/pcmC0D0p; do
+    if [ -c "$node" ]; then
+        busybox chgrp 1001 "$node" && busybox chmod 0660 "$node"
+    fi
+done
 # Hand off quietly. USB state belongs in diagnostics, not on the LCD.
 if [ -c /dev/tty1 ]; then
     chvt 1 || true

@@ -4,11 +4,11 @@ This creates a development SD image for the **original Powkiddy V90**. It does n
 
 ## One-command build
 
-Run this on an x86-64 Linux host (tested on Debian 13). The host needs Bash, Python 3.11+, curl, dpkg-deb, standard coreutils, tar and xz. On a fresh Debian machine, install the bootstrap prerequisites if missing:
+Run this on an x86-64 Linux host (tested on Debian 13). The host needs Bash, Python 3.11+, curl, dpkg-deb, standard coreutils, tar, xz, bzip2 and Make. On a fresh Debian machine, install the bootstrap prerequisites if missing:
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y ca-certificates curl python3 dpkg coreutils tar xz-utils
+sudo apt-get install -y ca-certificates curl python3 dpkg coreutils tar xz-utils bzip2 make
 ```
 
 From a fresh checkout:
@@ -19,7 +19,7 @@ cd Flip
 ./build.sh
 ```
 
-The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev11.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md) and [launcher checks](LAUNCHER.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
+The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `Flip-v90-dev12.img` in the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md) and [launcher checks](LAUNCHER.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow around 2 GB of free space in the working temporary directory.
 
 ```sh
 ./build.sh --keep-work my-flip-v90.img
@@ -30,7 +30,7 @@ Without `--keep-work`, the downloaded packages and build workspace are removed o
 ## What the build does
 
 1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses its SPL/U-Boot, kernel, board DTB, and matching kernel modules. Flip packages its own boot script from `boot.cmd`.
-2. Assembles a new 8 MiB boot FAT with the V90 profile. Builds Flip's own read-only root filesystem from `rootfs/`, using a pinned ARMv5-compatible Debian BusyBox.
+2. Assembles a new 8 MiB boot FAT with the V90 profile. Builds Flip's own read-only root filesystem from `rootfs/`, using a pinned ARMv5-compatible Debian BusyBox. Builds [Flip Music](music/README.md) with the pinned fixed-point mpg123 decoder and the existing ALSA runtime.
 3. Checks Btrfs and assembles the image with the loader at `0x2000`, BOOT at LBA 2048 and the 128 MiB root at LBA 18432. The flashed image has no swap or data partition; [first boot creates FLIPDATA](STORAGE.md). The raw image is 143,654,912 bytes.
 
 The build starts from a clean checkout and needs no copy of an earlier Flip image. **It does not compile U-Boot, Linux or BusyBox from source on this milestone:** the pinned binaries are inputs, not build outputs. UUIDs and timestamps vary between builds. [Corresponding upstream sources and package versions](UPSTREAM.md).
@@ -47,7 +47,7 @@ For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 ## First boot and shutdown
 
 1. With the V90's physical power switch **OFF**, insert the microSD. Open the lid and slide the switch to **ON**. No USB cable or button combo is needed to boot.
-2. Give it up to a minute for this first check. **Pass:** the screen shows `FLIP DEV8` and its System menu, after the first-boot storage restart. Follow the [button and power tests](POWER-MENU.md). The [audio test](AUDIO.md) plays a full-level tone. Start with the volume wheel at minimum. There is no music player or emulator yet.
+2. Follow the first-boot storage setup and allow the device to restart. Once Home returns, use Settings → Shut down before moving the microSD back to the computer. Put local MP3s into `FLIPDATA/Music`, then boot and choose **Apps → Music**. Start with the physical volume wheel low. Test pause/resume, shoulder shortcuts, mapping persistence and speaker/headphone playback on the real device.
 3. **To shut down:** if you have enabled the serial shell (see USB.md), run `poweroff` there and wait for Linux to halt, then slide the physical switch to **OFF**. The screen may keep the last text on it. If you have no USB shell, use **Shut down** from the Power menu, then wait at least five seconds and slide the switch **OFF**. If the menu never appears, wait at least a minute before using the physical switch. The Linux root filesystem is read-only, but the bootloader can write to the boot partition during startup, so avoid cutting power mid-boot. Remove the microSD only with the switch **OFF**.
 
 See [USB bring-up](USB.md) for the optional serial console, file transfer and diagnostics.

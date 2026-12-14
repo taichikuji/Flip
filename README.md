@@ -4,9 +4,7 @@ Flip is a music-first operating system in development for the original Powkiddy 
 
 **Hardware verified:** Flip boots, renders, restarts and shuts down on the original V90. The Flip splash displays and the audio test is audible, though high software gain can buzz. Dev7's opt-in [USB serial console](USB.md) works on a Mac via USB-A to USB-C; C-to-C did not enumerate on the tested device.
 
-**Dev8 (published):** first-boot allocation for a separate [FLIPDATA volume](STORAGE.md), pending the storage check on a physical V90.
-
-**Dev9 (in development):** a [separate home screen](LAUNCHER.md) with script shortcuts, brightness controls, and a battery estimate. Not tested on the physical V90 yet.
+**Dev12:** [Flip Music](music/README.md) is the first bundled app. Copy local MP3s to FLIPDATA/Music, then choose Apps → Music. Browse folders as albums, pause/resume, seek, shuffle, and configure the shoulder buttons. This build retains the Linux 5.15.141-miyoo boot stack. The player was checked in ARM emulation and awaits a real V90 audio and closed-lid test.
 
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](BUILD.md) and [upstream sources](UPSTREAM.md).
 
@@ -19,7 +17,7 @@ For a map of the code, boot path, and launcher boundary, see [ARCHITECTURE.md](A
 - [x] **Graphic menu:** dev3’s framebuffer screen, Restart and Shut down worked on the musl-based image.
 - [x] **Debug:** USB serial console verified on a Mac with a USB-A-to-C data connection. USB is optional for boot.
 - [ ] **Audio:** play a WAV through the headphone jack, then try local MP3 playback with the backlight off. Check whether listening works with the lid closed, and measure battery life on hardware.
-- [ ] **Player:** add album browsing and playback resume. Keep music and saved state separate from the system. Automatic lid detection is not assumed.
+- [ ] **Player:** verify album browsing and playback on hardware; add resume across sessions separately. Keep music and saved state separate from the system. Automatic lid detection is not assumed.
 
 ## What we learned from MiyooCFW
 

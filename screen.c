@@ -373,7 +373,9 @@ void screen_app(const char *name, size_t index, size_t count,
     render_launcher(2, true, -1, charge, charging);
     rect(12, 104, 296, 96, INK);
     char label[32], position[24];
-    size_t len = strlen(name) - 3; // the scanner accepted a basename ending in .sh
+    size_t len = strlen(name);
+    if (len >= 3 && !strcmp(name + len - 3, ".sh"))
+        len -= 3;
     for (size_t i = 0; i < len; ++i)
         label[i] = name[i] >= 'a' && name[i] <= 'z' ? name[i] - 'a' + 'A' :
                    name[i] == '-' || name[i] == '_' ? ' ' : name[i];
@@ -506,6 +508,188 @@ bool screen_status(const char *title, const char *line)
     return present();
 }
 
+/* Single-pixel 15×15 circle used for the V90 face-button glyphs. */
+static void face_button(unsigned x, unsigned y, const char *label, uint32_t color)
+{
+    static const uint16_t outline[15] = {
+        0x03e0, 0x0c18, 0x1004, 0x2002, 0x2002,
+        0x4001, 0x4001, 0x4001, 0x4001, 0x4001,
+        0x2002, 0x2002, 0x1004, 0x0c18, 0x03e0
+    };
+    for (unsigned dy = 0; dy < 15; ++dy)
+        for (unsigned dx = 0; dx < 15; ++dx)
+            if (outline[dy] & (1u << dx))
+                pixels[y + dy][x + dx] = color;
+    text(x + 5, y + 4, label, 1, color);
+}
+
+static void music_header(void)
+{
+    flip_header();
+    text(246, 17, "MUSIC", 2, CITRUS);
+}
+
+static void music_pad(unsigned x, unsigned y, bool horizontal)
+{
+    rect(x + 5, y, 9, 19, WHITE);
+    rect(x, y + 5, 19, 9, WHITE);
+    rect(x + 6, y + 1, 7, 17, INK);
+    rect(x + 1, y + 6, 17, 7, INK);
+    if (horizontal) {
+        rect(x + 1, y + 6, 5, 7, CITRUS);
+        rect(x + 13, y + 6, 5, 7, CITRUS);
+    } else {
+        rect(x + 6, y + 1, 7, 5, CITRUS);
+        rect(x + 6, y + 13, 7, 5, CITRUS);
+    }
+    for (unsigned i = 0; i < 3; ++i) {
+        if (horizontal) {
+            rect(x + 2 + i, y + 9 - i, 1, 1 + 2 * i, INK);
+            rect(x + 16 - i, y + 9 - i, 1, 1 + 2 * i, INK);
+        } else {
+            rect(x + 9 - i, y + 2 + i, 1 + 2 * i, 1, INK);
+            rect(x + 9 - i, y + 16 - i, 1 + 2 * i, 1, INK);
+        }
+    }
+}
+
+static void play_controls(const char *a, const char *b, bool track)
+{
+    rect(12, 207, 296, 1, MUTED);
+    if (a) {
+        face_button(15, 215, "A", CITRUS);
+        text(37, 219, a, 1, WHITE);
+    }
+    face_button(112, 215, "B", WHITE);
+    text(134, 219, b, 1, WHITE);
+    music_pad(233, 213, track);
+    text(259, 219, track ? "TRACK" : "BROWSE", 1, WHITE);
+}
+
+static const unsigned char colon[7] = {0,4,4,0,4,4,0};
+static void clock_text(unsigned x, unsigned y, unsigned seconds)
+{
+    char label[8];
+    if (seconds > 5999) seconds = 5999;
+    snprintf(label, sizeof label, "%02u:%02u", seconds / 60, seconds % 60);
+    text(x, y, label, 1, WHITE);
+    for (unsigned i = 0; i < sizeof colon; ++i)
+        if (colon[i]) rect(x + 14, y + i, 1, 1, WHITE);
+}
+
+bool screen_music_library(const char *const titles[3], unsigned first, unsigned selected,
+                          unsigned total, const char *notice)
+{
+    music_header();
+    text(16, 57, "LIBRARY", 2, WHITE);
+    char count[16];
+    snprintf(count, sizeof count, "%u MP3", total);
+    text(306 - strlen(count) * 6, 61, count, 1, CITRUS);
+    for (unsigned i = 0; i < 3 && titles[i]; ++i) {
+        unsigned y = 81 + i * 36;
+        bool active = first + i == selected;
+        rect(16, y, 288, 32, active ? CITRUS : MUTED);
+        char number[16];
+        snprintf(number, sizeof number, "%02u", first + i + 1);
+        text(24, y + 12, number, 1, active ? INK : WHITE);
+        text(53, y + 9, titles[i], 2, active ? INK : WHITE);
+    }
+    if (!total)
+        text(18, 106, "COPY MP3 TO MUSIC", 2, WHITE);
+    if (notice)
+        text(18, 195, notice, 1, CITRUS);
+    else if (total)
+        text(18, 195, "START OPTIONS", 1, WHITE);
+    play_controls(total ? "PLAY" : NULL, "BACK", false);
+    return present();
+}
+
+bool screen_music_now(const char *title, const char *artist, unsigned index,
+                      unsigned total, unsigned elapsed, unsigned length, bool paused,
+                      bool shuffle)
+{
+    music_header();
+    rect(17, 69, 64, 64, MUTED);
+    rect(26, 82, 46, 34, CITRUS);
+    rect(30, 87, 38, 17, INK);
+    rect(34, 91, 8, 8, WHITE);
+    rect(56, 91, 8, 8, WHITE);
+    rect(44, 94, 10, 2, MUTED);
+    rect(36, 110, 26, 4, INK);
+    text(95, 72, paused ? "PAUSED" : "NOW PLAYING", 1, CITRUS);
+    text(94, strlen(title) > 11 ? 92 : 88, title, strlen(title) > 11 ? 2 : 3, WHITE);
+    text(95, 117, artist, 1, WHITE);
+    rect(17, 154, 286, 6, MUTED);
+    unsigned progress = length ? (unsigned)(283u * (uint64_t)(elapsed < length ? elapsed : length) / length) : 0;
+    if (progress) {
+        rect(17, 154, progress, 6, CITRUS);
+        rect(17 + progress, 151, 3, 12, CITRUS);
+    }
+    clock_text(17, 170, elapsed);
+    if (length)
+        clock_text(272, 170, length);
+    char position[28];
+    snprintf(position, sizeof position, "%02u OF %02u", index + 1, total);
+    text(160 - strlen(position) * 3, 169, position, 1, WHITE);
+    if (shuffle)
+        text(18, 195, "SHUFFLE ON", 1, CITRUS);
+    play_controls(paused ? "RESUME" : "PAUSE", "LIBRARY", true);
+    return present();
+}
+
+bool screen_music_options(unsigned selected, bool shuffle)
+{
+    music_header();
+    text(16, 57, "OPTIONS", 2, WHITE);
+    row(82, 39, shuffle ? "SHUFFLE ON" : "SHUFFLE OFF", selected == 0);
+    row(129, 39, "BUTTON MAPPING", selected == 1);
+    play_controls("SELECT", "BACK", false);
+    return present();
+}
+
+static void render_music_mapping(const char *const labels[8], unsigned selected, bool save_failed)
+{
+    frame("BUTTON MAPPING");
+    text(18, 83, "BUTTON", 1, WHITE);
+    text(72, 83, "TAP", 1, WHITE);
+    text(194, 83, "HOLD", 1, WHITE);
+    static const char *const keys[] = {"L1", "R1", "L2", "R2"};
+    for (unsigned k = 0; k < 4; ++k) {
+        unsigned y = 98 + 24 * k;
+        rect(17, y, 39, 20, MUTED);
+        text(24, y + 6, keys[k], 1, WHITE);
+        for (unsigned g = 0; g < 2; ++g) {
+            unsigned column = 64 + g * 122;
+            unsigned slot = 2 * k + g;
+            bool focus = selected == slot;
+            rect(column, y, 117, 20, focus ? CITRUS : MUTED);
+            text(column + 8, y + 6, labels[slot], 1, focus ? INK : WHITE);
+        }
+    }
+    if (save_failed)
+        text(222, 195, "NOT SAVED", 1, CITRUS);
+    rect(12, 207, 296, 1, MUTED);
+    face_button(15, 215, "A", CITRUS);
+    text(36, 219, "CHANGE", 1, WHITE);
+    if (save_failed) {
+        rect(110, 214, 42, 16, WHITE);
+        rect(111, 215, 40, 14, INK);
+        text(116, 219, "START", 1, WHITE);
+        text(159, 219, "DISCARD", 1, WHITE);
+    } else {
+        face_button(112, 215, "X", WHITE);
+        text(134, 219, "RESTORE DEFAULTS", 1, WHITE);
+    }
+    face_button(240, 215, "B", WHITE);
+    text(261, 219, save_failed ? "RETRY" : "BACK", 1, WHITE);
+}
+
+bool screen_music_mapping(const char *const labels[8], unsigned selected, bool save_failed)
+{
+    render_music_mapping(labels, selected, save_failed);
+    return present();
+}
+
 int screen_preview(const char *state, const char *path)
 {
     if (!strcmp(state, "settings"))
@@ -543,6 +727,20 @@ int screen_preview(const char *state, const char *path)
         render_setup(SETUP_FORMAT_BEFORE);
     else if (!strcmp(state, "setup-restart"))
         render_setup(SETUP_RESTART);
+    else if (!strcmp(state, "music-library")) {
+        const char *const tracks[] = {"ALL STAR", "NIGHT DRIVE", "SUNDAY MORNING"};
+        screen_music_library(tracks, 0, 0, 3, NULL);
+    }
+    else if (!strcmp(state, "music-playing"))
+        screen_music_now("ALL STAR", "SMASH MOUTH", 0, 3, 55, 200, false, false);
+    else if (!strcmp(state, "music-options"))
+        screen_music_options(1, false);
+    else if (!strcmp(state, "music-mapping")) {
+        const char *const defaults[] = {"PREV TRACK", "BACK 5 SEC",
+            "NEXT TRACK", "FWD 5 SEC", "NEXT ALBUM", "PREV ALBUM",
+            "PLAY PAUSE", "NONE"};
+        render_music_mapping(defaults, 3, false);
+    }
     else if (!strcmp(state, "confirm"))
         render_menu(3, true, true);
     else

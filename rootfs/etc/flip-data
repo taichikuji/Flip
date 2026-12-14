@@ -96,7 +96,8 @@ case "$(/bin/flip-storage probe)" in
     *) report "could not verify volume; left untouched"; exit 1 ;;
 esac
 mkdir -p "$target"
-mount -t vfat -o rw,nosuid,nodev,noexec "$disk" "$target" || {
+# Only the trusted Music app's group can write settings; scripts remain UID 1000.
+mount -t vfat -o rw,nosuid,nodev,noexec,gid=1001,dmask=0002,fmask=0113 "$disk" "$target" || {
     report "mount failed; existing data left untouched"
     exit 1
 }

@@ -17,6 +17,13 @@ bool screen_welcome(unsigned page);
 enum setup_stage { SETUP_PREPARE, SETUP_FORMAT, SETUP_FORMAT_BEFORE, SETUP_RESTART };
 bool screen_setup(enum setup_stage stage);
 bool screen_status(const char *title, const char *line);
+bool screen_music_library(const char *const titles[3], unsigned first, unsigned selected,
+                          unsigned total, const char *notice);
+bool screen_music_now(const char *title, const char *artist, unsigned index,
+                      unsigned total, unsigned elapsed, unsigned length, bool paused,
+                      bool shuffle);
+bool screen_music_options(unsigned selected, bool shuffle);
+bool screen_music_mapping(const char *const labels[8], unsigned selected, bool save_failed);
 void screen_close(void);
 int screen_preview(const char *state, const char *path);
 #endif

@@ -20,12 +20,12 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
-for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz; do
+for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make; do
     command -v "$cmd" >/dev/null || { printf 'Missing host command: %s\n' "$cmd" >&2; exit 2; }
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
     { printf 'Python 3.11 or newer is required.\n' >&2; exit 2; }
-output=${output:-Flip-v90-dev11.img}
+output=${output:-Flip-v90-dev12.img}
 case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
 if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" ]]; then
     printf 'Output must be a new .img file in an existing directory: %s\n' "$output" >&2
@@ -70,6 +70,11 @@ fetch 'https://github.com/TriForceX/MiyooCFW/releases/download/2.0.0-beta-2/Miyo
 fetch 'https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz' \
     02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239 "$work/zig.tar.xz"
 tar -xJf "$work/zig.tar.xz" -C "$work/tools"
+fetch 'https://www.mpg123.de/download/mpg123-1.34.0.tar.bz2' \
+    1973178986722c26d960ff706607fa409f657c06fba33b085cdf86e76a495e57 "$work/mpg123.tar.bz2"
+fetch "$pool/a/alsa-lib/libasound2-dev_1.2.14-1+deb13u1_armel.deb" \
+    e06f570fc381101f4d50888241be1e587153a708d33cc732a20329bcded99a0f "$work/alsa-dev.deb"
+
 export ZIG_GLOBAL_CACHE_DIR="$work/zig-cache" ZIG_LOCAL_CACHE_DIR="$work/zig-local"
 "$work/tools/zig-x86_64-linux-0.15.2/zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s \
     -Os -static -s -Wall -Wextra -Werror "$kit/menu.c" "$kit/keypad.c" "$kit/battery.c" "$kit/theme.c" "$kit/screen.c" -o "$work/flip-menu"
@@ -82,9 +87,10 @@ export ZIG_GLOBAL_CACHE_DIR="$work/zig-cache" ZIG_LOCAL_CACHE_DIR="$work/zig-loc
 export PATH="$work/tools/usr/bin:$work/tools/usr/sbin:$PATH"
 export LD_LIBRARY_PATH="$work/tools/lib/x86_64-linux-gnu:$work/tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-python3 "$kit/build.py" "$work/miyoo.zip" "$work/busybox.deb" "$work/staging/Flip-v90-dev11.img" "$work/flip-menu" "$work/flip-storage" "$work/flip-launcher"
+python3 "$kit/build.py" "$work/miyoo.zip" "$work/busybox.deb" "$work/staging/Flip-v90-dev12.img" "$work/flip-menu" "$work/flip-storage" "$work/flip-launcher" \
+    "$work/mpg123.tar.bz2" "$work/alsa-dev.deb" "$work/tools/zig-x86_64-linux-0.15.2/zig"
 # Copy into an exclusive regular file: don't overwrite an intervening file/link.
-python3 - "$work/staging/Flip-v90-dev11.img" "$output" <<'PY'
+python3 - "$work/staging/Flip-v90-dev12.img" "$output" <<'PY'
 from pathlib import Path
 from shutil import copyfileobj
 import sys

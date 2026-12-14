@@ -77,23 +77,26 @@ static void draw(unsigned selected, bool opened, int level, int max,
     screen_launcher(selected, opened, percent, charge, charging);
 }
 
-static bool system_settings(void)
+static bool run_system_app(const char *path, const char *arg, bool *ok)
 {
     // Give the existing menu exclusive access to the framebuffer and keypad.
     screen_close();
     pid_t pid = fork();
     if (pid == 0) {
-        execl("/bin/flip-menu", "flip-menu", "--from-launcher", (char *)NULL);
+        execl(path, path, arg, (char *)NULL);
         _exit(127);
     }
-    if (pid < 0)
-        return false;
+    if (pid < 0) {
+        *ok = false;
+        return screen_open();
+    }
     int status;
     pid_t result;
     do {
         result = waitpid(pid, &status, 0);
     } while (result < 0 && errno == EINTR);
-    return result == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0 && screen_open();
+    *ok = result == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+    return screen_open();
 }
 
 int main(int argc, char **argv)
@@ -122,7 +125,8 @@ int main(int argc, char **argv)
         max = -1;
     bool blank = false, opened = false;
     int folder = -1;
-    char apps[APP_LIMIT][APP_NAME];
+    char apps[APP_LIMIT + 1][APP_NAME];
+    const bool music_available = !preview && access("/bin/flip-music", X_OK) == 0;
     size_t app_count = 0, app_index = 0;
     struct battery_filter battery = {0};
     int charge = preview ? -1 : battery_smooth(&battery, battery_mv());
@@ -179,9 +183,19 @@ int main(int argc, char **argv)
                     continue;
                 close(fd);
                 fd = -1;
-                screen_close();
-                const bool failed = app_run(folder, apps[app_index]);
-                if (!screen_open() || (fd = keypad_open()) < 0)
+                bool failed;
+                if (music_available && app_index == 0) {
+                    bool ok;
+                    if (!run_system_app("/bin/flip-music", NULL, &ok))
+                        break;
+                    failed = !ok;
+                } else {
+                    screen_close();
+                    failed = app_run(folder, apps[app_index]);
+                    if (!screen_open())
+                        break;
+                }
+                if ((fd = keypad_open()) < 0)
                     break;
                 dropped = false;
                 screen_app(apps[app_index], app_index + 1, app_count, charge, charging,
@@ -211,7 +225,9 @@ int main(int argc, char **argv)
                     // There must be no second evdev queue collecting settings input.
                     close(fd);
                     fd = -1;
-                    if (!system_settings() || (fd = keypad_open()) < 0)
+                    bool ok;
+                    if (!run_system_app("/bin/flip-menu", "--from-launcher", &ok) || !ok ||
+                        (fd = keypad_open()) < 0)
                         break;
                     dropped = false;
                     screen_set_theme(theme_load());
@@ -220,7 +236,11 @@ int main(int argc, char **argv)
                 opened = true;
                 if (selected == APPS && !preview) {
                     folder = open(APP_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-                    app_count = folder < 0 ? 0 : apps_scan(folder, apps);
+                    app_count = music_available ? 1 : 0;
+                    if (music_available)
+                        strcpy(apps[0], "Music");
+                    if (folder >= 0)
+                        app_count += apps_scan(folder, apps + app_count);
                     app_index = 0;
                     if (app_count > 0) {
                         screen_app(apps[0], 1, app_count, charge, charging, "A RUN");
