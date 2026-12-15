@@ -1,0 +1,98 @@
+/* Fake framebuffer and VT to exercise the real graphical handoff. */
+#include "../src/screen.h"
+
+#include <assert.h>
+#include <fcntl.h>
+#include <linux/fb.h>
+#include <linux/kd.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+static unsigned char framebuffer[320 * 240 * 2];
+static int mode = KD_TEXT;
+static int text_switches, maps, unmaps;
+
+int __wrap_open(const char *path, int flags, ...)
+{
+    assert(!strcmp(path, "/dev/fb0"));
+    assert(flags & O_CLOEXEC);
+    return 3;
+}
+
+int __wrap_ioctl(int device, unsigned long request, ...)
+{
+    va_list args;
+    va_start(args, request);
+    switch (request) {
+    case FBIOGET_FSCREENINFO:
+        assert(device == 3);
+        *va_arg(args, struct fb_fix_screeninfo *) = (struct fb_fix_screeninfo){
+            .type = FB_TYPE_PACKED_PIXELS, .visual = FB_VISUAL_TRUECOLOR,
+            .line_length = 640, .smem_len = sizeof framebuffer,
+        };
+        break;
+    case FBIOGET_VSCREENINFO:
+        assert(device == 3);
+        *va_arg(args, struct fb_var_screeninfo *) = (struct fb_var_screeninfo){
+            .xres = 320, .yres = 240, .bits_per_pixel = 16,
+            .red = {11, 5, 0}, .green = {5, 6, 0}, .blue = {0, 5, 0},
+        };
+        break;
+    case KDSETMODE:
+        assert(device == 0);
+        mode = va_arg(args, int);
+        if (mode == KD_TEXT) {
+            text_switches++;
+            memset(framebuffer, 0, sizeof framebuffer);  // Simulate fbcon repaint.
+        }
+        break;
+    default:
+        assert(!"unexpected ioctl");
+    }
+    va_end(args);
+    return 0;
+}
+
+void *__wrap_mmap(void *address, size_t length, int prot, int flags, int fd, long offset)
+{
+    (void)prot;
+    (void)flags;
+    assert(address == NULL && length == sizeof framebuffer && fd == 3 && offset == 0);
+    maps++;
+    return framebuffer;
+}
+
+int __wrap_munmap(void *address, size_t length)
+{
+    assert(address == framebuffer && length == sizeof framebuffer);
+    unmaps++;
+    return 0;
+}
+
+int __wrap_close(int fd)
+{
+    assert(fd == 3);
+    return 0;
+}
+
+int main(void)
+{
+    memset(framebuffer, 0xa5, sizeof framebuffer);  // Seed the Boot splash.
+    assert(__wrap_ioctl(0, KDSETMODE, KD_GRAPHICS) == 0);
+    assert(screen_open() && mode == KD_GRAPHICS && framebuffer[0] == 0xa5);
+    assert(screen_status("APPS", "MUSIC"));
+    unsigned pixel = framebuffer[0];
+    screen_close();  // Launcher → Music.
+    assert(mode == KD_GRAPHICS && framebuffer[0] == pixel);
+    assert(screen_open());
+    assert(screen_status("MUSIC", "NOW PLAYING"));
+    pixel = framebuffer[0];
+    screen_close();  // Music → launcher.
+    assert(screen_open());
+    assert(mode == KD_GRAPHICS && framebuffer[0] == pixel && text_switches == 0);
+    screen_close();
+    assert(__wrap_ioctl(0, KDSETMODE, KD_TEXT) == 0 && text_switches == 1);  // Explicit terminal only.
+    assert(maps == 3 && unmaps == maps);
+    puts("PASS: built-in screen handoff never blanks the previous frame or exposes fbcon");
+}

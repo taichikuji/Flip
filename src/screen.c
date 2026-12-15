@@ -1,4 +1,5 @@
 #include "screen.h"
+#include "apps.h"
 #include "sound.h"
 #include "theme.h"
 #include "battery.h"
@@ -34,7 +35,6 @@ static int fd = -1;
 static unsigned char *fb;
 static struct fb_var_screeninfo var;
 static struct fb_fix_screeninfo fix;
-static bool graphics;
 
 static const unsigned char font[26][7] = {
     {14,17,17,31,17,17,17}, {30,17,17,30,17,17,30},
@@ -68,13 +68,16 @@ static void rect(unsigned x, unsigned y, unsigned w, unsigned h, uint32_t c)
 
 static const unsigned char exclamation[7] = {4,4,4,4,4,0,4};
 static const unsigned char question[7] = {14,17,1,2,4,0,4};
+static const unsigned char period[7] = {0,0,0,0,0,0,4};
+static const unsigned char slash[7] = {1,1,2,4,8,16,16};
 
 static void text(unsigned x, unsigned y, const char *s, unsigned scale, uint32_t c)
 {
     for (; *s; ++s, x += 6 * scale) {
         const unsigned char *glyph = *s >= 'A' && *s <= 'Z' ? font[*s - 'A']
                                    : *s >= '0' && *s <= '9' ? digits[*s - '0']
-                                   : *s == '!' ? exclamation : *s == '?' ? question : NULL;
+                                   : *s == '!' ? exclamation : *s == '?' ? question
+                                   : *s == '.' ? period : *s == '/' ? slash : NULL;
         if (!glyph)
             continue;
         for (unsigned row = 0; row < 7; ++row)
@@ -115,7 +118,9 @@ static void hint(unsigned x, const char *label, bool right)
     unsigned icon = 0, skip = 0;
     if (!strncmp(label, "START ", 6)) {
         icon = 39; skip = 6;
-    } else if ((label[0] == 'A' || label[0] == 'B') && label[1] == ' ') {
+    } else if (!strncmp(label, "SELECT ", 7)) {
+        icon = 45; skip = 7;
+    } else if ((label[0] == 'A' || label[0] == 'B' || label[0] == 'X' || label[0] == 'Y') && label[1] == ' ') {
         icon = 20; skip = 2;
     } else if (!strncmp(label, "UP DOWN ", 8)) {
         icon = 24; skip = 8;
@@ -132,6 +137,9 @@ static void hint(unsigned x, const char *label, bool right)
     } else if (skip == 6) {
         rect(x, FOOTER_BUTTON + 2, 34, 11, MUTED);
         text(x + 2, FOOTER_TEXT, "START", 1, WHITE);
+    } else if (icon == 45) {
+        rect(x, FOOTER_BUTTON + 2, 40, 11, MUTED);
+        text(x + 2, FOOTER_TEXT, "SELECT", 1, WHITE);
     } else if (skip == 7) {
         center_button(x, FOOTER_BUTTON);
     } else if (skip) {
@@ -165,12 +173,10 @@ static void render_menu(unsigned selected, bool confirming, bool proceed)
         row(99, 41, "CANCEL", !proceed);
         row(149, 41, "CONFIRM", proceed);
     } else {
-        row(44, 24, "THEME", selected == SETTING_THEME);
-        row(72, 24, "DISPLAY", selected == SETTING_DISPLAY);
-        row(100, 24, "SOUND", selected == SETTING_SOUND);
-        row(128, 24, "USB TOOLS", selected == SETTING_USB);
-        row(156, 24, "RESTART", selected == SETTING_RESTART);
-        row(184, 24, "SHUT DOWN", selected == SETTING_SHUTDOWN);
+        static const char *const labels[] = {"THEME", "DISPLAY", "SOUND", "USB TOOLS",
+                                             "HELP", "RESTART", "SHUT DOWN"};
+        for (unsigned i = 0; i < SETTING_COUNT; ++i)
+            row(43 + i * 24, 21, labels[i], selected == i);
     }
     footer("A SELECT", "B BACK", "UP DOWN MOVE");
 }
@@ -240,12 +246,14 @@ static bool present(void)
     return true;
 }
 
+bool screen_console(bool graphics)
+{
+    return ioctl(STDIN_FILENO, KDSETMODE, graphics ? KD_GRAPHICS : KD_TEXT) == 0;
+}
+
 void screen_close(void)
 {
-    if (graphics) {
-        ioctl(STDIN_FILENO, KDSETMODE, KD_TEXT);
-        graphics = false;
-    }
+    // Releasing the mapping must not show fbcon between Flip screens.
     if (fb) {
         munmap(fb, fix.smem_len);
         fb = NULL;
@@ -279,9 +287,8 @@ bool screen_open(void)
     if (map == MAP_FAILED)
         goto fail;
     fb = map;
-    if (ioctl(STDIN_FILENO, KDSETMODE, KD_GRAPHICS) < 0)
+    if (!screen_console(true))
         goto fail;
-    graphics = true;
     return true;
 fail:
     screen_close();
@@ -495,30 +502,175 @@ bool screen_set_light(int level)
     return fclose(f) == 0 && ok;
 }
 
-void screen_app(const char *name, size_t index, size_t count,
-                int charge, bool charging, const char *info)
+static void app_label(unsigned x, unsigned y, const char *name, unsigned scale, uint32_t color)
+{
+    char label[APP_DESCRIPTION];
+    size_t i = 0;
+    for (; name[i] && i + 1 < sizeof label; ++i) {
+        char c = name[i];
+        label[i] = c >= 'a' && c <= 'z' ? c - 'a' + 'A' :
+                   c == '-' || c == '_' ? ' ' : c;
+    }
+    label[i] = 0;
+    text(x, y, label, scale, color);
+}
+
+static void app_icon(unsigned x, unsigned y, enum app_icon icon, uint32_t c)
+{
+    if (icon == APP_MUSIC) {
+        rect(x + 7, y, 2, 11, c);
+        rect(x + 7, y, 6, 2, c);
+        rect(x + 2, y + 8, 7, 5, c);
+    } else if (icon == APP_TOOL) {
+        rect(x + 5, y, 4, 13, c);
+        rect(x, y + 4, 14, 5, c);
+        rect(x + 3, y + 2, 8, 9, c);
+    } else {
+        rect(x, y + 1, 14, 1, c);
+        rect(x, y + 11, 14, 1, c);
+        rect(x, y + 2, 1, 9, c);
+        rect(x + 13, y + 2, 1, 9, c);
+        rect(x + 3, y + 4, 1, 3, c);
+        rect(x + 4, y + 5, 2, 1, c);
+        rect(x + 7, y + 8, 4, 1, c);
+    }
+}
+
+static void app_detail(unsigned y, const char *value)
+{
+    // One wrap at 45 glyphs fits the display; preserve line breaks from logs.
+    for (; value && *value && y <= 202; y += 14) {
+        while (*value == ' ')
+            ++value;
+        size_t n = strcspn(value, "\n");
+        if (n >= APP_DESCRIPTION) {
+            n = APP_DESCRIPTION - 1;
+            for (size_t split = n; split > 0; --split)
+                if (value[split] == ' ') {
+                    n = split;
+                    break;
+                }
+        }
+        char line[APP_DESCRIPTION];
+        memcpy(line, value, n);
+        line[n] = 0;
+        app_label(16, y, line, 1, WHITE);
+        value += n;
+        if (*value == '\n')
+            ++value;
+    }
+}
+
+static void render_apps(const struct app_entry *apps, size_t count, size_t selected,
+                        enum apps_view view, unsigned action, int charge, bool charging,
+                        const char *status, const char *detail)
+{
+    frame(view == APPS_ADD ? "ADD APPS" : view == APPS_ACTIONS ? "APP OPTIONS" :
+          view == APPS_MANUAL ? "APP HELP" : view == APPS_RESULT ? "APP OUTPUT" : "APPS");
+    battery_icon(charge, charging);
+    if (view == APPS_ACTIONS || view == APPS_MANUAL || view == APPS_RESULT) {
+        const struct app_entry *app = &apps[selected];
+        app_label(16, 51, app->title, strlen(app->title) > 23 ? 1 : 2, CITRUS);
+        if (view == APPS_ACTIONS) {
+            row(84, 30, app->favorite ? "REMOVE FAVORITE" : "ADD FAVORITE", action == 0);
+            row(122, 30, "HELP", action == 1);
+            if (detail)
+                row(160, 30, "LAST OUTPUT", action == 2);
+            footer("A SELECT", "B BACK", "UP DOWN MOVE");
+        } else {
+            if (view == APPS_RESULT) {
+                app_label(16, 77, status, 1, CITRUS);
+                // Prioritize recent lines if a command prints a longer diagnostic.
+                unsigned lines = 0;
+                for (const char *end = detail + strlen(detail); end > detail;)
+                    if (*--end == '\n' && ++lines == 7) {
+                        detail = end + 1;
+                        break;
+                    }
+            }
+            app_detail(view == APPS_MANUAL ? 82 : 94, detail);
+            footer("B BACK", NULL, NULL);
+        }
+        return;
+    }
+    if (view == APPS_ADD) {
+        text(16, 52, "1  SHUT DOWN AND MOVE THE CARD TO YOUR PC", 1, WHITE);
+        text(16, 77, "2  OPEN FLIPDATA/APPS. COPY EITHER:", 1, WHITE);
+        text(28, 97, "A .SH SCRIPT", 1, CITRUS);
+        text(28, 113, "OR A FOLDER WITH LAUNCH.SH INSIDE", 1, CITRUS);
+        text(16, 140, "3  EJECT THE CARD AND BOOT FLIP", 1, WHITE);
+        text(16, 165, "4  APPS   A TO RUN", 1, WHITE);
+        text(16, 194, "ONLY RUN APPS YOU TRUST", 1, CITRUS);
+        footer("B BACK", NULL, NULL);
+        return;
+    }
+    if (!count) {
+        text(16, 87, "NO APPS YET", 2, WHITE);
+        text(16, 117, "COPY AN APP TO FLIPDATA/APPS", 1, CITRUS);
+        if (status)
+            text(16, 193, status, 1, WHITE);
+        footer("A ADD APPS", "B BACK", "Y REFRESH");
+        return;
+    }
+    const size_t rows = APP_ROWS, first = selected - selected % rows;
+    for (size_t i = first; i < first + rows && i < count; ++i) {
+        const unsigned y = 44 + (i - first) * 28;
+        const bool active = i == selected;
+        const uint32_t color = active ? INK : WHITE;
+        const unsigned scale = strlen(apps[i].title) > 19 ? 1 : 2;
+        rect(16, y, 288, 24, active ? CITRUS : MUTED);
+        app_icon(25, y + 5, apps[i].icon, color);
+        app_label(50, y + (24 - 7 * scale) / 2, apps[i].title, scale, color);
+        if (apps[i].favorite) {
+            rect(286, y + 9, 9, 3, color);
+            rect(289, y + 6, 3, 9, color);
+        }
+    }
+    app_label(16, 193, status ? status : apps[selected].description, 1, WHITE);
+    char position[24];
+    snprintf(position, sizeof position, "%u OF %u", (unsigned)selected + 1, (unsigned)count);
+    text(304 - strlen(position) * 6, 207, position, 1, CITRUS);
+    if (count > APP_ROWS)
+        text(16, 207, "LEFT/RIGHT PAGE", 1, CITRUS);
+    rect(12, FOOTER_LINE, 296, 1, MUTED);
+    hint(14, "A RUN", false);
+    hint(58, "B BACK", false);
+    hint(108, "X ADD", false);
+    hint(152, "Y RESCAN", false);
+    hint(306, "SELECT OPTIONS", true);
+}
+
+void screen_apps(const struct app_entry *apps, size_t count, size_t selected, enum apps_view view,
+                 unsigned action, int charge, bool charging, const char *status, const char *detail)
 {
     if (!fb)
         return;
-    render_launcher(HOME_APPS, true, charge, charging);
-    rect(12, 42, 296, FOOTER_LINE - 42, INK);
-    char label[32], position[24];
-    size_t len = strlen(name);
-    if (len >= 3 && !strcmp(name + len - 3, ".sh"))
-        len -= 3;
-    if (len > 24)
-        len = 24;
-    for (size_t i = 0; i < len; ++i)
-        label[i] = name[i] >= 'a' && name[i] <= 'z' ? name[i] - 'a' + 'A' :
-                   name[i] == '-' || name[i] == '_' ? ' ' : name[i];
-    label[len] = '\0';
-    snprintf(position, sizeof(position), "%u OF %u", (unsigned)index, (unsigned)count);
-    text((WIDTH - len * 12) / 2, 110, label, 2, WHITE);
-    text(18, 152, position, 1, CITRUS);
-    text(18, 178, info, 1, WHITE);
-    rect(12, FOOTER_LINE + 1, 296, HEIGHT - FOOTER_LINE - 1, INK);
-    footer("A RUN", "B BACK", "LEFT RIGHT BROWSE");
+    render_apps(apps, count, selected, view, action, charge, charging, status, detail);
     present();
+}
+
+static void render_guide(unsigned page)
+{
+    frame("QUICK GUIDE");
+    text(16, 49, page ? "YOUR FILES" : "CONTROLS", 2, CITRUS);
+    text(277, 51, page ? "2/2" : "1/2", 1, WHITE);
+    static const char *const tips[][5] = {
+        {"D-PAD   MOVE IN MENUS", "A   OPEN    B   GO BACK",
+         "SELECT   APP OPTIONS    X   ADD APPS", "START   POWER MENU ON HOME",
+         "CENTER   SCREEN ON/OFF"},
+        {"MP3 FILES GO IN FLIPDATA/MUSIC", "SCRIPTS AND APP FOLDERS GO IN FLIPDATA/APPS",
+         "SHUT DOWN BEFORE REMOVING THE SD CARD", "OR USE SETTINGS > USB TOOLS > FILE TRANSFER",
+         "AFTER COPYING APPS, PRESS Y IN APPS"},
+    };
+    for (unsigned i = 0; i < 5; ++i)
+        text(16, 81 + i * 23, tips[page != 0][i], 1, WHITE);
+    footer("B BACK", NULL, "LEFT RIGHT PAGE");
+}
+
+bool screen_guide(unsigned page)
+{
+    render_guide(page);
+    return present();
 }
 
 static void welcome_handheld(void)
@@ -596,8 +748,8 @@ static void render_welcome(unsigned page)
     case 3:
         text(18, 91, "MAKE ROOM FOR FILES", 2, WHITE);
         text(18, 118, "FLIP USES THE FREE SPACE ON YOUR SD CARD", 1, WHITE);
-        text(18, 143, "IT WILL RESTART ONCE", 2, CITRUS);
-        text(18, 173, "KEEP THE POWER ON UNTIL HOME APPEARS", 1, WHITE);
+        text(18, 143, "SWITCH OFF, THEN ON", 2, CITRUS);
+        text(18, 173, "WAIT UNTIL FLIP SAYS IT IS SAFE", 1, WHITE);
         break;
     }
     footer(page == WELCOME_PAGES - 1 ? "A SET UP SD CARD" : "A CONTINUE",
@@ -617,15 +769,21 @@ static void render_setup(enum setup_stage stage)
     static const char *const headline[] = {
         "ADDING SPACE FOR FILES", "FORMATTING FLIPDATA",
         "FORMATTING FLIPDATA", "SD CARD READY",
+        "ONE STEP LEFT", "SETUP DID NOT FINISH", "SD CARD STILL BUSY",
     };
     static const char *const detail[] = {
-        "ONE RESTART AFTER SETUP", "THEN HOME WILL OPEN",
-        "THEN FLIP WILL RESTART", "RESTARTING FLIP",
+        "CHECKING THE SD CARD", "THEN HOME WILL OPEN",
+        "SAVING YOUR SETUP", "SWITCH OFF, THEN ON",
+        "SWITCH OFF, THEN ON", "SWITCH OFF, THEN ON", "TRYING TO SAVE AGAIN",
     };
+    const bool safe = stage == SETUP_READY || stage == SETUP_CONTINUE || stage == SETUP_RETRY;
     frame("SD CARD SETUP");
-    text(20, 105, headline[stage], 2, WHITE);
-    text(20, 140, detail[stage], 2, CITRUS);
-    footer("KEEP THE V90 SWITCHED ON", NULL, NULL);
+    text(20, 91, headline[stage], 2, WHITE);
+    text(20, 129, detail[stage], 2, CITRUS);
+    if (safe)
+        text(20, 161, stage == SETUP_READY ? "FLIP WILL OPEN HOME ON NEXT BOOT" :
+             "FLIP WILL RETRY SETUP ON NEXT BOOT", 1, WHITE);
+    footer(safe ? "SAFE TO SWITCH OFF NOW" : "KEEP THE V90 SWITCHED ON", NULL, NULL);
 }
 
 bool screen_setup(enum setup_stage stage)
@@ -852,6 +1010,27 @@ int screen_preview(const char *state, const char *path)
         render_sound(SOUND_DEFAULT, "USE WHEEL FOR EVERYDAY VOLUME");
     else if (!strcmp(state, "display"))
         render_display(60);
+    else if (!strcmp(state, "guide-controls") || !strcmp(state, "guide-files"))
+        render_guide(!strcmp(state, "guide-files"));
+    else if (!strcmp(state, "apps-add"))
+        render_apps(NULL, 0, 0, APPS_ADD, 0, 4, false, NULL, NULL);
+    else if (!strncmp(state, "apps-", 5)) {
+        const struct app_entry entries[] = {
+            {.title = "Hello Folder", .description = "Reads a file from its own folder",
+             .icon = APP_TOOL, .favorite = true, .bundle = true},
+            {.title = "Music", .description = "Local music player", .icon = APP_MUSIC},
+        };
+        enum apps_view view;
+        if (!strcmp(state, "apps-list")) view = APPS_LIST;
+        else if (!strcmp(state, "apps-options")) view = APPS_ACTIONS;
+        else if (!strcmp(state, "apps-manual")) view = APPS_MANUAL;
+        else if (!strcmp(state, "apps-result")) view = APPS_RESULT;
+        else return 2;
+        render_apps(entries, 2, 0, view, 0, 4, false,
+                    view == APPS_RESULT ? "APP FINISHED" : NULL,
+                    view == APPS_MANUAL ? "This app reads message.txt from its own folder." :
+                    "Hello from an app folder!");
+    }
     else if (!strcmp(state, "games-empty"))
         render_launcher(HOME_GAMES, true, 4, false);
     else if (!strncmp(state, "welcome-", 8) && strlen(state) == 9 &&
@@ -867,10 +1046,10 @@ int screen_preview(const char *state, const char *path)
         screen_set_theme((unsigned)theme_find(state + 5));
         render_launcher(0, false, 4, false);
     }
-    else if (!strcmp(state, "setup-before-restart"))
+    else if (!strcmp(state, "setup-finalize"))
         render_setup(SETUP_FORMAT_BEFORE);
-    else if (!strcmp(state, "setup-restart"))
-        render_setup(SETUP_RESTART);
+    else if (!strcmp(state, "setup-ready"))
+        render_setup(SETUP_READY);
     else if (!strcmp(state, "music-library")) {
         const char *const tracks[] = {"ALL STAR", "NIGHT DRIVE", "SUNDAY MORNING",
             "FLOWER IN A HURRICANE", "THE LAST TRACK"

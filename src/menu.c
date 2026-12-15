@@ -6,6 +6,8 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/kd.h>
+#include <sys/ioctl.h>
 #include <linux/input.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -16,7 +18,7 @@
 
 #define POWEROFF_MARKER "/run/flip-poweroff-requested"
 
-static const char *const labels[] = {"Theme", "Display", "Sound", "USB tools", "Restart", "Shut down"};
+static const char *const labels[] = {"Theme", "Display", "Sound", "USB tools", "Help", "Restart", "Shut down"};
 
 static void draw(unsigned selected, bool confirm, bool proceed)
 {
@@ -42,6 +44,21 @@ static void draw_sound(int level, const char *status)
     if (!screen_sound(level, status)) {
         printf("\033[2J\033[H\n  FLIP\n  Sound\n  %d of %d\n  %s\n",
                level, SOUND_MAX, status);
+        fflush(stdout);
+    }
+}
+
+static void draw_guide(unsigned page, bool preview)
+{
+    if (preview)
+        printf("guide %u\n", page + 1);
+    else if (!screen_guide(page)) {
+        printf("\033[2J\033[H\n  Quick guide (%u/2)\n", page + 1);
+        puts(page ? "  Copy MP3s to FLIPDATA/Music and scripts or app folders to FLIPDATA/Apps.\n"
+                    "  Use USB File transfer or shut down before removing the SD card."
+                  : "  D-pad moves, A opens, B goes back.\n"
+                    "  Select opens app options. X shows how to add apps.");
+        puts("  Left/Right Page   B Back");
         fflush(stdout);
     }
 }
@@ -128,6 +145,10 @@ done:
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && !strcmp(argv[1], "--graphics-console"))
+        return !screen_console(true);
+    if (argc == 2 && !strcmp(argv[1], "--text-console"))
+        return !screen_console(false);
     if (argc == 3 && !strcmp(argv[1], "--shutdown-stage")) {
         const char *title = "SHUTTING DOWN", *line;
         if (!strcmp(argv[2], "usb"))
@@ -144,8 +165,9 @@ int main(int argc, char **argv)
         else
             return 2;
         if (!screen_open() || !screen_status(title, line)) {
-            int tty = open("/dev/tty1", O_WRONLY | O_CLOEXEC);
+            int tty = open("/dev/tty1", O_RDWR | O_CLOEXEC);
             if (tty >= 0) {
+                ioctl(tty, KDSETMODE, KD_TEXT);
                 dprintf(tty, "\033[2J\033[H\n  %s\n  %s\n", title, line);
                 close(tty);
             }
@@ -178,10 +200,16 @@ int main(int argc, char **argv)
             stage = SETUP_PREPARE;
         else if (!strcmp(argv[2], "format"))
             stage = SETUP_FORMAT;
-        else if (!strcmp(argv[2], "before-restart"))
+        else if (!strcmp(argv[2], "finalize"))
             stage = SETUP_FORMAT_BEFORE;
-        else if (!strcmp(argv[2], "restart"))
-            stage = SETUP_RESTART;
+        else if (!strcmp(argv[2], "ready"))
+            stage = SETUP_READY;
+        else if (!strcmp(argv[2], "continue"))
+            stage = SETUP_CONTINUE;
+        else if (!strcmp(argv[2], "retry"))
+            stage = SETUP_RETRY;
+        else if (!strcmp(argv[2], "busy"))
+            stage = SETUP_BUSY;
         else
             return 1;
         if (!screen_open())
@@ -199,6 +227,8 @@ int main(int argc, char **argv)
 
     int fd = preview ? open(argv[2], O_RDONLY | O_CLOEXEC) : keypad_open();
     if (fd < 0) {
+        if (!from_launcher)
+            screen_console(false);
         puts("\033[2J\033[H\n  FLIP\n\n  No keypad found. Retrying...");
         sleep(3);
         return 1;
@@ -207,11 +237,11 @@ int main(int argc, char **argv)
     unsigned saved_theme = preview ? 0 : theme_load();
     unsigned candidate = saved_theme;
     screen_set_theme(saved_theme);
-    if (!preview)
-        screen_open();
+    if (!preview && !screen_open() && !from_launcher)
+        screen_console(false);
     unsigned selected = quick_power ? SETTING_SHUTDOWN : SETTING_THEME;
     bool usb = false, choosing_theme = false, display = false, sound = false;
-    int volume = -1;
+    int guide_page = -1, volume = -1;
     int level = 0, max = 0;
     unsigned usb_choice = 0;
     const char *usb_status = "SERIAL TRUSTED HOST ONLY";
@@ -250,6 +280,17 @@ int main(int argc, char **argv)
         }
         if (hidden_level > 0)
             continue;
+
+        if (guide_page >= 0) {
+            if (event.code == KEY_LEFTCTRL) {
+                guide_page = -1;
+                draw(selected, confirm, proceed);
+            } else if (event.code == KEY_LEFT || event.code == KEY_RIGHT) {
+                guide_page = event.code == KEY_RIGHT;
+                draw_guide((unsigned)guide_page, preview);
+            }
+            continue;
+        }
 
         if (sound) {
             if (event.code == KEY_LEFTCTRL) {
@@ -345,7 +386,7 @@ int main(int argc, char **argv)
                     "/etc/flip-usb off", "/etc/flip-usb log"
                 };
                 static const char *const ready[] = {
-                    "SERIAL STARTED CHECK MAC", "MTP STARTED CHECK MAC",
+                    "SERIAL STARTED CHECK COMPUTER", "MTP STARTED CHECK COMPUTER",
                     "USB OFF", "LOG SNAPSHOT TAKEN"
                 };
                 if (preview) {
@@ -400,6 +441,11 @@ int main(int argc, char **argv)
                 volume = preview ? SOUND_DEFAULT : sound_level();
                 draw_sound(volume, volume < 0
                     ? "MIXER UNAVAILABLE" : "USE WHEEL FOR EVERYDAY VOLUME");
+                continue;
+            }
+            if (!confirm && selected == SETTING_HELP) {
+                guide_page = 0;
+                draw_guide((unsigned)guide_page, preview);
                 continue;
             }
             if (!confirm && selected == SETTING_USB) {

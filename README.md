@@ -14,6 +14,13 @@ Flip is a music-first operating system in development for the original Powkiddy 
 
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](docs/BUILD.md) and [upstream sources](docs/UPSTREAM.md).
 
+## Getting started
+
+New to Flip? See the [first-boot and launcher guide](docs/GETTING-STARTED.md).
+To add a shortcut, copy a `.sh` to `FLIPDATA/Apps` and open **Apps** on the
+V90. **X** shows the instructions on the device. See the [Apps guide and
+example](docs/LAUNCHER.md#apps) to set a title, description or icon.
+
 ## Repository layout
 
 - [src/](src/) contains the launcher, system tools, and Flip Music.

@@ -1,0 +1,1 @@
+This app reads message.txt from its own folder. Copy all three files together. Edit message.txt to change what it says.

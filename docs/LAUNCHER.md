@@ -35,25 +35,76 @@ to Home, Display, Apps, Settings, USB, and power screens. Missing or
 unrecognized settings use Flip Original. The first-boot welcome still uses
 Flip Original before FLIPDATA is available. Flashing erases the card.
 
-## Add a script
+## Apps
 
-After the first boot sets up the card, copy a trusted POSIX shell script
-to `FLIPDATA/Apps` using Finder. Use a short name (letters, digits, hyphens
-or underscores, ending in `.sh`), and Unix line endings. There is no
-install step. Open Apps, find the script with **Left/Right**, and press
-**A** to run it. After the script exits, Flip returns to the same entry.
+Flip Music is built in. Other apps can be **trusted POSIX shell shortcuts**.
+In **Apps**, use **Up/Down** to browse and **Left/Right** to jump a page.
+**A** runs the selected app, **B** goes back, and **X** shows installation help.
+**Y** refreshes without leaving the list after you finish transferring files.
 
-A minimal `hello.sh`:
+Press **Select** for **Help**, to pin an app as a **Favorite**, or to revisit
+**Last Output** for the most recent run. Favorites appear first; Flip remembers
+your selection by filename in `FLIPDATA/Apps/.flip-apps`, but still boots to Home.
+**Settings → Help** has a quick guide to controls and moving files.
 
-```sh
-printf 'Hello from Flip\n' > /tmp/flip-hello.txt
+### Add an app
+
+1. Shut down Flip before removing the microSD, or use **Settings → USB tools →
+   File transfer**. Open **FLIPDATA → Apps** on your computer.
+2. Copy either a single `.sh` file (try [Hello-Flip.sh](examples/Hello-Flip.sh))
+   or an entire folder that contains `launch.sh` (try
+   [Hello Folder](examples/Hello%20Folder)). Extract ZIP files on your computer
+   first. Don't add an extra folder around the app.
+3. Safely finish the transfer. Return to **Apps**, press **Y** if the list
+   was already open, and press **A** on the app.
+
+No installer, second file, or executable bit is needed for a plain `.sh`.
+Use a folder when the script needs other files:
+
+```text
+FLIPDATA/Apps/Hello Folder/
+  launch.sh     # required, at the top level
+  message.txt   # any private resources your app needs
+  help.txt      # optional, read by Flip
 ```
 
-This first version lists up to 32 regular scripts. It does not import
-GMenu2X manifests, support tile icons per app, or run arbitrary binaries
-from the data volume. Scripts start explicitly, with a restricted environment
-and an unprivileged user (UID/GID 1000); FLIPDATA stays mounted noexec.
-This is not a full sandbox: only run scripts you trust.
+Folder apps start in their folder; loose scripts start in **FLIPDATA/Apps**.
+The menu lists up to 32 SD apps plus Music. To remove an app, delete its
+script or folder from **Apps** on your computer.
+
+### Name your app and give it an icon
+
+Optional comments at the top of the script, before its first command, set the
+title, one-line description and icon. Use an ordinary text editor and Unix (LF)
+line endings. The display is small, so keep labels short and use basic Latin
+characters for them.
+
+```sh
+#!/bin/sh
+# flip-title: Hello Flip
+# flip-description: Your first shortcut
+# flip-icon: terminal
+
+printf '\nHello from Flip!\n'
+```
+
+The icon can be `terminal` (the default), `music` or `tool`. Flip reads these
+as display labels, not as commands; unknown comments do nothing. Add a short
+`help.txt` inside a folder app, or put `Hello-Flip.txt` next to a loose
+`Hello-Flip.sh`. With no help file, Flip shows the one-line description.
+
+### If the app doesn't show or run
+
+- Check **FLIPDATA/Apps** and make sure the real extension is `.sh`, not
+  `.sh.txt`. A ZIP must be extracted first. Return to Home and reopen Apps
+  after changing the folder, or press **Y** to refresh.
+- If an app fails, Flip shows its exit code or signal and a short tail of its
+  output. Output is held in RAM only. Use POSIX `sh`, not Bash-only commands.
+  The script itself is stdin, not an interactive console. Apps don't run as
+  root and can't write to FLIPDATA. Use `/tmp` for temporary output.
+- Flip runs only regular files you explicitly select. It does not interpret
+  `root=true` or `debug=true` and does not run arbitrary binaries from the card.
+  This is not a full sandbox: only run shortcuts you trust.
 
 ## Checks
 

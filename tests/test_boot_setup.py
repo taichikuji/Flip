@@ -46,51 +46,71 @@ case "$1" in
   finish) echo finish >> actions ;;
 esac
 '''),
-        "/bin/reboot": executable("reboot", 'echo reboot >> actions\n'),
+        "/run/flip-data.mounted": root / "mounted",
+        "/bin/reboot": executable("reboot", 'echo unexpected-reboot >> actions\n'),
         "/sbin/mkfs.fat": executable("mkfs", 'echo mkfs >> actions; [ "$FAIL_FORMAT" != 1 ] && touch formatted\n'),
     }
     script = (ROOT / "rootfs/etc/flip-data").read_text()
-    for old, new in paths.items():
+    for old in sorted(paths, key=len, reverse=True):
+        new = paths[old]
         script = script.replace(old, str(new))
     # This fixture replaces block/character devices and mount with inert files.
     script = script.replace("[ -b", "[ -f").replace("[ -c", "[ -f")
     script = script.replace("mount -t vfat", "mock_mount -t vfat")
-    script = "mock_mount() { echo mount >> actions; }\nsync() { :; }\n" + script
+    script = """
+mock_mount() { echo mount >> actions; }
+umount() {
+    echo unmount >> actions
+    if [ "$FAIL_UNMOUNT" = 1 ] && [ ! -f unmount-retried ]; then
+        touch unmount-retried
+        return 1
+    fi
+}
+sync() { :; }
+sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; fi; }
+""" + script
 
-    def run(mode, *, online=True, render=True, fail_format=False, valid_geometry=True):
+    def run(mode, *, online=True, render=True, fail_format=False, valid_geometry=True, fail_unmount=False):
         (root / "actions").write_text("")
         (root / "formatted").unlink(missing_ok=True)
         (root / "staged").unlink(missing_ok=True)
+        (root / "mounted").unlink(missing_ok=True)
+        (root / "unmount-retried").unlink(missing_ok=True)
         (root / "size").write_text("262144\n" if valid_geometry else "1\n")
         result = subprocess.run(["sh", "-eu", "-c", script], cwd=root,
                                 env={"MODE": mode, "ONLINE": str(int(online)),
-                                     "RENDER": str(int(not render)), "FAIL_FORMAT": str(int(fail_format))},
+                                     "RENDER": str(int(not render)), "FAIL_FORMAT": str(int(fail_format)), "FAIL_UNMOUNT": str(int(fail_unmount))},
                                 capture_output=True, check=False)
         assert not result.stdout
         return result, (root / "actions").read_text().splitlines()
 
     result, events = run("new")
-    assert result.returncode == 0
+    assert result.returncode == 99  # The real script waits; only the fixture terminates.
     assert events == ["screen welcome", "marker", "screen prepare", "prepare", "activate",
-                      "screen before-restart", "mkfs", "mount", "finish", "screen restart", "reboot"], events
+                      "screen finalize", "mkfs", "mount", "finish", "unmount",
+                      "screen ready", "waiting-for-switch"], events
     assert all((root / "data" / name).is_dir() for name in ("Music", "ROMs", "Apps"))
-    print("PASS: new card gets formatted, mounted, populated and finalized before reboot")
+    print("PASS: fresh setup finishes and unmounts before asking to flip the switch")
 
     marker = root / ".flip-welcomed"
     assert marker.is_file() and marker.stat().st_size == 0
-    result, events = run("new", online=False)
-    assert result.returncode == 0
-    assert events == ["screen prepare", "prepare", "activate", "reboot"]
-    print("PASS: no formatter runs without live P3; retry skips the welcome")
-
-    result, events = run("new", valid_geometry=False)
-    assert result.returncode == 0
-    assert events == ["screen prepare", "prepare", "activate", "reboot"]
-    print("PASS: mismatched live geometry falls back to reboot without formatting")
+    for flags in ({"online": False}, {"valid_geometry": False}):
+        result, events = run("new", **flags)
+        assert result.returncode == 99
+        assert events == ["screen prepare", "prepare", "activate", "screen continue",
+                          "waiting-for-switch"], events
+    print("PASS: cold power cycle is requested without formatting if live P3 is unconfirmed")
 
     result, events = run("new", fail_format=True)
-    assert result.returncode != 0 and events[-2:] == ["screen before-restart", "mkfs"]
-    print("PASS: format failure cannot finalize or enter the automatic reboot path")
+    assert result.returncode == 99
+    assert events[-4:] == ["screen finalize", "mkfs", "screen retry", "waiting-for-switch"], events
+    print("PASS: format failure asks for a retry without finalizing or opening Home")
+
+    result, events = run("new", fail_unmount=True)
+    assert result.returncode == 99
+    assert events[-5:] == ["unmount", "screen busy", "unmount", "screen ready",
+                           "waiting-for-switch"], events
+    print("PASS: never asks to cut power while FLIPDATA is still mounted")
 
     for mode, expected in {
         "blank": ["screen format", "mkfs", "mount", "finish"],
@@ -103,6 +123,6 @@ esac
 
     marker.unlink()
     result, events = run("new", online=False, render=False)
-    assert result.returncode == 0 and not marker.exists()
-    assert "Flip will restart once" in (root / "tty").read_text()
-    print("PASS: text fallback still explains automatic restart")
+    assert result.returncode == 99 and not marker.exists()
+    assert "Safe to switch OFF, then ON" in (root / "tty").read_text()
+    print("PASS: text fallback tells the user to cycle power, not to wait for a reboot")

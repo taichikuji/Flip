@@ -3,8 +3,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 enum { HOME_SETTINGS, HOME_APPS, HOME_GAMES, HOME_TILE_COUNT };
-enum { SETTING_THEME, SETTING_DISPLAY, SETTING_SOUND, SETTING_USB, SETTING_RESTART, SETTING_SHUTDOWN, SETTING_COUNT };
+enum { SETTING_THEME, SETTING_DISPLAY, SETTING_SOUND, SETTING_USB, SETTING_HELP, SETTING_RESTART, SETTING_SHUTDOWN, SETTING_COUNT };
 bool screen_open(void);
+bool screen_console(bool graphics);
 void screen_set_theme(unsigned index);
 bool screen_theme(unsigned selected, unsigned saved, bool save_failed);
 bool screen_menu(unsigned selected, bool confirming, bool proceed);
@@ -14,11 +15,14 @@ bool screen_sound(int level, const char *status);
 bool screen_launcher(unsigned selected, bool opened, int charge, bool charging);
 int screen_light(bool maximum);
 bool screen_set_light(int level);
-void screen_app(const char *name, size_t index, size_t count,
-                int charge, bool charging, const char *info);
+struct app_entry;
+enum apps_view { APPS_LIST, APPS_ADD, APPS_ACTIONS, APPS_MANUAL, APPS_RESULT };
+void screen_apps(const struct app_entry *apps, size_t count, size_t selected, enum apps_view view,
+                 unsigned action, int charge, bool charging, const char *status, const char *detail);
+bool screen_guide(unsigned page);
 enum { WELCOME_PAGES = 4 };
 bool screen_welcome(unsigned page);
-enum setup_stage { SETUP_PREPARE, SETUP_FORMAT, SETUP_FORMAT_BEFORE, SETUP_RESTART };
+enum setup_stage { SETUP_PREPARE, SETUP_FORMAT, SETUP_FORMAT_BEFORE, SETUP_READY, SETUP_CONTINUE, SETUP_RETRY, SETUP_BUSY };
 bool screen_setup(enum setup_stage stage);
 bool screen_status(const char *title, const char *line);
 enum { MUSIC_LIBRARY_ROWS = 5 };

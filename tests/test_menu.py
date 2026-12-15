@@ -17,8 +17,8 @@ def sync(code):
     return struct.pack("<IIHHi", 0, 0, 0, code, 0)
 
 
-select_restart = key(DOWN) * 4 + key(A)
-select_shutdown = key(DOWN) * 5 + key(A)
+select_restart = key(DOWN) * 5 + key(A)
+select_shutdown = key(DOWN) * 6 + key(A)
 select_usb = key(DOWN) * 3 + key(A)
 
 cases = {
@@ -29,6 +29,10 @@ cases = {
     "Display adjusts brightness in Settings and never selects off": (
         key(DOWN) + key(A) + key(LEFT) * 4 + key(RIGHT) * 6 + key(B),
         ["brightness " + str(n) for n in (2, 1, 2, 3, 4, 5)],
+    ),
+    "Settings Help shows controls and files without running actions": (
+        key(DOWN) * 4 + key(A) + key(RIGHT) + key(LEFT) + key(B),
+        ["guide 1", "guide 2", "guide 1"],
     ),
     "opening USB does not enable a gadget": (select_usb, []),
     "theme preview cancels and returns to the saved palette": (
@@ -73,7 +77,7 @@ with tempfile.TemporaryDirectory() as temp:
             capture_output=True, text=True, check=True,
         )
         actions = [line for line in result.stdout.splitlines()
-                   if line in ("poweroff", "reboot") or line.startswith(("/etc/flip-usb ", "theme ", "brightness ", "volume "))]
+                   if line in ("poweroff", "reboot") or line.startswith(("/etc/flip-usb ", "theme ", "brightness ", "volume ", "guide "))]
         assert actions == (expected if isinstance(expected, list) else [expected] if expected else []), (title, result.stdout)
         assert "FLIP" in result.stdout and "Test audio" not in result.stdout, (title, result.stdout)
         print(f"PASS: {title}")
@@ -93,13 +97,13 @@ with tempfile.TemporaryDirectory() as temp:
     header = b"P6\n320 240\n255\n"
     active = bytes.fromhex("d9ec86")
     inactive = bytes.fromhex("485b50")
-    for mode, highlighted in (("settings", 0), ("restart", 4), ("shutdown", 5), ("confirm", 1), ("usb", 0)):
+    for mode, highlighted in (("settings", 0), ("restart", 5), ("shutdown", 6), ("confirm", 1), ("usb", 0)):
         frame = Path(temp, f"{mode}.ppm")
         subprocess.run([*sys.argv[1:], "--frame", mode, str(frame)], check=True)
         data = frame.read_bytes()
         assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
         positions = ((106, 156) if mode == "confirm" else (75, 115, 155, 195) if mode == "usb"
-                     else (55, 83, 111, 139, 167, 195))
+                     else (53, 77, 101, 125, 149, 173, 197))
         for row, y in enumerate(positions):
             offset = len(header) + (y * 320 + 290) * 3
             assert data[offset:offset+3] == (active if row == highlighted else inactive)

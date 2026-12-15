@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the launcher with ARM32 events and the boot entry with fake UIs."""
+import os
+import select as io_select
 import struct
 import subprocess
 import sys
@@ -91,6 +93,85 @@ def check_launch(directory):
     print("PASS: active bars, low, unknown and charging states render distinctly")
 
 
+
+def check_apps(directory):
+    apps = directory / "apps"
+    apps.mkdir()
+    (apps / "Demo With Spaces.SH").write_text("#!/bin/sh\n# flip-title: My Demo\nexit 0\n")
+    (apps / "Other.sh.txt").touch()
+    (apps / "Alias.sh").symlink_to("Demo With Spaces.SH")
+    events = directory / "apps-events"
+    x, down = 42, 108  # The V90's X button is KEY_LEFTSHIFT.
+    events.write_bytes(event(RIGHT) + event(A) + event(down) + event(x) + event(B)
+                       + event(A, 2) + event(A) + event(B))
+    result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
+                            check=True, capture_output=True, text=True)
+    assert result.stdout.splitlines() == [
+        "page SETTINGS focus", "page APPS focus", "app Music []",
+        "app My Demo [Demo With Spaces.SH]", "apps help",
+        "app My Demo [Demo With Spaces.SH]", "run Demo With Spaces.SH",
+        "app My Demo [Demo With Spaces.SH]", "page APPS focus",
+    ], result.stdout
+
+    # Select opens app-specific options; favorites and cursor survive a new scan.
+    (apps / "Demo With Spaces.txt").write_text("Demo manual")
+    select = 1  # V90 Select produces KEY_ESC.
+    events.write_bytes(event(RIGHT) + event(A) + event(select) + event(down)
+                       + event(A) + event(B) + event(B) + event(select) + event(A) + event(B))
+    result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
+                            check=True, capture_output=True, text=True)
+    assert result.stdout.splitlines()[2:] == [
+        "app My Demo [Demo With Spaces.SH]", "options My Demo 0 regular",
+        "options My Demo 1 regular", "manual My Demo: Demo manual",
+        "options My Demo 1 regular", "app My Demo [Demo With Spaces.SH]",
+        "options My Demo 0 regular", "app My Demo [Demo With Spaces.SH] *",
+        "page APPS focus",
+    ], result.stdout
+
+    # Page skips five rows. Use a live input fixture to copy a folder after opening Apps.
+    for index in range(6):
+        (apps / f"Tool {index}.sh").touch()
+    fifo = directory / "live-events"
+    os.mkfifo(fifo)
+    with subprocess.Popen([*BIN, "--preview-apps", str(fifo), str(apps)],
+                          stdout=subprocess.PIPE) as launcher:
+        with fifo.open("wb", buffering=0) as writer:
+            writer.write(event(RIGHT) + event(A) + event(RIGHT))
+            assert io_select.select([launcher.stdout], [], [], 5)[0]
+            before = b""
+            while b"app Tool 3 [Tool 3.sh]" not in before:
+                assert io_select.select([launcher.stdout], [], [], 5)[0], before
+                chunk = os.read(launcher.stdout.fileno(), 4096)
+                assert chunk, before
+                before += chunk
+            assert b"app My Demo [Demo With Spaces.SH] *" in before
+            new = apps / "A New Folder"
+            new.mkdir()
+            (new / "launch.sh").write_text("exit 0\n")
+            writer.write(event(57) + event(down) * 5 + event(A) + event(B))  # Y
+        after, _ = launcher.communicate(timeout=5)
+        assert b"apps refreshed\napp Tool 3 [Tool 3.sh]" in after, after
+        assert b"run A New Folder" in after, after
+        assert launcher.returncode == 0
+    for script in apps.glob("Tool *.sh"):
+        script.unlink()
+    (new / "launch.sh").unlink()
+    new.rmdir()
+
+    # Even with no SD shortcuts, the built-in app exposes the help screen.
+    (apps / "Demo With Spaces.SH").unlink()
+    events.write_bytes(event(RIGHT) + event(A) + event(x) + event(B))
+    result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
+                            check=True, capture_output=True, text=True)
+    assert result.stdout.splitlines()[-3:] == ["app Music []", "apps help", "app Music []"]
+    for mode in ("apps-list", "apps-add", "apps-options", "apps-manual", "apps-result"):
+        frame = directory / f"{mode}.ppm"
+        subprocess.run([*BIN, "--frame", mode, str(frame)], check=True)
+        assert len(frame.read_bytes()) == len(b"P6\n320 240\n255\n") + 320 * 240 * 3
+    print("PASS: Apps lists shortcuts, X opens help, and B returns to the selected app")
+
+
+
 def check_handoff(directory):
     launcher, menu, flag, brightness = [directory / name for name in
                                          ("launcher", "menu", "flag", "brightness")]
@@ -133,4 +214,5 @@ def check_handoff(directory):
 
 with tempfile.TemporaryDirectory() as temp:
     check_launch(Path(temp))
+    check_apps(Path(temp))
     check_handoff(Path(temp))

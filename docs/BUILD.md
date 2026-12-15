@@ -47,8 +47,8 @@ For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 ## First boot and shutdown
 
 1. With the V90's physical power switch **OFF**, insert the microSD. Open the lid and slide the switch to **ON**. No USB cable or button combo is needed to boot.
-2. Follow the first-boot storage setup and allow the device to restart. Once Home returns, use Settings → Shut down before moving the microSD back to the computer. Put local MP3s into `FLIPDATA/Music`, then boot and choose **Apps → Music**. Start with the physical volume wheel low. Test pause/resume, shoulder shortcuts, mapping persistence and speaker/headphone playback on the real device.
+2. Follow the first-boot storage setup and flip the power switch OFF then ON when prompted. Once Home returns, use Settings → Shut down before moving the microSD back to the computer. Put local MP3s into `FLIPDATA/Music`, then boot and choose **Apps → Music**. Start with the physical volume wheel low. Test pause/resume, shoulder shortcuts, mapping persistence and speaker/headphone playback on the real device.
 3. **To shut down:** if you have enabled the serial shell (see USB.md), run `poweroff` there and wait for Linux to halt, then slide the physical switch to **OFF**. The screen may keep the last text on it. If you have no USB shell, use **Shut down** from the Power menu, then wait at least five seconds and slide the switch **OFF**. If the menu never appears, wait at least a minute before using the physical switch. The Linux root filesystem is read-only, but the bootloader can write to the boot partition during startup, so avoid cutting power mid-boot. Remove the microSD only with the switch **OFF**.
 
 See [USB bring-up](USB.md) for the optional serial console, file transfer and diagnostics.
-See [first-boot storage setup](STORAGE.md) for the automatic restart and Finder test.
+See [first-boot storage setup](STORAGE.md) for the manual power cycle and file-copy test.

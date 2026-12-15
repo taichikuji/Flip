@@ -73,43 +73,155 @@ static void draw(unsigned selected, bool opened, int charge, bool charging, bool
     screen_launcher(selected, opened, charge, charging);
 }
 
-static bool run_system_app(const char *path, const char *arg, bool *ok)
+struct apps_page {
+    struct app_entry entries[APP_LIMIT + 1];
+    size_t count, index;
+    int folder;
+    enum apps_view view;
+    unsigned action;
+    bool loaded, have_output;
+    char last[APP_FILENAME], saved[APP_FILENAME], output_app[APP_FILENAME];
+    char output[APP_DETAIL], manual[APP_DETAIL], reason[APP_DESCRIPTION];
+    const char *notice;
+};
+
+static bool selected_has_output(const struct apps_page *p)
 {
-    // Give the existing menu exclusive access to the framebuffer and keypad.
+    return p->have_output && !strcmp(p->last, p->output_app);
+}
+
+static void show_apps(bool preview, const struct apps_page *p, int charge, bool charging)
+{
+    const char *detail = p->view == APPS_MANUAL ? p->manual :
+                         selected_has_output(p) ? p->output : NULL;
+    const char *status = p->view == APPS_RESULT ? p->reason : p->notice;
+    const struct app_entry *app = &p->entries[p->index];
+    if (!preview)
+        screen_apps(p->entries, p->count, p->index, p->view, p->action,
+                    charge, charging, status, detail);
+    else if (p->view == APPS_ADD)
+        puts("apps help");
+    else if (p->view == APPS_ACTIONS)
+        printf("options %s %u %s\n", app->title, p->action, app->favorite ? "favorite" : "regular");
+    else if (p->view == APPS_MANUAL)
+        printf("manual %s: %s\n", app->title, p->manual);
+    else if (!p->count)
+        puts("apps empty");
+    else
+        printf("app %s [%s]%s\n", app->title, app->filename, app->favorite ? " *" : "");
+    if (preview)
+        fflush(stdout);
+}
+
+static void refresh_apps(struct apps_page *p, const char *path, bool music)
+{
+    if (p->folder >= 0)
+        close(p->folder);
+    p->folder = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    p->count = music ? 1 : 0;
+    if (music)
+        p->entries[0] = (struct app_entry){
+            .title = "Music", .description = "Local music player", .icon = APP_MUSIC,
+        };
+    if (p->folder >= 0) {
+        p->count += apps_scan(p->folder, p->entries + p->count);
+        char disk[APP_FILENAME];
+        apps_load(p->folder, p->entries, p->count, disk);
+        if (!p->loaded) {
+            strcpy(p->last, disk);
+            strcpy(p->saved, disk);
+            p->loaded = true;
+        }
+    }
+    // Remaps by filename after a new copy, a rename or a change in sort order.
+    p->index = apps_focus(p->entries, p->count, p->last);
+    if (p->count)
+        strcpy(p->last, p->entries[p->index].filename);
+    else
+        p->last[0] = 0;
+}
+
+static void leave_apps(struct apps_page *p)
+{
+    if (p->folder < 0)
+        return;
+    // Do not write to the SD card for every D-pad press.
+    if (strcmp(p->last, p->saved) && apps_save(p->folder, p->entries, p->count, p->last))
+        strcpy(p->saved, p->last);
+    close(p->folder);
+    p->folder = -1;
+}
+
+static size_t app_move(size_t selected, size_t count, int key)
+{
+    if (key == KEY_UP || key == KEY_DOWN)
+        return (selected + (key == KEY_UP ? count - 1 : 1)) % count;
+    // A page jump keeps the same row where possible and clamps the last page.
+    size_t pages = (count + APP_ROWS - 1) / APP_ROWS;
+    if (pages <= 1)
+        return selected;
+    size_t page = (selected / APP_ROWS + (key == KEY_LEFT ? pages - 1 : 1)) % pages;
+    size_t next = page * APP_ROWS + selected % APP_ROWS;
+    return next < count ? next : count - 1;
+}
+
+static bool run_system_app(const char *path, const char *arg, int *code, char *out)
+{
     screen_close();
+    int io[] = {-1, -1};
+    if (out) {
+        out[0] = 0;
+        if (pipe2(io, O_CLOEXEC) < 0 || fcntl(io[0], F_SETFL, O_NONBLOCK) < 0) {
+            *code = -1;
+            if (io[0] >= 0) close(io[0]);
+            if (io[1] >= 0) close(io[1]);
+            return screen_open();
+        }
+    }
     pid_t pid = fork();
-    if (pid == 0) {
+    if (!pid) {
+        // Keep stdin as the VT handle for KD_GRAPHICS; never print to the LCD.
+        int quiet = out ? io[1] : open("/dev/null", O_WRONLY | O_CLOEXEC);
+        if (quiet < 0 || dup2(quiet, STDOUT_FILENO) < 0 || dup2(quiet, STDERR_FILENO) < 0)
+            _exit(126);
+        close(quiet);
         execl(path, path, arg, (char *)NULL);
         _exit(127);
     }
-    if (pid < 0) {
-        *ok = false;
-        return screen_open();
-    }
-    int status;
-    pid_t result;
-    do {
-        result = waitpid(pid, &status, 0);
-    } while (result < 0 && errno == EINTR);
-    *ok = result == pid && WIFEXITED(status) && WEXITSTATUS(status) == 0;
-    if (!*ok && result == pid) {
-        int log = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
-        if (log >= 0) {
-            if (WIFEXITED(status))
-                dprintf(log, "<6>flip: %s exited with status %d\n", path, WEXITSTATUS(status));
-            else if (WIFSIGNALED(status))
-                dprintf(log, "<6>flip: %s killed by signal %d\n", path, WTERMSIG(status));
-            close(log);
-        }
-    }
+    if (io[1] >= 0)
+        close(io[1]);
+    char ignored[APP_DETAIL];
+    *code = app_wait(pid, io[0], out ? out : ignored);
     return screen_open();
+}
+
+static void record_output(struct apps_page *p, int code, bool music)
+{
+    p->have_output = code || (!music && p->output[0]);
+    if (!p->have_output)
+        return;
+    strcpy(p->output_app, p->last);
+    if (!p->output[0])
+        strcpy(p->output, "The app did not print any details.");
+    if (!code)
+        strcpy(p->reason, "APP FINISHED");
+    else if (code == APP_UNREADABLE)
+        strcpy(p->reason, "APP MISSING OR UNREADABLE");
+    else if (code < -1)
+        snprintf(p->reason, sizeof p->reason, "STOPPED BY SIGNAL %d", -code - 1);
+    else if (code < 0)
+        strcpy(p->reason, "COULD NOT START OR WAIT FOR APP");
+    else
+        snprintf(p->reason, sizeof p->reason, "EXIT CODE %d", code);
+    p->view = APPS_RESULT;
 }
 
 int main(int argc, char **argv)
 {
     if (argc == 4 && !strcmp(argv[1], "--frame"))
         return screen_preview(argv[2], argv[3]);
-    const bool preview = argc == 3 && !strcmp(argv[1], "--preview");
+    const bool apps_preview = argc == 4 && !strcmp(argv[1], "--preview-apps");
+    const bool preview = apps_preview || (argc == 3 && !strcmp(argv[1], "--preview"));
     if (argc != 1 && !preview)
         return 2;
 
@@ -130,10 +242,10 @@ int main(int argc, char **argv)
     if (max <= 0 || level <= 0 || level > max)
         max = -1;
     bool blank = false, opened = false;
-    int folder = -1;
-    char apps[APP_LIMIT + 1][APP_NAME];
-    const bool music_available = !preview && access("/bin/flip-music", X_OK) == 0;
-    size_t app_count = 0, app_index = 0;
+    struct apps_page apps = {.folder = -1};
+    const bool app_ui = !preview || apps_preview;
+    const bool music_available = apps_preview || (!preview && access("/bin/flip-music", X_OK) == 0);
+    const char *app_path = apps_preview ? argv[3] : APP_DIR;
     struct battery_filter battery = {0};
     int charge = preview ? -1 : battery_smooth(&battery, battery_mv());
     bool charging = !preview && battery_charging();
@@ -146,9 +258,12 @@ int main(int argc, char **argv)
         if (!preview && (key == 0 || now_ms() >= refresh)) {
             int next = battery_smooth(&battery, battery_mv());
             bool plugged = battery_charging();
-            if ((next != charge || plugged != charging) && !blank &&
-                !(opened && selected == HOME_APPS && app_count > 0))
-                draw(selected, opened, next, plugged, false);
+            if ((next != charge || plugged != charging) && !blank) {
+                if (opened && selected == HOME_APPS)
+                    show_apps(false, &apps, next, plugged);
+                else
+                    draw(selected, opened, next, plugged, false);
+            }
             charge = next;
             charging = plugged;
             refresh = now_ms() + 10000;
@@ -162,8 +277,8 @@ int main(int argc, char **argv)
             if (max > 0 && write_level(blank ? level : 0, preview)) {
                 blank = !blank;
                 if (!blank && !preview) {
-                    if (opened && selected == HOME_APPS && app_count > 0)
-                        screen_app(apps[app_index], app_index + 1, app_count, charge, charging, "A RUN");
+                    if (opened && selected == HOME_APPS)
+                        show_apps(false, &apps, charge, charging);
                     else
                         draw(selected, opened, charge, charging, false);
                 }
@@ -174,10 +289,7 @@ int main(int argc, char **argv)
             continue;
         const bool quick_power = key == KEY_ENTER;
         if (quick_power || (!opened && selected == HOME_SETTINGS && key == KEY_LEFTALT)) {
-            if (folder >= 0) {
-                close(folder);
-                folder = -1;
-            }
+            leave_apps(&apps);
             opened = false;
             if (preview)
                 puts(quick_power ? "power" : "settings");
@@ -185,9 +297,9 @@ int main(int argc, char **argv)
                 // Don't keep a second evdev queue collecting keys during the menu.
                 close(fd);
                 fd = -1;
-                bool ok;
+                int code;
                 const char *entry = quick_power ? "--power-from-launcher" : "--from-launcher";
-                if (!run_system_app("/bin/flip-menu", entry, &ok) || !ok ||
+                if (!run_system_app("/bin/flip-menu", entry, &code, NULL) || code ||
                     (fd = keypad_open()) < 0)
                     break;
                 dropped = false;
@@ -198,39 +310,80 @@ int main(int argc, char **argv)
                     max = -1;
             }
         } else if (opened) {
+            if (selected == HOME_APPS && apps.view != APPS_LIST) {
+                struct app_entry *entry = &apps.entries[apps.index];
+                unsigned choices = selected_has_output(&apps) ? 3 : 2;
+                if (key == KEY_LEFTCTRL) {
+                    apps.view = apps.view == APPS_MANUAL ? APPS_ACTIONS : APPS_LIST;
+                } else if (apps.view == APPS_ACTIONS && (key == KEY_UP || key == KEY_DOWN)) {
+                    apps.action = (apps.action + (key == KEY_UP ? choices - 1 : 1)) % choices;
+                } else if (apps.view == APPS_ACTIONS && key == KEY_LEFTALT) {
+                    if (apps.action == 1) {
+                        app_manual(apps.folder, entry, apps.manual);
+                        apps.view = APPS_MANUAL;
+                    } else if (apps.action == 2) {
+                        apps.view = APPS_RESULT;
+                    } else {
+                        entry->favorite = !entry->favorite;
+                        if (apps_save(apps.folder, apps.entries, apps.count, apps.last)) {
+                            strcpy(apps.saved, apps.last);
+                            apps.index = apps_focus(apps.entries, apps.count, apps.last);
+                            apps.notice = NULL;
+                        } else {
+                            entry->favorite = !entry->favorite;
+                            apps.notice = "COULD NOT SAVE FAVORITE";
+                        }
+                        apps.view = APPS_LIST;
+                    }
+                } else {
+                    continue;
+                }
+                show_apps(preview, &apps, charge, charging);
+                continue;
+            }
             if (key == KEY_LEFTCTRL) {
                 opened = false;
-                if (folder >= 0) {
-                    close(folder);
-                    folder = -1;
-                }
-            } else if (selected == HOME_APPS && app_count > 0) {
-                if (key == KEY_LEFT || key == KEY_RIGHT) {
-                    app_index = (app_index + (key == KEY_LEFT ? app_count - 1 : 1)) % app_count;
-                    screen_app(apps[app_index], app_index + 1, app_count, charge, charging, "A RUN");
-                    continue;
-                }
-                if (key != KEY_LEFTALT)
-                    continue;
-                close(fd);
-                fd = -1;
-                bool failed;
-                if (music_available && app_index == 0) {
-                    bool ok;
-                    if (!run_system_app("/bin/flip-music", NULL, &ok))
-                        break;
-                    failed = !ok;
+                leave_apps(&apps);
+            } else if (selected == HOME_APPS && app_ui) {
+                if (key == KEY_LEFTSHIFT || (!apps.count && key == KEY_LEFTALT)) {
+                    apps.view = APPS_ADD;
+                } else if (key == KEY_SPACE) { // Physical Y refreshes even the empty list.
+                    refresh_apps(&apps, app_path, music_available);
+                    apps.notice = apps.folder < 0 ? "FLIPDATA/APPS UNAVAILABLE" : "LIST REFRESHED";
+                    if (preview)
+                        puts("apps refreshed");
+                } else if (apps.count && key == KEY_ESC) { // Physical Select.
+                    apps.view = APPS_ACTIONS;
+                    apps.action = 0;
+                } else if (apps.count && (key == KEY_UP || key == KEY_DOWN ||
+                                          key == KEY_LEFT || key == KEY_RIGHT)) {
+                    apps.index = app_move(apps.index, apps.count, key);
+                    strcpy(apps.last, apps.entries[apps.index].filename);
+                    apps.notice = NULL;
+                } else if (apps.count && key == KEY_LEFTALT) {
+                    const struct app_entry *entry = &apps.entries[apps.index];
+                    const bool music = !entry->filename[0];
+                    if (preview) {
+                        printf("run %s\n", music ? "Music" : entry->filename);
+                    } else {
+                        close(fd);
+                        fd = -1;
+                        int code;
+                        if (music) {
+                            if (!run_system_app("/bin/flip-music", NULL, &code, apps.output))
+                                break;
+                        } else {
+                            code = app_run(apps.folder, entry, apps.output);
+                        }
+                        if ((fd = keypad_open()) < 0)
+                            break;
+                        dropped = false;
+                        record_output(&apps, code, music);
+                    }
                 } else {
-                    screen_close();
-                    failed = app_run(folder, apps[app_index]);
-                    if (!screen_open())
-                        break;
+                    continue;
                 }
-                if ((fd = keypad_open()) < 0)
-                    break;
-                dropped = false;
-                screen_app(apps[app_index], app_index + 1, app_count, charge, charging,
-                           failed ? "APP FAILED" : "APP FINISHED");
+                show_apps(preview, &apps, charge, charging);
                 continue;
             } else {
                 continue;
@@ -239,26 +392,19 @@ int main(int argc, char **argv)
             selected = (selected + (key == KEY_LEFT ? HOME_TILE_COUNT - 1 : 1)) % HOME_TILE_COUNT;
         } else if (key == KEY_LEFTALT) {
             opened = true;
-            if (selected == HOME_APPS && !preview) {
-                folder = open(APP_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-                app_count = music_available ? 1 : 0;
-                if (music_available)
-                    strcpy(apps[0], "Music");
-                if (folder >= 0)
-                    app_count += apps_scan(folder, apps + app_count);
-                app_index = 0;
-                if (app_count > 0) {
-                    screen_app(apps[0], 1, app_count, charge, charging, "A RUN");
-                    continue;
-                }
+            if (selected == HOME_APPS && app_ui) {
+                refresh_apps(&apps, app_path, music_available);
+                apps.view = APPS_LIST;
+                apps.notice = NULL;
+                show_apps(preview, &apps, charge, charging);
+                continue;
             }
         } else {
             continue;
         }
         draw(selected, opened, charge, charging, preview);
     }
-    if (folder >= 0)
-        close(folder);
+    leave_apps(&apps);
     if (blank)
         write_level(level, preview);
 

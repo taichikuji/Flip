@@ -1,0 +1,63 @@
+--- a/drivers/video/fbdev/st7789sfb.c
++++ b/drivers/video/fbdev/st7789sfb.c
+@@ -317,5 +317,20 @@
+ }
+ 
+-static void init_lcd(void)
++#include "flip-splash.h"
++
++static void paint_boot_splash(struct myfb_par *par)
++{
++    u16 *page = par->vram_virt;
++    unsigned int offset = 0, i;
++
++    for (i = 0; i < ARRAY_SIZE(flip_splash_runs); i++) {
++        unsigned int count = flip_splash_runs[i][0];
++        memset16(page + offset, flip_splash_runs[i][1], count);
++        offset += count;
++    }
++    memcpy(page + 320 * 240, page, 320 * 240 * sizeof(*page));
++}
++
++static void init_lcd(bool boot_splash)
+ {
+     suniv_gpio_init();
+@@ -462,5 +477,6 @@
+ 
+     mypar->app_virt->yoffset = 0;
+-    memset(mypar->vram_virt, 0, 320*240*4);
++    if (!boot_splash)
++        memset(mypar->vram_virt, 0, 320*240*4);
+ }
+ 
+@@ -478,5 +494,5 @@
+ }
+ 
+-static void suniv_lcdc_init(unsigned long xres, unsigned long yres)
++static void suniv_lcdc_init(unsigned long xres, unsigned long yres, bool boot_splash)
+ {
+     uint32_t ret=0, bp=0, total=0;
+@@ -553,5 +569,5 @@
+ 
+     suniv_setbits(iomm.lcdc + TCON_CTRL_REG, (1 << 31));
+-    init_lcd();
++    init_lcd(boot_splash);
+     suniv_setbits(iomm.lcdc + TCON_INT_REG0, (1 << 31));
+     suniv_setbits(iomm.lcdc + TCON0_CPU_IF_REG, (1 << 28));
+@@ -802,7 +818,8 @@
+     }
+     init_waitqueue_head(&wait_vsync_queue);
++    paint_boot_splash(mypar);
+     suniv_cpu_init(mypar);
+ 	suniv_fb_addr_init(mypar);
+-    suniv_lcdc_init(mypar->mode.xres, mypar->mode.yres);
++    suniv_lcdc_init(mypar->mode.xres, mypar->mode.yres, true);
+     mypar->lcdc_ready = 1;
+     suniv_enable_irq(mypar);
+@@ -933,5 +950,5 @@
+             }
+             while ((readl(iomm.ccm + PLL_VIDEO_CTRL_REG) & (1 << 28)) == 0){};
+-            suniv_lcdc_init(320, 240);
++            suniv_lcdc_init(320, 240, false);
+             break;
+         case MIYOO_FB0_GET_TEFIX:

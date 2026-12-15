@@ -20,7 +20,7 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
-for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison bc depmod; do
+for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison bc depmod patch; do
     command -v "$cmd" >/dev/null || { printf 'Missing host command: %s\n' "$cmd" >&2; exit 2; }
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||

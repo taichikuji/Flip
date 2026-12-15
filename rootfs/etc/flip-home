@@ -1,5 +1,8 @@
 #!/bin/sh
 
+# init resets terminal flags on tty1; gamepad keys must not echo.
+stty -echo 2>/dev/null || true
+
 # BusyBox respawns this entry if either UI exits. Claim one launch per boot,
 # only after PID 1 has mounted /run as tmpfs. Recovery never loops the launcher.
 if [ -x /bin/flip-launcher ] && (set -C; : > /run/flip-launcher-attempted) 2>/dev/null; then

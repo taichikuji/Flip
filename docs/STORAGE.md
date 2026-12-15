@@ -1,22 +1,22 @@
-# Flip dev8: the SD card's remaining space
+# First boot: make room for files
 
 **For a fresh flash to a spare or backed-up card. Flashing erases the selected
-card.** On the first boot, dev8 uses the free tail of that card for a separate
+card.** On the first boot, Flip uses the free tail of that card for a separate
 FAT32 volume named **FLIPDATA**. It does not grow the boot or system partitions.
-Expect one automatic restart; don't cut power during first setup. The normal
-Flip menu should return when the second boot finishes.
+Keep the V90 on until Flip says **Safe to switch off now**. Then move the
+physical power switch to **OFF**, then **ON**. Flip does not restart itself.
 
 On a fresh flash, Flip shows a short English welcome with the controls
 and a tour of Home. Press A to advance and A on the last card to start
 setup. This saves an empty `.flip-welcomed` marker on FLIPBOOT.
 
-Flip tries to register only the new data partition with the running kernel,
-then formats it and creates the folders before restarting once. The next boot
-can mount FLIPDATA and go straight to Home. If the running kernel won't expose
-or confirm the new partition, Flip takes the older safe path: restart once,
-then finish formatting before opening Home. Keep the V90 on until Home
-appears. Normal boots skip both the tutorial and setup screens. USB and
-storage diagnostics stay in FLIPBOOT.TXT.
+Flip tries to register the new data partition with the running kernel, then
+formats it and creates the folders before asking for the power cycle. It
+unmounts FLIPDATA and syncs before showing **Safe to switch off now**. The next
+boot can mount FLIPDATA and go straight to Home. If the running kernel cannot
+confirm the new partition, Flip asks for the power cycle earlier and finishes
+formatting on the next boot. Normal boots skip both the tutorial and setup
+screens. USB and storage diagnostics stay in FLIPBOOT.TXT.
 
 1. Shut down from Flip, then wait five seconds before moving the physical
    switch to OFF and removing the card.

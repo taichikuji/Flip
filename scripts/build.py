@@ -137,7 +137,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     shutil.copyfile(storage, root / "bin/flip-storage")
     (root / "bin/flip-storage").chmod(0o755)
     for name in ("sh", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
-                 "ls", "mkdir", "rmdir", "umount", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty", "timeout"):
+                 "ls", "mkdir", "rmdir", "rm", "umount", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty", "timeout"):
         (root / "bin" / name).symlink_to("busybox")
     for name in ("init", "modprobe"):
         (root / "sbin" / name).symlink_to("../bin/busybox")
