@@ -22,3 +22,70 @@ code, artwork or dependencies were imported.
   Replaced the seven-newline shortcut in [screen.c](src/screen.c) with
   shared wrapping and scroll bounds. Output opens at the latest line.
   The existing 383-byte capture limit stays in place.
+
+## 2. System review
+
+- [x] Traced the pinned inputs through SPL/U-Boot, DTB, the patched Linux
+  build and modules, Btrfs, BusyBox init, storage setup, audio initialization,
+  Home and recovery. Kept the boot chain, partition guards, noexec mount,
+  shutdown order and separate launcher, tools and Music processes.
+- [x] Replaced the shared 32-bit composition buffer with byte indices and
+  converted the palette once per frame. The theme picker has dedicated swatch
+  slots. With Zig 0.15.2 ARM926 `-Os`, GNU `size` on flip-launcher before
+  and after cd7705a reported BSS 309,416 → 79,016 bytes and initialized
+  data 176 → 240. This measures static sections, not device RSS or frame rate.
+- [x] Music uses existing album traversal on Left/Right in Library. Show
+  the selected folder and clear stale errors when browsing. Playback keeps
+  track controls, remapping and screen-off operation.
+- [x] Removed unconditional per-entry stat calls from the Music scan.
+  FAT supplies the type in [dir_emit](https://github.com/MiyooCFW/kernel/blob/437e6d57f136f50678c2327cc9d6200b44df9a28/fs/fat/dir.c#L677-L678).
+  Keep the unknown-type fallback and player_open checks. Stop at 256 tracks.
+  QEMU ARM926 `-strace` on one album with 256 MP3 names and 100 text files
+  showed 359 → 2 statx calls against dev16, with 256 tracks in both runs.
+  No SD latency or battery improvement inferred.
+- [x] Checked flip-usb, umtprd, the graphical and terminal guides and the
+  storage docs. Removed directions to install via MTP. It exposes only
+  a 4 MiB tmpfs. The menu now says **Temporary files** and FLIPTEST.TXT
+  warns about reboot. Use a card reader for FLIPDATA.
+- [x] Removed stale dev15 identifiers from the default image name, console
+  and os-release after checking references. Development builds use
+  `Flip-v90-dev.img` and `VERSION_ID=dev`. Updated kernel and shutdown docs.
+- [x] Added the missing m4 preflight and centralized image permissions.
+  Under umask 077 the first image had mode 0700 on / and 0600 on alsa.conf,
+  blocking UID 1001. Checked the rebuilt Btrfs inode records for / (0755),
+  flip-music (0755), alsa.conf and libasound (0644). Symlinks are skipped.
+  The read-only image still inherits numeric ownership from the host builder.
+
+## Verification for both passes
+
+- [x] Linux host, Debian 13. Added and ran `./tests/host.sh` successfully.
+  Covers launcher events, shortcuts and examples, menu, framebuffer handoff
+  and RGB565/24/32, all 28 palettes, mixer, startup, rootfs modes, splash,
+  USB, shutdown, library, buttons, mapping, title and generated audio.
+  Separate fixtures forced DT_UNKNOWN and checked Music input including
+  wrap, blanking, repeats, empty list and Options.
+- [x] QEMU user mode with `-cpu arm926`. Passed test_launcher.py,
+  test_menu.py, test_apps.py and compiled library, buttons, mapping, title
+  and theme checks. Compared 90 PPM previews byte for byte across the
+  indexed rendering change before later guide and album text changes.
+  A separate unoptimized Zig debug link failed on compiler-rt atomics.
+  ARM tests passed with the project's `-Os` and assertions enabled.
+- [x] Ran `./build.sh --keep-work`. After a missing host m4 stopped flex,
+  supplied m4 locally and resumed the build by stages with the checked
+  downloads. Verified missing-m4 and existing-output failures separately.
+  Kernel 5.15.141-miyoo-flip built with MULTIUSER and upstream warnings.
+  Reassembled after the permissions fix. Btrfs check passed. Compared
+  zImage and the three static tools with the image contents.
+  Local test image 143,654,912 bytes, SHA-256
+  `a668056633b143891a6e4263f522b092d6a3e69132744ed64b20b9e0fb40c756`.
+  No fresh uninterrupted build after the preflight change.
+- [x] test_storage.py passed with the ARM allocator and stock mkfs.fat on
+  sparse 2/16/64 GB files including repeated setup, data preservation and
+  four rejected layouts. The restored Music ELF resolved its libraries
+  and exited with expected code 10 without a keypad. ARM test_player
+  passed with fixed-point mpg123 1.34.0 and the image ALSA null sink at
+  22.05/44.1/48 kHz, including pause, seek, EOF and corrupt input.
+- [ ] Physical original V90 required for SD boot, first setup and privilege
+  transitions, LCD and buttons, speaker/jack, screen-off and closed-lid
+  playback, USB enumeration, shutdown, RAM, latency and battery measurements.
+  No RetroArch, tag or release work.
