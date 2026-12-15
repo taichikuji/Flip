@@ -28,7 +28,11 @@ fails, B retries, and Start goes back without applying the draft.
 1. After FLIPDATA is set up, put MP3s under `Music/`. Albums are folders
    directly inside Music, with tracks sorted by filename (use 01, 02, etc.).
    The first version scans up to 256 tracks and 64 album slots.
-2. Open **Apps → Music**. D-pad browses, A starts or pauses, B goes back.
+2. Open **Apps → Music**. Use **Up/Down** for tracks. **Left/Right**
+   selects the first track in the previous or next nonempty album, wrapping
+   at the ends. The selected folder appears under the list. **MUSIC** means
+   files directly in Music. Press **A** to play or pause. During playback
+   **Left/Right** still changes tracks.
    B during playback stops the track and returns to the library.
 3. **Start** in the library opens Shuffle and Button Mapping. Mapping
    changes save once on return. Shuffle is off on launch.

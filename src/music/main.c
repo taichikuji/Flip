@@ -130,7 +130,14 @@ static void draw(size_t offset)
             music_label(titles[i], sizeof titles[i] - 1, name, strlen(name) - 4);
             lines[i] = titles[i];
         }
-        screen_music_library(lines, first, selected, library.count, notice);
+        char album[33] = "";
+        if (library.count) {
+            const char *name = library.albums[library.tracks[selected].album];
+            music_label(album, sizeof album - 1, name, strlen(name));
+            if (!album[0])
+                strcpy(album, *name ? "UNTITLED ALBUM" : "MUSIC");
+        }
+        screen_music_library(lines, first, selected, library.count, album, notice);
     } else {
         char title[TITLE_CELLS + 1];
         music_title_window(title, track_title, offset);
@@ -207,11 +214,14 @@ static bool input(unsigned code, int value, uint64_t at, int keypad, int light, 
         switch (code) {
         case KEY_LEFTCTRL: return false;
         case KEY_ENTER: option = 0; view = OPTIONS; break;
-        case KEY_UP:
-            if (library.count) selected = (selected + library.count - 1) % library.count;
+        case KEY_LEFT: case KEY_RIGHT:
+            selected = music_album_step(&library, selected, code == KEY_LEFT ? -1 : 1);
+            notice = NULL;
             break;
-        case KEY_DOWN:
-            if (library.count) selected = (selected + 1) % library.count;
+        case KEY_UP: case KEY_DOWN:
+            if (library.count)
+                selected = (selected + (code == KEY_UP ? library.count - 1 : 1)) % library.count;
+            notice = NULL;
             break;
         case KEY_LEFTALT:
             if (library.count) start(selected);

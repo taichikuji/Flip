@@ -28,7 +28,7 @@ bool screen_setup(enum setup_stage stage);
 bool screen_status(const char *title, const char *line);
 enum { MUSIC_LIBRARY_ROWS = 5 };
 bool screen_music_library(const char *const titles[MUSIC_LIBRARY_ROWS], unsigned first, unsigned selected,
-                          unsigned total, const char *notice);
+                          unsigned total, const char *album, const char *notice);
 bool screen_music_now(const char *title, const char *artist, unsigned index,
                       unsigned total, unsigned elapsed, unsigned length, bool paused,
                       bool shuffle);

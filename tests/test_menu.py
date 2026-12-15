@@ -117,7 +117,11 @@ with tempfile.TemporaryDirectory() as temp:
     for row, y in enumerate((50, 82, 114, 146, 178)):
         offset = len(header) + (y * 320 + 17) * 3
         assert data[offset:offset+3] == (active if row == 0 else inactive)
-    print("PASS: music library shows five tracks above the controls")
+    # The selected folder and the album shortcut fit between row five and the footer.
+    for x, ink in ((18, "faf9e9"), (216, "d9ec86")):
+        offset = len(header) + (207 * 320 + x) * 3
+        assert data[offset:offset+3] == bytes.fromhex(ink)
+    print("PASS: five tracks, album and shortcut above the controls")
 
     removed = Path(temp, "removed.ppm")
     result = subprocess.run([*sys.argv[1:], "--frame", "audio-test", str(removed)])

@@ -890,7 +890,7 @@ static void clock_text(unsigned x, unsigned y, unsigned seconds)
 }
 
 bool screen_music_library(const char *const titles[MUSIC_LIBRARY_ROWS], unsigned first, unsigned selected,
-                          unsigned total, const char *notice)
+                          unsigned total, const char *album, const char *notice)
 {
     frame("LIBRARY");
     char count[16];
@@ -909,6 +909,10 @@ bool screen_music_library(const char *const titles[MUSIC_LIBRARY_ROWS], unsigned
         text(18, 106, "COPY MP3 TO MUSIC", 2, WHITE);
     if (notice)
         text(18, 207, notice, 1, CITRUS);
+    else if (total) {
+        text(18, 207, album, 1, WHITE);
+        text(216, 207, "LEFT/RIGHT ALBUM", 1, CITRUS);
+    }
     // Keep Options in the control strip rather than spending a row on the hint.
     if (total) {
         rect(12, FOOTER_LINE, 296, 1, MUTED);
@@ -1077,7 +1081,7 @@ int screen_preview(const char *state, const char *path)
         const char *const tracks[] = {"ALL STAR", "NIGHT DRIVE", "SUNDAY MORNING",
             "FLOWER IN A HURRICANE", "THE LAST TRACK"
         };
-        screen_music_library(tracks, 0, 0, MUSIC_LIBRARY_ROWS, NULL);
+        screen_music_library(tracks, 0, 0, MUSIC_LIBRARY_ROWS, "MUSIC", NULL);
     }
     else if (!strcmp(state, "music-playing"))
         screen_music_now("ALL STAR", "SMASH MOUTH", 0, 3, 55, 200, false, false);
