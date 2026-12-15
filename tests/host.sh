@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Run as an ordinary Linux user. No SD image or physical devices are touched.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+
+compile() {
+    local name=$1
+    shift
+    gcc -Wall -Wextra -Werror -Isrc -Isrc/music "$@" -o "$work/$name"
+}
+
+for test in boot_setup shutdown splash theme_contrast usb; do
+    python3 "tests/test_$test.py"
+done
+
+shared=(src/{screen,theme,battery,keypad}.c)
+compile launcher -D_GNU_SOURCE src/{launcher,apps}.c "${shared[@]}"
+python3 tests/test_launcher.py "$work/launcher"
+compile menu src/{menu,sound}.c "${shared[@]}"
+python3 tests/test_menu.py "$work/menu"
+compile apps -D_GNU_SOURCE tests/test_apps.c src/{apps,battery}.c
+python3 tests/test_apps.py "$work/apps"
+compile screen tests/test_screen.c src/{screen,theme,battery}.c -Wl,--wrap={open,close,ioctl,mmap,munmap}
+"$work/screen"
+compile sound tests/test_sound.c src/sound.c -Wl,--wrap={open,ioctl}
+compile theme tests/test_theme.c src/theme.c
+for name in library title buttons; do
+    compile "$name" "tests/music/test_$name.c" "src/music/$name.c"
+done
+compile mapping tests/music/test_button_menu.c src/music/{button-menu,buttons}.c
+for name in sound theme library buttons mapping; do
+    mkdir "$work/$name-data"
+    "$work/$name" "$work/$name-data"
+done
+"$work/title"
+
+compile player tests/music/test_player.c src/music/player.c -lmpg123 -lasound
+for rate in 22050 44100 48000; do
+    channels=2
+    if [[ $rate == 22050 ]]; then channels=1; fi
+    ffmpeg -loglevel error -f lavfi -i "sine=duration=3:sample_rate=$rate" \
+        -ac "$channels" "$work/s-$rate.mp3"
+done
+printf 'invalid audio' > "$work/bad.mp3"
+"$work/player" "$work"

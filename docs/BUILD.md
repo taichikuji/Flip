@@ -52,3 +52,13 @@ For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 
 See [USB bring-up](USB.md) for the optional serial console, file transfer and diagnostics.
 See [first-boot storage setup](STORAGE.md) for the manual power cycle and file-copy test.
+
+## Linux host checks
+
+Run `./tests/host.sh` as a regular user with Bash, Python 3, GCC, FFmpeg,
+ALSA development files and mpg123 development files (Debian packages
+`ffmpeg libasound2-dev libmpg123-dev`). It builds in a temporary directory,
+feeds ARM32 events to native preview binaries, exercises the shell scripts
+with fixtures, and plays generated MP3s into ALSA's null sink. It does not
+test the target ABI, SD partitioning or physical devices. For ARM checks,
+see [the architecture map](ARCHITECTURE.md#tests-and-hardware-checks).
