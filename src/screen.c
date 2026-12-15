@@ -18,19 +18,27 @@
 enum { WIDTH = 320, HEIGHT = 240 };
 // Keep button glyphs full size; the footer only spends 21 lines on controls.
 enum { FOOTER_LINE = 219, FOOTER_PAD = 220, FOOTER_BUTTON = 222, FOOTER_TEXT = 226 };
-static const struct flip_theme *palette = themes;
-#define INK (palette->ink)
-#define MUTED (palette->muted)
-#define WHITE (palette->text)
-#define CITRUS (palette->accent)
+// Keep one byte per pixel while composing. The only extra colors are the
+// welcome illustration and two swatches per visible row in the theme picker.
+enum { INK, MUTED, WHITE, CITRUS, EDGE, BEZEL, SWATCH, COLORS = SWATCH + 2 * THEME_ROWS };
+static uint8_t pixels[HEIGHT][WIDTH];
+static uint32_t rgb[COLORS] = { [EDGE] = 0x9cad52, [BEZEL] = 0x2a382c };
+
+static const struct flip_theme *theme = themes;
 
 void screen_set_theme(unsigned index)
 {
-    palette = &themes[index < theme_count ? index : 0];
+    theme = &themes[index < theme_count ? index : 0];
 }
 
-// Compose once in RGB for both the physical framebuffer and host-side previews.
-static uint32_t pixels[HEIGHT][WIDTH];
+static void prepare_colors(void)
+{
+    rgb[INK] = theme->ink;
+    rgb[MUTED] = theme->muted;
+    rgb[WHITE] = theme->text;
+    rgb[CITRUS] = theme->accent;
+}
+
 static int fd = -1;
 static unsigned char *fb;
 static struct fb_var_screeninfo var;
@@ -59,11 +67,11 @@ static const unsigned char digits[10][7] = {
     {14,17,17,14,17,17,14}, {14,17,17,15,1,1,14},
 };
 
-static void rect(unsigned x, unsigned y, unsigned w, unsigned h, uint32_t c)
+static void rect(unsigned x, unsigned y, unsigned w, unsigned h, uint8_t c)
 {
     for (unsigned j = y; j < y + h && j < HEIGHT; ++j)
-        for (unsigned i = x; i < x + w && i < WIDTH; ++i)
-            pixels[j][i] = c;
+        if (x < WIDTH)
+            memset(&pixels[j][x], c, w < WIDTH - x ? w : WIDTH - x);
 }
 
 static const unsigned char exclamation[7] = {4,4,4,4,4,0,4};
@@ -71,7 +79,7 @@ static const unsigned char question[7] = {14,17,1,2,4,0,4};
 static const unsigned char period[7] = {0,0,0,0,0,0,4};
 static const unsigned char slash[7] = {1,1,2,4,8,16,16};
 
-static void text(unsigned x, unsigned y, const char *s, unsigned scale, uint32_t c)
+static void text(unsigned x, unsigned y, const char *s, unsigned scale, uint8_t c)
 {
     for (; *s; ++s, x += 6 * scale) {
         const unsigned char *glyph = *s >= 'A' && *s <= 'Z' ? font[*s - 'A']
@@ -102,7 +110,7 @@ static void frame(const char *section)
     rect(12, 35, 296, 1, MUTED);
 }
 
-static void face_button(unsigned x, unsigned y, const char *label, uint32_t color);
+static void face_button(unsigned x, unsigned y, const char *label, uint8_t color);
 static void music_pad(unsigned x, unsigned y, bool horizontal);
 
 static void center_button(unsigned x, unsigned y)
@@ -205,10 +213,13 @@ static void render_theme(unsigned selected, unsigned saved, bool save_failed)
     for (unsigned i = start; i < start + THEME_ROWS && i < theme_count; ++i) {
         const unsigned y = 59 + (i - start) * 30;
         row(y, 26, themes[i].label, i == selected);
-        rect(274, y + 6, 18, 14, themes[i].ink);
-        rect(277, y + 9, 12, 8, themes[i].accent);
+        unsigned swatch = SWATCH + 2 * (i - start);
+        rgb[swatch] = themes[i].ink;
+        rgb[swatch + 1] = themes[i].accent;
+        rect(274, y + 6, 18, 14, swatch);
+        rect(277, y + 9, 12, 8, swatch + 1);
         if (i == saved) {
-            uint32_t color = i == selected ? INK : WHITE;
+            uint8_t color = i == selected ? INK : WHITE;
             rect(260, y + 11, 5, 5, color);
         }
     }
@@ -230,17 +241,21 @@ static bool present(void)
 {
     if (!fb)
         return false;
+    prepare_colors();
+    uint32_t native[COLORS];
+    for (unsigned i = 0; i < COLORS; ++i) {
+        uint32_t c = rgb[i];
+        native[i] = pack(c >> 16, &var.red) | pack((c >> 8) & 255, &var.green)
+                  | pack(c & 255, &var.blue);
+    }
     const unsigned bytes = var.bits_per_pixel / 8;
     for (unsigned y = 0; y < HEIGHT; ++y) {
         unsigned char *dst = fb + (y + var.yoffset) * fix.line_length
                                 + var.xoffset * bytes;
         for (unsigned x = 0; x < WIDTH; ++x) {
-            uint32_t c = pixels[y][x];
-            uint32_t native = pack(c >> 16, &var.red)
-                            | pack((c >> 8) & 255, &var.green)
-                            | pack(c & 255, &var.blue);
+            uint32_t color = native[pixels[y][x]];
             for (unsigned b = 0; b < bytes; ++b)
-                *dst++ = (unsigned char)(native >> (8 * b));
+                *dst++ = (unsigned char)(color >> (8 * b));
         }
     }
     return true;
@@ -391,7 +406,7 @@ static void render_launcher(unsigned selected, bool opened, int charge, bool cha
             unsigned tile_width = tile == selected ? 86 : 68;
             rect(x - tile_width / 2, y - tile_width / 2, tile_width, tile_width,
                 tile == selected ? CITRUS : MUTED);
-            uint32_t ink = tile == selected ? INK : WHITE;
+            uint8_t ink = tile == selected ? INK : WHITE;
             if (tile == HOME_APPS) {
                 unsigned step = tile == selected ? 4 : 3;
                 for (unsigned row = 0; row < sizeof(apps_icon); ++row)
@@ -464,7 +479,7 @@ static void render_sound(int level, const char *status)
     if (level >= 0) {
         for (int i = 0; i < SOUND_MAX; ++i)
             rect(18 + i * 29, 117, 23, 16, i < level ? CITRUS : MUTED);
-        char value[12];
+        char value[20];
         snprintf(value, sizeof(value), "%d OF %d", level, SOUND_MAX);
         text(18, 146, value, 2, CITRUS);
     }
@@ -502,7 +517,7 @@ bool screen_set_light(int level)
     return fclose(f) == 0 && ok;
 }
 
-static void app_label(unsigned x, unsigned y, const char *name, unsigned scale, uint32_t color)
+static void app_label(unsigned x, unsigned y, const char *name, unsigned scale, uint8_t color)
 {
     char label[APP_DESCRIPTION];
     size_t i = 0;
@@ -515,7 +530,7 @@ static void app_label(unsigned x, unsigned y, const char *name, unsigned scale, 
     text(x, y, label, scale, color);
 }
 
-static void app_icon(unsigned x, unsigned y, enum app_icon icon, uint32_t c)
+static void app_icon(unsigned x, unsigned y, enum app_icon icon, uint8_t c)
 {
     if (icon == APP_MUSIC) {
         rect(x + 7, y, 2, 11, c);
@@ -625,7 +640,7 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
     for (size_t i = first; i < first + rows && i < count; ++i) {
         const unsigned y = 44 + (i - first) * 28;
         const bool active = i == selected;
-        const uint32_t color = active ? INK : WHITE;
+        const uint8_t color = active ? INK : WHITE;
         const unsigned scale = strlen(apps[i].title) > 19 ? 1 : 2;
         rect(16, y, 288, 24, active ? CITRUS : MUTED);
         app_icon(25, y + 5, apps[i].icon, color);
@@ -685,40 +700,39 @@ bool screen_guide(unsigned page)
 static void welcome_handheld(void)
 {
     // Match the near-vertical front silhouette of the open V90 (66 × 120).
-    const uint32_t edge = 0x9cad52, bezel = 0x2a382c;
     rect(223, 65, 58, 53, CITRUS);
     rect(219, 69, 66, 45, CITRUS);
-    rect(224, 114, 56, 4, edge);
+    rect(224, 114, 56, 4, EDGE);
     rect(225, 72, 54, 39, INK);
     rect(228, 75, 48, 33, MUTED);
     text(240, 88, "FLIP", 1, WHITE);
     rect(240, 99, 23, 1, CITRUS);
 
     // Recessed hinge, equally tall lower shell, and real V90 control positions.
-    rect(223, 118, 58, 8, edge);
+    rect(223, 118, 58, 8, EDGE);
     rect(235, 119, 34, 5, CITRUS);
     rect(219, 126, 66, 55, CITRUS);
     rect(223, 181, 58, 4, CITRUS);
-    rect(223, 128, 58, 36, edge);
+    rect(223, 128, 58, 36, EDGE);
     rect(224, 129, 56, 34, CITRUS);
     rect(230, 134, 6, 18, INK);
     rect(224, 140, 18, 6, INK);
     rect(232, 141, 2, 4, MUTED);
-    rect(249, 133, 4, 4, bezel);
+    rect(249, 133, 4, 4, BEZEL);
     static const unsigned buttons[][2] = {{267,134},{261,140},{273,140},{267,146}};
     for (unsigned i = 0; i < sizeof(buttons) / sizeof(*buttons); ++i) {
         unsigned x = buttons[i][0], y = buttons[i][1];
-        rect(x, y + 1, 5, 3, bezel);
-        rect(x + 1, y, 3, 5, bezel);
+        rect(x, y + 1, 5, 3, BEZEL);
+        rect(x + 1, y, 3, 5, BEZEL);
     }
-    rect(244, 154, 5, 2, bezel);
-    rect(254, 154, 5, 2, bezel);
-    rect(246, 152, 4, 2, bezel);
-    rect(256, 152, 4, 2, bezel);
+    rect(244, 154, 5, 2, BEZEL);
+    rect(254, 154, 5, 2, BEZEL);
+    rect(246, 152, 4, 2, BEZEL);
+    rect(256, 152, 4, 2, BEZEL);
 
     for (unsigned y = 169; y < 179; y += 3)
         for (unsigned x = 225; x < 280; x += 3)
-            rect(x, y, 1, 1, (x < 239 || x > 265) ? bezel : edge);
+            rect(x, y, 1, 1, (x < 239 || x > 265) ? BEZEL : EDGE);
     rect(251, 174, 2, 2, WHITE);
 }
 
@@ -813,7 +827,7 @@ bool screen_status(const char *title, const char *line)
 }
 
 /* Single-pixel 15×15 circle used for the V90 face-button glyphs. */
-static void face_button(unsigned x, unsigned y, const char *label, uint32_t color)
+static void face_button(unsigned x, unsigned y, const char *label, uint8_t color)
 {
     static const uint16_t outline[15] = {
         0x03e0, 0x0c18, 0x1004, 0x2002, 0x2002,
@@ -1080,13 +1094,14 @@ int screen_preview(const char *state, const char *path)
     else
         return 2;
 
+    prepare_colors();
     FILE *f = fopen(path, "wb");
     if (!f)
         return 1;
     fprintf(f, "P6\n%d %d\n255\n", WIDTH, HEIGHT);
     for (unsigned y = 0; y < HEIGHT; ++y)
         for (unsigned x = 0; x < WIDTH; ++x) {
-            uint32_t c = pixels[y][x];
+            uint32_t c = rgb[pixels[y][x]];
             unsigned char rgb[3] = {c >> 16, c >> 8, c};
             fwrite(rgb, 1, sizeof(rgb), f);
         }

@@ -9,7 +9,8 @@
 #include <stdio.h>
 #include <string.h>
 
-static unsigned char framebuffer[320 * 240 * 2];
+static unsigned char framebuffer[320 * 240 * 4];
+static unsigned bytes = 2;
 static int mode = KD_TEXT;
 static int text_switches, maps, unmaps;
 
@@ -29,16 +30,24 @@ int __wrap_ioctl(int device, unsigned long request, ...)
         assert(device == 3);
         *va_arg(args, struct fb_fix_screeninfo *) = (struct fb_fix_screeninfo){
             .type = FB_TYPE_PACKED_PIXELS, .visual = FB_VISUAL_TRUECOLOR,
-            .line_length = 640, .smem_len = sizeof framebuffer,
+            .line_length = 320 * bytes, .smem_len = sizeof framebuffer,
         };
         break;
-    case FBIOGET_VSCREENINFO:
+    case FBIOGET_VSCREENINFO: {
         assert(device == 3);
-        *va_arg(args, struct fb_var_screeninfo *) = (struct fb_var_screeninfo){
-            .xres = 320, .yres = 240, .bits_per_pixel = 16,
+        struct fb_var_screeninfo *v = va_arg(args, struct fb_var_screeninfo *);
+        *v = (struct fb_var_screeninfo){
+            .xres = 320, .yres = 240, .bits_per_pixel = bytes * 8,
             .red = {11, 5, 0}, .green = {5, 6, 0}, .blue = {0, 5, 0},
         };
+        if (bytes != 2) {
+            // RGB888 and XRGB8888 use the same three low bytes.
+            v->red = (struct fb_bitfield){16, 8, 0};
+            v->green = (struct fb_bitfield){8, 8, 0};
+            v->blue = (struct fb_bitfield){0, 8, 0};
+        }
         break;
+    }
     case KDSETMODE:
         assert(device == 0);
         mode = va_arg(args, int);
@@ -86,6 +95,8 @@ int main(void)
     assert(__wrap_ioctl(0, KDSETMODE, KD_GRAPHICS) == 0);
     assert(screen_open() && mode == KD_GRAPHICS && framebuffer[0] == 0xa5);
     assert(screen_status("APPS", "MUSIC"));
+    // Default ink #182720 quantized to RGB565, little endian.
+    assert(framebuffer[0] == 0x44 && framebuffer[1] == 0x19);
     unsigned pixel = framebuffer[0];
     screen_close();  // Launcher → Music.
     assert(mode == KD_GRAPHICS && framebuffer[0] == pixel);
@@ -98,5 +109,12 @@ int main(void)
     screen_close();
     assert(__wrap_ioctl(0, KDSETMODE, KD_TEXT) == 0 && text_switches == 1);  // Explicit terminal only.
     assert(maps == 3 && unmaps == maps);
+    for (bytes = 3; bytes <= 4; ++bytes) {
+        assert(screen_open() && screen_theme(1, 0, false));
+        assert(!memcmp(framebuffer, "\x1a\x1c\x21\0", bytes));
+        // The first swatch keeps the original accent under a different theme.
+        assert(!memcmp(framebuffer + (69 * 320 + 280) * bytes, "\x86\xec\xd9\0", bytes));
+        screen_close();
+    }
     puts("PASS: built-in screen handoff never blanks the previous frame or exposes fbcon");
 }
