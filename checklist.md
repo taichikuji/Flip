@@ -32,7 +32,7 @@ code, artwork or dependencies were imported.
 - [x] Replaced the shared 32-bit composition buffer with byte indices and
   converted the palette once per frame. The theme picker has dedicated swatch
   slots. With Zig 0.15.2 ARM926 `-Os`, GNU `size` on flip-launcher before
-  and after cd7705a reported BSS 309,416 → 79,016 bytes and initialized
+  and after [25362cf](https://github.com/taichikuji/Flip/commit/25362cf27301d63f49a29888b3fddcbfa268737d) reported BSS 309,416 → 79,016 bytes and initialized
   data 176 → 240. This measures static sections, not device RSS or frame rate.
 - [x] Music uses existing album traversal on Left/Right in Library. Show
   the selected folder and clear stale errors when browsing. Playback keeps
