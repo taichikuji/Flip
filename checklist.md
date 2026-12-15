@@ -54,7 +54,10 @@ code, artwork or dependencies were imported.
   Under umask 077 the first image had mode 0700 on / and 0600 on alsa.conf,
   blocking UID 1001. Checked the rebuilt Btrfs inode records for / (0755),
   flip-music (0755), alsa.conf and libasound (0644). Symlinks are skipped.
-  The read-only image still inherits numeric ownership from the host builder.
+- [x] Follow-up to dev17. Map the builder to 0:0 only for mkfs.btrfs.
+  [The image regression](tests/test_rootfs_image.py) caught the previous
+  1000:1000 owner on inode 256. The rebuilt image had 207 root-owned
+  inodes with unchanged modes. FLIPDATA mount options are unchanged.
 
 ## Verification for both passes
 

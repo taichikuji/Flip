@@ -159,7 +159,10 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     data = work / "root.btrfs"
     with data.open("wb") as stream:
         stream.truncate(128 * 1024 * 1024)
-    run("mkfs.btrfs", "-q", "-K", "-O", "^block-group-tree", "--rootdir", root,
+    # Only mkfs sees the builder as 0:0. --rootdir copies those IDs into
+    # every inode without chowning the staging tree or changing FLIPDATA.
+    run("unshare", "--map-root-user", "mkfs.btrfs", "-q", "-K", "-O",
+        "^block-group-tree", "--rootdir", root,
         "-L", "FLIPROOT", data)
     run("btrfs", "check", "--readonly", data)
 
@@ -194,6 +197,8 @@ def main():
     check_hash(args.miyoo_zip, RELEASE_SHA)
     check_hash(args.busybox_deb, BUSYBOX_DEB_SHA)
     with tempfile.TemporaryDirectory(prefix="flip-", dir=args.output.parent) as tmp:
+        # A setgid output directory could pass an unmapped group to staging.
+        Path(tmp).chmod(0o700)
         build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, args.storage,
               args.launcher, args.music_source, args.alsa_headers, args.zig, args.kernel.resolve(), Path(tmp).resolve())
 

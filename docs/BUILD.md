@@ -8,8 +8,12 @@ Run this on an x86-64 Linux host (tested on Debian 13). The host needs Bash, Pyt
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y ca-certificates curl python3 dpkg coreutils tar xz-utils bzip2 make gcc flex bison m4 bc kmod patch
+sudo apt-get install -y ca-certificates curl python3 dpkg coreutils tar xz-utils bzip2 make gcc flex bison m4 bc kmod patch util-linux
 ```
+
+The host must allow unprivileged user namespaces. Only `mkfs.btrfs` runs
+under `unshare --map-root-user` so FLIPROOT records UID and GID 0 without
+changing ownership on the host. FLIPDATA is still created at first boot.
 
 From a fresh checkout:
 
@@ -52,6 +56,12 @@ For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
 
 See [USB bring-up](USB.md) for the optional serial console, file transfer and diagnostics.
 See [first-boot storage setup](STORAGE.md) for the manual power cycle and file-copy test.
+
+## Image ownership check
+
+Run `python3 tests/test_rootfs_image.py dist/Flip-v90-dev.img` with
+`btrfs-progs` on PATH. It reads the second partition without mounting it,
+checks every inode owner and verifies the modes needed by Flip Music.
 
 ## Linux host checks
 

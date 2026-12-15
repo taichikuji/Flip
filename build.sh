@@ -20,7 +20,7 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
-for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison m4 bc depmod patch; do
+for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison m4 bc depmod patch unshare; do
     command -v "$cmd" >/dev/null || { printf 'Missing host command: %s\n' "$cmd" >&2; exit 2; }
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
@@ -35,6 +35,12 @@ if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" 
     printf 'Output must be a new .img file in an existing directory: %s\n' "$output" >&2
     exit 2
 fi
+
+# Fail before downloading or compiling if the host blocks user namespaces.
+unshare --map-root-user true || {
+    echo 'FLIPROOT requires unprivileged user namespaces for mkfs.btrfs.' >&2
+    exit 2
+}
 
 kit=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/flip-build.XXXXXXXX")
