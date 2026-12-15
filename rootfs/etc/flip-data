@@ -45,18 +45,28 @@ case " $cmdline " in
     *" root=/dev/mmcblk0p2 "*) ;;
     *) report "unexpected root device; skipped"; exit 0 ;;
 esac
+report "probe start"
 plan=$(/bin/flip-storage probe) || {
     report "not set up: unexpected layout or less than 64 MiB free"
     exit 0
 }
 set -- $plan
+report "probe $1"
 cycle_after_setup=false
 if [ "$1" = new ]; then
     # The marker remembers the tutorial if setup is retried before making a
     # partition. A card already in the second stage never runs the tutorial.
-    if [ -c /dev/tty1 ] &&
-        ! /etc/flip-checkpoint welcome-seen >/dev/null 2>&1 &&
-        /bin/flip-menu --welcome </dev/tty1 >/dev/null 2>&1; then
+    if ! /etc/flip-checkpoint welcome-seen >/dev/null 2>&1; then
+        if [ ! -c /dev/tty1 ]; then
+            report "welcome unavailable: no tty1"
+            cycle_power retry
+        fi
+        report "welcome enter"
+        status=0
+        /bin/flip-menu --welcome </dev/tty1 >/dev/null 2>&1 || status=$?
+        report "welcome exit=$status"
+        # A failed display or keypad must never count as the final A press.
+        [ "$status" -eq 0 ] || cycle_power retry
         /etc/flip-checkpoint welcome-done >/dev/null 2>&1 ||
             report "could not save welcome marker"
     fi

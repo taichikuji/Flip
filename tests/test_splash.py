@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The first Linux frame uses the same artwork as the bootloader splash."""
+"""The optional Linux splash uses the same artwork as the bootloader splash."""
 from pathlib import Path
 import re
 import sys
@@ -22,4 +22,4 @@ for count, value in runs:
     frame.extend([int(value, 16)] * int(count))
 assert len(frame) == WIDTH * HEIGHT
 assert frame == [colors[index] for index in indexes]
-print("PASS: bootloader palette bitmap and first Linux framebuffer match pixel for pixel")
+print("PASS: bootloader palette bitmap and optional panel splash match pixel for pixel")

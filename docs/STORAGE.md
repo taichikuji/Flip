@@ -8,7 +8,9 @@ physical power switch to **OFF**, then **ON**. Flip does not restart itself.
 
 On a fresh flash, Flip shows a short English welcome with the controls
 and a tour of Home. Press A to advance and A on the last card to start
-setup. This saves an empty `.flip-welcomed` marker on FLIPBOOT.
+setup. This saves an empty `.flip-welcomed` marker on FLIPBOOT. If the
+welcome screen or keypad fails before confirmation, setup stops before
+partitioning. See [first-boot checkpoints](DIAGNOSTICS.md#first-boot-checkpoints).
 
 Flip tries to register the new data partition with the running kernel, then
 formats it and creates the folders before asking for the power cycle. It

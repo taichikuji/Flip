@@ -98,13 +98,19 @@ static int welcome(const char *fixture)
         return 1;
     }
     unsigned page = 0;
-    bool dropped = false;
+    bool dropped = false, first_frame = true;
     int result = 1;
     for (;;) {
         if (fixture)
             printf("welcome %u\n", page + 1);
         else if (!screen_welcome(page))
             break;
+        else if (first_frame) {
+            // Record the framebuffer write before blocking on the first key.
+            // Returning to page one with B must not write the card again.
+            first_frame = false;
+            (void)system("/etc/flip-checkpoint 'FLIPDATA: welcome frame 1 written'");
+        }
         // Only a new A press can advance; holding A never skips a card.
         for (;;) {
             struct flip_event event;

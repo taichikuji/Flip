@@ -37,6 +37,7 @@ esac
         "/bin/flip-storage": executable("storage", '''
 case "$1" in
   probe)
+    grep -qx 'FLIPDATA: probe start' log-lines || exit 1
     if [ "$MODE" = invalid ]; then exit 1; fi
     if [ -f formatted ]; then echo "formatted 280576 262144";
     elif [ -f staged ]; then echo "blank 280576 262144";
@@ -55,7 +56,7 @@ esac
         new = paths[old]
         script = script.replace(old, str(new))
     # This fixture replaces block/character devices and mount with inert files.
-    script = script.replace("[ -b", "[ -f").replace("[ -c", "[ -f")
+    script = script.replace("[ -b", "[ -f").replace("-c /", "-f /")
     script = script.replace("mount -t vfat", "mock_mount -t vfat")
     script = """
 mock_mount() { echo mount >> actions; }
@@ -72,6 +73,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
 
     def run(mode, *, online=True, render=True, fail_format=False, valid_geometry=True, fail_unmount=False):
         (root / "actions").write_text("")
+        (root / "log-lines").write_text("")
         (root / "formatted").unlink(missing_ok=True)
         (root / "staged").unlink(missing_ok=True)
         (root / "mounted").unlink(missing_ok=True)
@@ -89,6 +91,10 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     assert events == ["screen welcome", "marker", "screen prepare", "prepare", "activate",
                       "screen finalize", "mkfs", "mount", "finish", "unmount",
                       "screen ready", "waiting-for-switch"], events
+    logs = (root / "log-lines").read_text().splitlines()
+    assert logs[:5] == ["FLIPDATA: probe start", "FLIPDATA: probe new",
+                        "FLIPDATA: welcome enter", "FLIPDATA: welcome exit=0",
+                        "FLIPDATA: preparing data volume"], logs
     assert all((root / "data" / name).is_dir() for name in ("Music", "ROMs", "Apps"))
     print("PASS: fresh setup finishes and unmounts before asking to flip the switch")
 
@@ -119,10 +125,39 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     }.items():
         result, events = run(mode)
         assert result.returncode == 0 and events == expected, (mode, events, result.stderr)
+        if mode == "ready":
+            assert (root / "log-lines").read_text().splitlines() == [
+                "FLIPDATA: probe start", "FLIPDATA: probe ready"]
         print(f"PASS: boot setup screen and no unsolicited console logs ({mode})")
 
     marker.unlink()
     result, events = run("new", online=False, render=False)
     assert result.returncode == 99 and not marker.exists()
+    assert "FLIPDATA: welcome exit=1" in (root / "log-lines").read_text()
+    assert "prepare" not in events and "mkfs" not in events, events
     assert "Safe to switch OFF, then ON" in (root / "tty").read_text()
     print("PASS: text fallback tells the user to cycle power, not to wait for a reboot")
+
+    (root / "tty").unlink()
+    result, events = run("new")
+    assert result.returncode == 99 and events == ["waiting-for-switch"], events
+    assert "welcome unavailable: no tty1" in (root / "log-lines").read_text()
+    (root / "tty").touch()
+    print("PASS: missing tty cannot authorize partition creation")
+
+    # Exercise the actual init order without a real VT, sysfs or module loader.
+    init = (ROOT / "rootfs/etc/flip-init").read_text()
+    for old, new in (("/dev/tty1", "tty"), ("/dev/snd/", "snd/"),
+                     ("/sys/class/", "sys/"), ("[ -c", "[ -f"),
+                     ("/etc/flip-checkpoint", ":"), ("/bin/flip-menu", "menu")):
+        init = init.replace(old, new)
+    result = subprocess.run(["sh", "-c", """
+mount() { :; }
+hostname() { :; }
+modprobe() { echo "load $*"; }
+chvt() { echo "vt $*"; }
+stty() { :; }
+menu() { echo "menu $*"; }
+""" + init], cwd=root, check=True, capture_output=True, text=True)
+    assert result.stdout.splitlines() == ["load st7789sfb lowcurrent=1", "vt 1"], result.stdout
+    print("PASS: tty1 stays in text mode through panel registration")

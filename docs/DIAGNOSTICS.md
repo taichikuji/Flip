@@ -1,4 +1,54 @@
-# Flip dev1 boot diagnostics
+# Flip boot diagnostics
+
+## First-boot checkpoints
+
+Read `FLIPBOOT.TXT` and `FLIPDMESG.TXT` on FLIPBOOT before booting again.
+The next boot starts a fresh log. Each checkpoint uses a synchronous FAT
+mount. A missing line can also mean the log write failed.
+
+| Last FLIPDATA entry | What completed |
+| --- | --- |
+| `probe start` | Checked the root device. The initial storage probe is next. |
+| `probe new` | Found a fresh card. Flip checks the welcome marker. |
+| `welcome enter` | About to start flip-menu on tty1. |
+| `welcome frame 1 written` | The first framebuffer write returned. The menu now waits for input. This cannot confirm LCD scanout. |
+| `welcome exit=0` | The final A press was accepted. A nonzero exit stops setup before partitioning. |
+| `preparing data volume` | Preparation is about to begin. Keep power on. |
+| `probe ready` | Existing FLIPDATA detected. Expect no welcome or formatting. |
+
+On a spare freshly flashed card, check that all four pages are visible
+and require a fresh A press. Do not advance blindly. After confirmation,
+wait for **Safe to switch off now** before switching off. Boot again and
+check that Home appears and files survive. A log entry alone is never a
+safe removal signal.
+
+## V90 display comparison
+
+Dev15 (`ba71158`) worked on the original V90. Dev16 changed both tty1
+timing and the panel module. In the pinned kernel, [entering graphics
+mode](https://github.com/MiyooCFW/kernel/blob/437e6d57f136f50678c2327cc9d6200b44df9a28/drivers/tty/vt/vt_ioctl.c#L252-L278)
+blanks the VT and [fbcon initialization](https://github.com/MiyooCFW/kernel/blob/437e6d57f136f50678c2327cc9d6200b44df9a28/drivers/video/fbdev/core/fbcon.c#L1116-L1137)
+gates its initial mode setup on KD_TEXT. The splash patch also changes
+the initial VRAM contents. The device logs do not distinguish these effects.
+
+The default restores dev15 panel initialization and delays KD_GRAPHICS
+until the UI maps fb0. A brief transition after the U-Boot logo is expected.
+To isolate the changes on separate fresh cards, keep the same source revision
+and use clean builds for each comparison.
+
+| tty1 during modprobe | Stock driver | Patched driver |
+| --- | --- | --- |
+| Text (default) | Control | Splash only |
+| Early graphics | tty1 only | Both dev16 changes |
+
+For the patched column set `FLIP_PANEL_SPLASH=1` when running `./build.sh`.
+For the early row only, use a disposable checkout and restore just
+`rootfs/etc/flip-init` from `a01b9d2`. Keep the new flip-data and flip-menu
+diagnostics in all four cases. Software tests cannot identify which
+combination produces visible frames on the physical LCD.
+
+## Historical dev1 notes
+
 
 On the first original Powkiddy V90 hardware test, dev0 reached U-Boot's
 `Starting kernel…` but showed no Flip text or USB serial port after a minute.

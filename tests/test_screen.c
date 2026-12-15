@@ -1,5 +1,6 @@
 /* Fake framebuffer and VT to exercise the real graphical handoff. */
 #include "../src/screen.h"
+#include "../src/keypad.h"
 
 #include <assert.h>
 #include <fcntl.h>
@@ -8,6 +9,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 static unsigned char framebuffer[320 * 240 * 4];
 static unsigned bytes = 2;
@@ -81,8 +83,35 @@ int __wrap_munmap(void *address, size_t length)
 
 int __wrap_close(int fd)
 {
-    assert(fd == 3);
+    assert(fd == 3 || fd == 4);
     return 0;
+}
+
+int menu_main(int argc, char **argv);
+static unsigned checkpoints, presses;
+
+int keypad_open(void)
+{
+    return 4;
+}
+
+int __wrap_system(const char *command)
+{
+    assert(strstr(command, "/etc/flip-checkpoint") && strstr(command, "welcome frame 1 written"));
+    assert(mode == KD_GRAPHICS && framebuffer[0] == 0x44 && framebuffer[1] == 0x19);
+    assert(!presses);
+    ++checkpoints;
+    return 1;  // A failed log must not block confirmation.
+}
+
+ssize_t __wrap_read(int fd, void *data, size_t size)
+{
+    const unsigned keys[] = {KEY_LEFTALT, KEY_LEFTCTRL, KEY_LEFTALT,
+                             KEY_LEFTALT, KEY_LEFTALT, KEY_LEFTALT};
+    assert(fd == 4 && size == sizeof(struct flip_event) && checkpoints == 1);
+    assert(presses < sizeof keys / sizeof keys[0]);
+    *(struct flip_event *)data = (struct flip_event){.type = EV_KEY, .code = keys[presses++], .value = 1};
+    return size;
 }
 
 int main(void)
@@ -91,8 +120,18 @@ int main(void)
     assert(screen_app_scroll_max(APPS_RESULT, log) == 1);
     assert(screen_app_scroll_max(APPS_MANUAL, log) == 0);
     assert(screen_app_scroll_max(APPS_RESULT, "") == 0);
-    memset(framebuffer, 0xa5, sizeof framebuffer);  // Seed the Boot splash.
-    assert(__wrap_ioctl(0, KDSETMODE, KD_GRAPHICS) == 0);
+    char *args[] = {"flip-menu", "--welcome", NULL};
+    assert(mode == KD_TEXT && menu_main(2, args) == 0);
+    assert(presses == 6 && checkpoints == 1);
+    screen_close();
+    memset(framebuffer, 0, sizeof framebuffer);
+    char *ready[] = {"flip-menu", "--setup-stage", "ready", NULL};
+    assert(menu_main(3, ready) == 0);
+    // The safe-to-switch-off footer is painted before the process exits.
+    assert(framebuffer[(226 * 320 + 15) * 2] != framebuffer[0]);
+    screen_close();
+    puts("PASS: welcome writes before waiting for A and setup paints the safe footer");
+    memset(framebuffer, 0xa5, sizeof framebuffer);
     assert(screen_open() && mode == KD_GRAPHICS && framebuffer[0] == 0xa5);
     assert(screen_status("APPS", "MUSIC"));
     // Default ink #182720 quantized to RGB565, little endian.
@@ -108,7 +147,7 @@ int main(void)
     assert(mode == KD_GRAPHICS && framebuffer[0] == pixel && text_switches == 0);
     screen_close();
     assert(__wrap_ioctl(0, KDSETMODE, KD_TEXT) == 0 && text_switches == 1);  // Explicit terminal only.
-    assert(maps == 3 && unmaps == maps);
+    assert(maps == 5 && unmaps == maps);
     for (bytes = 3; bytes <= 4; ++bytes) {
         assert(screen_open() && screen_theme(1, 0, false));
         assert(!memcmp(framebuffer, "\x1a\x1c\x21\0", bytes));

@@ -22,7 +22,9 @@ compile menu src/{menu,sound}.c "${shared[@]}"
 python3 tests/test_menu.py "$work/menu"
 compile apps -D_GNU_SOURCE tests/test_apps.c src/{apps,battery}.c
 python3 tests/test_apps.py "$work/apps"
-compile screen tests/test_screen.c src/{screen,theme,battery}.c -Wl,--wrap={open,close,ioctl,mmap,munmap}
+compile menu.o -Dmain=menu_main -c src/menu.c
+compile screen tests/test_screen.c "$work/menu.o" src/{screen,theme,battery,sound}.c \
+    -Wl,--wrap={open,close,ioctl,mmap,munmap,system,read}
 "$work/screen"
 compile sound tests/test_sound.c src/sound.c -Wl,--wrap={open,ioctl}
 compile theme tests/test_theme.c src/theme.c

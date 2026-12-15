@@ -9,8 +9,12 @@ mkdir -p "$work/obj" "$work/toolchain"
 tar -xf "$archive" -C "$work"
 tar -xf "$toolchain" -C "$work/toolchain"
 src="$work/kernel-437e6d57f136f50678c2327cc9d6200b44df9a28"
-patch -d "$src" -p1 < "$kit/kernel/flip-boot-splash.patch"
-python3 "$kit/scripts/splash.py" --kernel-header "$src/drivers/video/fbdev/flip-splash.h"
+# Keep the dev15 panel initialization by default. Allow an isolated
+# splash comparison on hardware without changing tty1 or the boot BMP.
+if [[ ${FLIP_PANEL_SPLASH:-0} == 1 ]]; then
+    patch -d "$src" -p1 < "$kit/kernel/flip-boot-splash.patch"
+    python3 "$kit/scripts/splash.py" --kernel-header "$src/drivers/video/fbdev/flip-splash.h"
+fi
 export ARCH=arm CROSS_COMPILE="$work/toolchain/gcc-14.2.0-nolibc/arm-linux-gnueabi/bin/arm-linux-gnueabi-"
 export KBUILD_BUILD_TIMESTAMP='2025-11-30 00:00:00 UTC'
 export KBUILD_BUILD_USER=flip KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
