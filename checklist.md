@@ -92,3 +92,20 @@ code, artwork or dependencies were imported.
   transitions, LCD and buttons, speaker/jack, screen-off and closed-lid
   playback, USB enumeration, shutdown, RAM, latency and battery measurements.
   No RetroArch, tag or release work.
+
+## Dev20 priority: in-place updates
+
+- [ ] Ship an updater that reads a Flip update bundle from `FLIPDATA/updates/`.
+  For the first version, support only Flip Launcher, Flip Music and compatible
+  userspace files. Keep full SD images for first installs, recovery and changes
+  to U-Boot, the kernel, the DTB or the partition layout.
+- [ ] Verify the bundle's signature, target device, installed version and free
+  space before applying anything. Show the current and target versions and
+  ask for confirmation. Never extract a full disk image onto a running system.
+- [ ] Stage the new version without overwriting the working copy. Activate it
+  only after staging succeeds and retain a way to boot the previous version.
+  Leave music, third-party apps and settings on FLIPDATA untouched.
+- [ ] Verify a supported upgrade, a second boot, rejection of a wrong or
+  damaged bundle, and recovery after interrupted staging and activation.
+  Check on an original V90 before relying on it. If dev19 has no supported
+  bootstrap path, dev20 is the last full flash needed for this class of update.
