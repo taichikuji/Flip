@@ -110,6 +110,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     result, events = run("new", fail_format=True)
     assert result.returncode == 99
     assert events[-4:] == ["screen finalize", "mkfs", "screen retry", "waiting-for-switch"], events
+    assert "FLIPDATA: setup failed; awaiting power cycle" in (root / "log-lines").read_text()
     print("PASS: format failure asks for a retry without finalizing or opening Home")
 
     result, events = run("new", fail_unmount=True)
@@ -161,3 +162,27 @@ menu() { echo "menu $*"; }
 """ + init], cwd=root, check=True, capture_output=True, text=True)
     assert result.stdout.splitlines() == ["load st7789sfb lowcurrent=1", "vt 1"], result.stdout
     print("PASS: tty1 stays in text mode through panel registration")
+
+    # The next boot can replace the normal logs without erasing setup failure evidence.
+    trace = (ROOT / "rootfs/etc/flip-checkpoint").read_text()
+    for old, new in (("/run/flip-boot", "boot"), ("/run/flip-checkpoint.lock", "lock"),
+                     ("/run/flip-usb.log", "usb.log"), ("/proc/cmdline", "cmdline")):
+        trace = trace.replace(old, new)
+    shell = """
+mount() { :; }
+umount() { :; }
+sync() { :; }
+busybox() { "$@"; }
+dmesg() { printf '%s\\n' "$1" "$BOOT_DMESG"; }
+""" + trace
+    for message, kernel_log in (("init", "first boot"), ("FLIPDATA: format failed", "first boot"),
+                                ("FLIPDATA: setup failed; awaiting power cycle", "first boot"),
+                                ("init", "second boot")):
+        subprocess.run(["sh", "-c", shell, "flip-checkpoint", message], cwd=root,
+                       env={"BOOT_DMESG": kernel_log}, check=True, capture_output=True)
+    boot = root / "boot"
+    assert "FLIPDATA: format failed" not in (boot / "FLIPBOOT.TXT").read_text()
+    assert "FLIPDATA: format failed" in (boot / "FLIPFAIL.TXT").read_text()
+    assert "first boot" in (boot / "FLIPFAIL-DMESG.TXT").read_text()
+    assert "second boot" in (boot / "FLIPDMESG.TXT").read_text()
+    print("PASS: setup failure logs survive a successful retry")

@@ -26,6 +26,11 @@ else
     printf '%s\n' "$1" >> "$boot/FLIPBOOT.TXT"
 fi
 dmesg > "$boot/FLIPDMESG.TXT"
+# Keep the failed attempt even if the next boot finishes setup.
+if [ "$1" = "FLIPDATA: setup failed; awaiting power cycle" ]; then
+    busybox cp "$boot/FLIPBOOT.TXT" "$boot/FLIPFAIL.TXT"
+    busybox cp "$boot/FLIPDMESG.TXT" "$boot/FLIPFAIL-DMESG.TXT"
+fi
 if [ -f /run/flip-usb.log ]; then
     cat /run/flip-usb.log > "$boot/FLIPUSB.TXT"
 fi

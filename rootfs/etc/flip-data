@@ -34,7 +34,10 @@ cycle_power() {
     case "$1" in
         ready) note="SD card ready." ;;
         continue) note="Flip will finish setting up the card on the next boot." ;;
-        retry) note="Setup did not finish. Flip will retry on the next boot." ;;
+        retry)
+            report "setup failed; awaiting power cycle"
+            note="Setup did not finish. Flip will retry on the next boot."
+            ;;
     esac
     show_setup "$1" "$note Safe to switch OFF, then ON."
     while :; do sleep 3600; done
@@ -113,7 +116,7 @@ if [ "$1" = blank ]; then
         report "format failed; stopped"
         cycle_power retry
     }
-    sync || cycle_power retry
+    sync || { report "format sync failed"; cycle_power retry; }
 fi
 
 case "$(/bin/flip-storage probe)" in
@@ -131,8 +134,11 @@ mount -t vfat -o rw,nosuid,nodev,noexec,gid=1001,dmask=0002,fmask=0113 "$disk" "
 }
 : > /run/flip-data.mounted
 if [ "$1" != ready ]; then
-    mkdir -p "$target/Music" "$target/ROMs" "$target/Apps" || cycle_power retry
-    sync || cycle_power retry
+    mkdir -p "$target/Music" "$target/ROMs" "$target/Apps" || {
+        report "could not create FLIPDATA folders"
+        cycle_power retry
+    }
+    sync || { report "folder sync failed"; cycle_power retry; }
     /bin/flip-storage finish >/dev/null || {
         report "could not finalize volume; no reformat attempted"
         cycle_power retry

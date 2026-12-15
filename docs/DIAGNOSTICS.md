@@ -3,8 +3,10 @@
 ## First-boot checkpoints
 
 Read `FLIPBOOT.TXT` and `FLIPDMESG.TXT` on FLIPBOOT before booting again.
-The next boot starts a fresh log. Each checkpoint uses a synchronous FAT
-mount. A missing line can also mean the log write failed.
+The next boot starts a fresh log. Setup failures that reach the safe power-cycle
+screen also save `FLIPFAIL.TXT` and `FLIPFAIL-DMESG.TXT`, which survive a
+successful retry. Each checkpoint uses a synchronous FAT mount. A missing line
+can also mean the log write failed.
 
 | Last FLIPDATA entry | What completed |
 | --- | --- |

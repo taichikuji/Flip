@@ -1,5 +1,5 @@
 /* First-boot storage allocator. Only edits the third MBR entry on a marked Flip card. */
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE
 #include <fcntl.h>
 #include <inttypes.h>
 #include <linux/blkpg.h>
@@ -57,6 +57,25 @@ static bool flip_fat(const unsigned char *s, uint32_t length)
 static bool save_sector(int fd, const unsigned char *s, off_t off)
 {
     return pwrite(fd, s, SECTOR, off) == SECTOR && fsync(fd) == 0;
+}
+
+static bool read_fat(int fd, const char *path, bool fixture,
+                     unsigned char *fat, off_t off)
+{
+    if (fixture)
+        return pread(fd, fat, SECTOR, off) == SECTOR;
+
+    // mkfs writes via P3. A buffered read of the parent disk can still see
+    // the zero sector cached before formatting, even after sync.
+    int direct = open(path, O_RDONLY | O_NOFOLLOW | O_DIRECT);
+    if (direct < 0)
+        return false;
+    _Alignas(4096) unsigned char sector[SECTOR];
+    bool ok = pread(direct, sector, SECTOR, off) == SECTOR;
+    if (ok)
+        memcpy(fat, sector, SECTOR);
+    close(direct);
+    return ok;
 }
 
 static bool activate_partition(int fd, uint32_t length, bool fixture)
@@ -142,7 +161,7 @@ static bool run(const char *action, const char *path, bool fixture)
 
     if ((!extent(p, 0, PENDING, DATA_START, length) &&
          !extent(p, 0, FAT32_LBA, DATA_START, length)) ||
-        pread(fd, fat, SECTOR, data_off) != SECTOR)
+        !read_fat(fd, path, fixture, fat, data_off))
         goto done;
     if (activate) {
         if (p[4] == PENDING && (flip_fat(fat, length) || !memcmp(fat, blank, SECTOR)))
