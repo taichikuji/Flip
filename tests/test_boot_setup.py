@@ -95,7 +95,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     assert logs[:5] == ["FLIPDATA: probe start", "FLIPDATA: probe new",
                         "FLIPDATA: welcome enter", "FLIPDATA: welcome exit=0",
                         "FLIPDATA: preparing data volume"], logs
-    assert all((root / "data" / name).is_dir() for name in ("Music", "ROMs", "Apps", "Books"))
+    assert {p.name for p in (root / "data").iterdir()} == {"Music", "ROMs", "Apps"}
     print("PASS: fresh setup finishes and unmounts before asking to flip the switch")
 
     marker = root / ".flip-welcomed"
@@ -130,6 +130,19 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
             assert (root / "log-lines").read_text().splitlines() == [
                 "FLIPDATA: probe start", "FLIPDATA: probe ready"]
         print(f"PASS: boot setup screen and no unsolicited console logs ({mode})")
+
+    data = root / "data"
+    assert not (data / "Books").exists()
+    (data / "Apps").rmdir()
+    result, events = run("ready")
+    assert result.returncode == 0 and events == ["mount"] and (data / "Apps").is_dir()
+    assert not (data / "Books").exists()
+    (data / "Books").mkdir()
+    book = data / "Books" / "keep.txt"
+    book.write_text("Keep my book")
+    result, events = run("ready")
+    assert result.returncode == 0 and events == ["mount"] and book.read_text() == "Keep my book"
+    print("PASS: ready boot repairs default folders without creating or removing Books")
 
     marker.unlink()
     result, events = run("new", online=False, render=False)

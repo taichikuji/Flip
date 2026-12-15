@@ -84,8 +84,10 @@ Copy the original [GMU musl m1](https://github.com/Apaczer/gmu/releases/download
 or [Pixel Reader musl](https://github.com/Apaczer/pixel-reader/releases/download/rev1.1/reader_musl.ipk)
 to `FLIPDATA/Apps/`. Both were tested under ARM user-mode QEMU. The V90
 runs the ARM program natively. Choose the filename in Apps and press **A**.
-Put music in **Music** and text files or EPUBs in **Books**. In GMU, dismiss
-the initial help with **A**. Press the center button to leave either app.
+Put music in **Music**. If you use Pixel Reader, you can create **Books** on
+FLIPDATA for text files and EPUBs; Flip does not create it automatically. In
+GMU, dismiss the initial help with **A**. Press the center button to leave
+either app.
 Settings, playlists and reading positions in the temporary workspace disappear
 on exit. Only run packages you trust. Apps can read files on the card.
 

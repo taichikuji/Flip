@@ -442,7 +442,8 @@ int main(int argc, char **argv)
                     "/etc/flip-usb off", "/etc/flip-usb log"
                 };
                 static const char *const ready[] = {
-                    "SERIAL STARTED CHECK COMPUTER", "MTP 4 MB RAM ONLY",
+                    "SERIAL ON. CHECK COMPUTER",
+                    "MTP 4 MB RAM ONLY. CHECK COMPUTER",
                     "USB OFF", "LOG SNAPSHOT TAKEN"
                 };
                 if (preview) {
