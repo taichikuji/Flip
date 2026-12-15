@@ -170,3 +170,30 @@ full-image bootstrap unless a safe migration from dev20 is verified.
 - [ ] Ship RetroArch and a small set of V90-tested cores in the Flip 1.0
   image. A fresh install should launch a user-supplied ROM from Games
   without a separate RetroArch download. Do not bundle ROMs or proprietary BIOS files.
+
+## Flip Explorer and Terminal
+
+### Flip Explorer
+
+- [ ] Browse `FLIPDATA` with the D-pad: open folders, go back, page through
+  long directories, and show file names and sizes. Keep system and hidden
+  paths out of the normal view and do not follow links outside FLIPDATA.
+- [ ] Create empty files and folders, and rename files or folders in place.
+  Reject invalid names and name collisions without overwriting existing files.
+- [ ] Open and edit plain-text files with an on-screen keyboard. The editor may
+  be part of Explorer or a separate native app. Support cursor movement,
+  newlines, backspace, save and cancel. Warn about unsaved changes; reject
+  unsupported or oversized files without modifying them.
+- [ ] Save text safely: preserve the old file if writing or saving fails,
+  and test interrupted saves, full storage, and naming conflicts.
+- [ ] Verify the complete flow on the original V90: create a folder, create
+  and edit a file in it, rename it, reopen it after reboot, and confirm the
+  contents survived. Deletion, copy and move are not required for this pass.
+
+### Terminal
+
+- [ ] Reuse MiyooCFW's [Simple Terminal (st-sdl)](https://github.com/Apaczer/miyoo_st-sdl)
+  with its on-screen keyboard. Bundle a verified build and its notices, run
+  commands without root, and return cleanly to Apps.
+- [ ] On the V90, type and run a command, check non-root identity, try Shift,
+  Backspace and Enter, and confirm exiting releases the screen and controls.
