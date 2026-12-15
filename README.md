@@ -4,7 +4,9 @@ Flip is a music-first operating system in development for the original Powkiddy 
 
 **Hardware verified:** Flip boots, renders, restarts and shuts down on the original V90. The Flip splash displays and the audio test is audible, though high software gain can buzz. Dev7's opt-in [USB serial console](docs/USB.md) works on a Mac via USB-A to USB-C; C-to-C did not enumerate on the tested device.
 
-**Dev15 (development):** FLIP stays on Home. Menus use compact headers and a single row of button hints; the music library shows five tracks at once. The source tree separates code, tests, and docs; builds write to dist/ by default.
+**Development:** In Apps, use L1/R1 to jump by initial and Up/Down to scroll help or output. In Music, use Left/Right to choose an album before pressing A. Copy files to FLIPDATA with a card reader. USB shares temporary files only.
+
+**Dev15:** FLIP stays on Home. Menus use compact headers and a single row of button hints; the music library shows five tracks at once. The source tree separates code, tests, and docs; builds write to dist/ by default.
 
 **Dev14:** Software volume starts at 5/10 and is saved under Settings → Sound. Long song titles scroll, L2 toggles shuffle by default, and Start opens the launcher’s shutdown confirmation. The screen turns off when the data volume is unmounted and pending writes are saved.
 
@@ -49,6 +51,6 @@ Both images in the [MiyooCFW 2.0.0 Beta 2 release](https://github.com/TriForceX/
 
 ## Development image
 
-Start with the known bootloader placement, BOOT partition, and a matching kernel, DTB, and module set. The dev0 assembler builds a small root filesystem with Flip's own init and a pinned BusyBox. It reuses the known boot components; building those components from source remains future work. Keep the first hardware test narrowly scoped: boot, display, input, and optional USB serial. Leave out GMenu2X, RetroArch, the first-run wizard, and swap unless measurements give us a reason to add it. Use a separate test microSD and leave internal flash untouched.
+Start with the known bootloader placement, BOOT partition, and a matching kernel, DTB, and module set. Flip builds the Linux kernel and modules together and uses its own init scripts with a pinned BusyBox. The bootloader and DTB come from the verified MiyooCFW image. Use a separate test microSD and leave internal flash untouched.
 
 [MiyooCFW's pinned release tree](https://github.com/TriForceX/MiyooCFW/tree/67298a0d2d6960aee62bfe66d753f9aff36bda3d) is the hardware reference, not the product. Keep upstream source revisions, licenses, and notices with any components we reuse.

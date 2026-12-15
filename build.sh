@@ -20,7 +20,7 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
-for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison bc depmod patch; do
+for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison m4 bc depmod patch; do
     command -v "$cmd" >/dev/null || { printf 'Missing host command: %s\n' "$cmd" >&2; exit 2; }
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
@@ -28,7 +28,7 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
 # Default artifacts stay out of the source tree's top level.
 if [[ -z "$output" ]]; then
     mkdir -p dist
-    output=dist/Flip-v90-dev15.img
+    output=dist/Flip-v90-dev.img
 fi
 case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
 if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" ]]; then

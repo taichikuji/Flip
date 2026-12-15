@@ -3,9 +3,9 @@
 Start with [BUILD.md](BUILD.md) from a fresh clone. Everything written for Flip
 lives in this repository; no previous SD image, developer checkout, or attached
 V90 is required to build. The build downloads and verifies published upstream
-binaries. Their corresponding source revisions and licenses are listed in
-[UPSTREAM.md](UPSTREAM.md); Linux, U-Boot, and the other upstream projects are
-not vendored or compiled by Flip's image builder.
+inputs. [kernel/build.sh](../kernel/build.sh) compiles Linux and its modules
+together. The image retains the upstream SPL, U-Boot and V90 DTB. See
+[UPSTREAM.md](UPSTREAM.md) for revisions and licenses.
 
 ## What runs today
 
@@ -13,8 +13,8 @@ not vendored or compiled by Flip's image builder.
 | --- | --- | --- |
 | Image assembly | [build.sh](../build.sh), [build.py](../scripts/build.py) | Pinned inputs, ARM926 build, and the original SPL offset. The builder writes a new image file, never a disk. |
 | Boot and splash | [boot.cmd](../scripts/boot.cmd), [splash.py](../scripts/splash.py), [flip-init](../rootfs/etc/flip-init) | Reuse the matching musl-release boot chain. The boot script uses U-Boot’s in-memory V90 settings. The root stays read-only. |
-| Built-in tools | [menu.c](../src/menu.c), [screen.c](../src/screen.c), [inittab](../rootfs/etc/inittab) | BusyBox init runs the menu after storage setup; the menu reads ARM32 keypad events and renders through the framebuffer. |
-| Data volume | [storage.c](../src/storage.c), [flip-data](../rootfs/etc/flip-data) | Only a verified Flip boot card may gain a third partition. Do not format an existing volume or execute files from FLIPDATA. |
+| Built-in tools | [menu.c](../src/menu.c), [screen.c](../src/screen.c), [inittab](../rootfs/etc/inittab) | BusyBox init runs flip-home after storage and sound setup; the menu reads ARM32 keypad events and renders through the framebuffer. |
+| Data volume | [storage.c](../src/storage.c), [flip-data](../rootfs/etc/flip-data) | Only a verified Flip boot card may gain a third partition. Keep existing data and the noexec mount. Explicitly selected scripts run through an unprivileged shell. |
 | USB | [flip-usb](../rootfs/etc/flip-usb), [flip-checkpoint](../rootfs/etc/flip-checkpoint) | USB starts off. Serial is explicit trusted-host development access; MTP shares disposable RAM, not the SD card. |
 
 ## Launcher boundary
