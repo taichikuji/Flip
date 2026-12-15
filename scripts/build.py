@@ -64,6 +64,23 @@ def boot_script(commands):
     return header + data
 
 
+def set_runtime_permissions(root):
+    # mkfs.btrfs copies host modes verbatim. After dropping privileges,
+    # Music must still traverse / and read the ALSA configuration as UID 1001.
+    root.chmod(0o755)
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            continue
+        if path.is_dir():
+            path.chmod(0o700 if path == root / "root" else 0o755)
+        elif path.parent.name in ("bin", "sbin") or path == root / "lib/libc.so":
+            path.chmod(0o755)
+        elif path.parent == root / "etc":
+            path.chmod(0o755 if path.name.startswith("flip-") else 0o644)
+        elif path.is_relative_to(root / "usr"):
+            path.chmod(0o644)
+
+
 def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, kernel, work):
     config = (kernel / "obj/.config").read_text().splitlines()
     if "CONFIG_MULTIUSER=y" not in config:
@@ -116,8 +133,6 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     run("btrfs", "restore", "-S", "--path-regex", stock_files, stock_root, root)
     shutil.copytree(kernel / "installed/lib/modules" / KERNEL_RELEASE,
                     root / "lib/modules" / KERNEL_RELEASE, symlinks=True)
-    for executable in ("usr/bin/aplay", "usr/sbin/umtprd", "sbin/mkfs.fat", "lib/libc.so"):
-        (root / executable).chmod(0o755)
     for required in ("lib/ld-musl-arm.so.1", "usr/lib/libasound.so.2", "usr/share/alsa/alsa.conf"):
         if not (root / required).is_file():
             raise ValueError(f"audio dependency missing: {required}")
@@ -125,17 +140,11 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         (root / name).mkdir(exist_ok=True)
     run("bash", SCRIPTS / "build-music.sh", music_source.resolve(), alsa_headers.resolve(),
         zig.resolve(), root, work)
-    for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-data", "flip-home", "flip-shutdown"):
-        (root / "etc" / name).chmod(0o755)
     run("dpkg-deb", "-x", busybox, work / "deb")
     shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")
-    (root / "bin/busybox").chmod(0o755)
     shutil.copyfile(menu, root / "bin/flip-menu")
-    (root / "bin/flip-menu").chmod(0o755)
     shutil.copyfile(launcher, root / "bin/flip-launcher")
-    (root / "bin/flip-launcher").chmod(0o755)
     shutil.copyfile(storage, root / "bin/flip-storage")
-    (root / "bin/flip-storage").chmod(0o755)
     for name in ("sh", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
                  "ls", "mkdir", "rmdir", "rm", "umount", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty", "timeout"):
         (root / "bin" / name).symlink_to("busybox")
@@ -146,6 +155,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     if len(list((root / "lib/modules").glob("*/kernel/drivers/usb/gadget/legacy/g_serial.ko"))) != 1:
         raise ValueError("the USB serial module was not extracted")
 
+    set_runtime_permissions(root)
     data = work / "root.btrfs"
     with data.open("wb") as stream:
         stream.truncate(128 * 1024 * 1024)
