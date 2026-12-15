@@ -193,7 +193,7 @@ static void render_usb(unsigned selected, const char *status)
 {
     frame("USB TOOLS");
     row(62, 32, "SERIAL CONSOLE", selected == 0);
-    row(102, 32, "FILE TRANSFER", selected == 1);
+    row(102, 32, "TEMPORARY FILES", selected == 1);
     row(142, 32, "USB OFF", selected == 2);
     row(182, 32, "SAVE USB LOG", selected == 3);
     text(18, 44, status, 1, WHITE);
@@ -683,8 +683,8 @@ static void render_guide(unsigned page)
          "SELECT   APP OPTIONS    X   ADD APPS", "START   POWER MENU ON HOME",
          "CENTER   SCREEN ON/OFF"},
         {"MP3 FILES GO IN FLIPDATA/MUSIC", "SCRIPTS AND APP FOLDERS GO IN FLIPDATA/APPS",
-         "SHUT DOWN BEFORE REMOVING THE SD CARD", "OR USE SETTINGS > USB TOOLS > FILE TRANSFER",
-         "AFTER COPYING APPS, PRESS Y IN APPS"},
+         "SHUT DOWN AND SWITCH OFF FIRST", "USE A CARD READER TO COPY FILES",
+         "USB ONLY SHARES TEMPORARY FILES"},
     };
     for (unsigned i = 0; i < 5; ++i)
         text(16, 81 + i * 23, tips[page != 0][i], 1, WHITE);

@@ -11,7 +11,7 @@ gadget started on Flip, not that it connected to the Mac.
    `screen /dev/cu.usbmodem… 115200`, press Return, and try `uname -a`.
    Exit screen with Ctrl-A, then K. If you reconnect the cable, select Serial
    Console again if the initial shell does not return.
-3. On Flip select **File Transfer**. The serial port should disconnect; a new
+3. On Flip select **Temporary files**. The serial port should disconnect; a new
    USB device should appear. This is **MTP**, not a Finder drive. If you already
    have an MTP client, copy out `FLIPTEST.TXT` and copy a small file back.
    The 4 MiB test volume is in RAM; it is erased on reboot and is never the SD

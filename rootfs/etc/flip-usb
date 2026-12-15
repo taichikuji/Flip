@@ -78,7 +78,7 @@ activate() {
             # This bounded mount never includes card files.
             mount -t tmpfs -o size=4m,mode=0700 tmpfs "$staging" || return 1
             : > /run/flip-usb.staging
-            printf 'Flip dev7 USB transfer test\n' > "$staging/FLIPTEST.TXT" || return 1
+            printf 'Flip USB test. Files here disappear on reboot.\n' > "$staging/FLIPTEST.TXT" || return 1
         fi
         modprobe g_ffs idVendor=0x1d6b idProduct=0x0100 iManufacturer=Flip iProduct=Flip-File-Transfer functions=mtp || return 1
         mount -t functionfs mtp "$ffs" || return 1

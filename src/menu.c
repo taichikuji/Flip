@@ -55,7 +55,7 @@ static void draw_guide(unsigned page, bool preview)
     else if (!screen_guide(page)) {
         printf("\033[2J\033[H\n  Quick guide (%u/2)\n", page + 1);
         puts(page ? "  Copy MP3s to FLIPDATA/Music and scripts or app folders to FLIPDATA/Apps.\n"
-                    "  Use USB File transfer or shut down before removing the SD card."
+                    "  Shut down, switch off and use a card reader. USB only shares temporary files."
                   : "  D-pad moves, A opens, B goes back.\n"
                     "  Select opens app options. X shows how to add apps.");
         puts("  Left/Right Page   B Back");
@@ -70,7 +70,7 @@ static void draw_usb(unsigned selected, const char *status)
     if (screen_usb(selected, status))
         return;
     printf("\033[2J\033[H\n  FLIP\n  USB tools\n  %s\n", status);
-    static const char *const labels[] = {"Serial console", "File transfer", "USB off", "Save USB log"};
+    static const char *const labels[] = {"Serial console", "Temporary files", "USB off", "Save USB log"};
     for (unsigned i = 0; i < USB_COUNT; ++i)
         printf("  %s %s\n", i == selected ? ">" : " ", labels[i]);
     puts("  A Select   B Back   Up/Down Move");
@@ -386,7 +386,7 @@ int main(int argc, char **argv)
                     "/etc/flip-usb off", "/etc/flip-usb log"
                 };
                 static const char *const ready[] = {
-                    "SERIAL STARTED CHECK COMPUTER", "MTP STARTED CHECK COMPUTER",
+                    "SERIAL STARTED CHECK COMPUTER", "MTP 4 MB RAM ONLY",
                     "USB OFF", "LOG SNAPSHOT TAKEN"
                 };
                 if (preview) {

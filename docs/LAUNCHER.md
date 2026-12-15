@@ -54,14 +54,15 @@ at the beginning and output at the last visible lines of the captured log.
 
 ### Add an app
 
-1. Shut down Flip before removing the microSD, or use **Settings → USB tools →
-   File transfer**. Open **FLIPDATA → Apps** on your computer.
+1. Shut down Flip, wait for the display to go dark and switch the V90 off.
+   Use a card reader to open **FLIPDATA → Apps** on your computer.
+   **USB tools → Temporary files** only shares a RAM disk.
 2. Copy either a single `.sh` file (try [Hello-Flip.sh](examples/Hello-Flip.sh))
    or an entire folder that contains `launch.sh` (try
    [Hello Folder](examples/Hello%20Folder)). Extract ZIP files on your computer
    first. Don't add an extra folder around the app.
-3. Safely finish the transfer. Return to **Apps**, press **Y** if the list
-   was already open, and press **A** on the app.
+3. Eject the card, insert it into the V90 and power on. Open **Apps**
+   and press **A** on the app.
 
 No installer, second file, or executable bit is needed for a plain `.sh`.
 Use a folder when the script needs other files:

@@ -74,7 +74,7 @@ exec sleep 120
         gadget("g_serial")
         command("files")
         gadget("g_ffs")
-        assert (root / "run/flip-transfer/FLIPTEST.TXT").is_file()
+        assert "disappear on reboot" in (root / "run/flip-transfer/FLIPTEST.TXT").read_text()
         command("serial")
         gadget("g_serial")
         command("off")

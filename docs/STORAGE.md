@@ -24,7 +24,7 @@ screens. USB and storage diagnostics stay in FLIPBOOT.TXT.
    or ROMs, eject the card, and boot Flip again.
 3. Shut down, put the card back in the Mac, and verify your file is still
    there. The read-only Linux system partition may prompt macOS to initialize
-   it; choose **Ignore**. FLIPDATA is independent of USB File Transfer, which
+   it; choose **Ignore**. FLIPDATA is independent of USB tools → Temporary files, which
    still uses a small temporary RAM volume.
 
 The installer requires a recognized dev8 partition table and at least 64 MiB
