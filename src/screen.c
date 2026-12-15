@@ -181,7 +181,7 @@ static void render_menu(unsigned selected, bool confirming, bool proceed)
         row(99, 41, "CANCEL", !proceed);
         row(149, 41, "CONFIRM", proceed);
     } else {
-        static const char *const labels[] = {"THEME", "DISPLAY", "SOUND", "USB TOOLS",
+        static const char *const labels[] = {"THEME", "BRIGHTNESS", "SOUND", "USB TOOLS",
                                              "HELP", "RESTART", "SHUT DOWN"};
         for (unsigned i = 0; i < SETTING_COUNT; ++i)
             row(43 + i * 24, 21, labels[i], selected == i);
@@ -448,20 +448,32 @@ bool screen_launcher(unsigned selected, bool opened, int charge, bool charging)
     return present();
 }
 
+// Keep brightness and volume in the same layout. Brightness can fill half a bar.
+static void render_adjustment(const char *title, const char *label, int level,
+                              int maximum, const char *value, const char *status)
+{
+    frame(title);
+    text(18, 84, label, 2, WHITE);
+    if (level >= 0) {
+        for (int i = 0; i < 10; ++i) {
+            int amount = level * 10 - i * maximum;
+            unsigned x = 18 + i * 29;
+            rect(x, 117, 23, 16, amount >= maximum ? CITRUS : MUTED);
+            if (amount > 0 && amount < maximum)
+                rect(x, 117, (23 * amount + maximum / 2) / maximum, 16, CITRUS);
+        }
+        text(18, 146, value, 2, CITRUS);
+    }
+    text(18, 180, status, 1, WHITE);
+    footer("B BACK", NULL, level >= 0 ? "LEFT RIGHT ADJUST" : NULL);
+}
+
 static void render_display(int percent)
 {
-    frame("DISPLAY");
-    if (percent >= 0) {
-        for (unsigned i = 0; i < 5; ++i)
-            rect(62 + i * 40, 115, 36, 16,
-                (i + 1) * 20 <= (unsigned)percent + 3 ? CITRUS : MUTED);
-        char description[32];
-        snprintf(description, sizeof(description), "LEVEL %d OF 100", percent);
-        text((WIDTH - strlen(description) * 6) / 2, 145, description, 1, WHITE);
-    } else {
-        text(32, 116, "BACKLIGHT UNAVAILABLE", 2, WHITE);
-    }
-    footer("B BACK", NULL, "LEFT RIGHT ADJUST");
+    char value[20];
+    snprintf(value, sizeof(value), "%d OF 100", percent);
+    render_adjustment("BRIGHTNESS", "SCREEN BRIGHTNESS", percent, 100, value,
+                      percent < 0 ? "BACKLIGHT UNAVAILABLE" : "HOLD LEFT OR RIGHT TO ADJUST");
 }
 
 bool screen_display(int percent)
@@ -474,17 +486,9 @@ bool screen_display(int percent)
 
 static void render_sound(int level, const char *status)
 {
-    frame("SOUND");
-    text(18, 84, "SOFTWARE VOLUME", 2, WHITE);
-    if (level >= 0) {
-        for (int i = 0; i < SOUND_MAX; ++i)
-            rect(18 + i * 29, 117, 23, 16, i < level ? CITRUS : MUTED);
-        char value[20];
-        snprintf(value, sizeof(value), "%d OF %d", level, SOUND_MAX);
-        text(18, 146, value, 2, CITRUS);
-    }
-    text(18, 180, status, 1, WHITE);
-    footer("B BACK", NULL, level >= 0 ? "LEFT RIGHT ADJUST" : NULL);
+    char value[20];
+    snprintf(value, sizeof(value), "%d OF %d", level, SOUND_MAX);
+    render_adjustment("SOUND", "SOFTWARE VOLUME", level, SOUND_MAX, value, status);
 }
 
 bool screen_sound(int level, const char *status)

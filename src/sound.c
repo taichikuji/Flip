@@ -9,23 +9,23 @@
 #define MIXER "/dev/miyoo_snd"
 #define DATA_DIR "/run/flip-data"
 #define DATA_MARKER "/run/flip-data.mounted"
-#define SOUND_FILE ".flip-volume"
+#define SOUND_FILE ".flip-volume-percent"
+#define LEGACY_SOUND_FILE ".flip-volume"
 
-/* Match the ioctl ABI of the pinned V90 driver. GET is a logical level,
- * not a register read: explicitly apply the boot level even when it is 5. */
-#define MIYOO_SND_SET_VOLUME _IOWR(0x100, 0, unsigned long)
-#define MIYOO_SND_GET_VOLUME _IOWR(0x101, 0, unsigned long)
+/* Flip adds 20 steps to the pinned driver without changing its old 10-step ABI. */
+#define FLIP_SND_SET_VOLUME _IOWR(0x102, 0, unsigned long)
+#define FLIP_SND_GET_VOLUME _IOWR(0x103, 0, unsigned long)
 
 static bool valid_level(int level)
 {
-    return level >= 0 && level <= SOUND_MAX;
+    return level >= 0 && level <= SOUND_MAX && level % SOUND_STEP == 0;
 }
 
 static int read_level(int fd)
 {
-    unsigned long level = SOUND_MAX + 1;
-    return ioctl(fd, MIYOO_SND_GET_VOLUME, &level) == 0 && level <= SOUND_MAX
-        ? (int)level : -1;
+    unsigned long step = SOUND_MAX / SOUND_STEP + 1;
+    return ioctl(fd, FLIP_SND_GET_VOLUME, &step) == 0 && step <= SOUND_MAX / SOUND_STEP
+        ? (int)step * SOUND_STEP : -1;
 }
 
 int sound_level(void)
@@ -45,7 +45,7 @@ bool sound_apply(int level)
     int fd = open(MIXER, O_RDWR | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0)
         return false;
-    bool ok = ioctl(fd, MIYOO_SND_SET_VOLUME, (unsigned long)level) == 0 &&
+    bool ok = ioctl(fd, FLIP_SND_SET_VOLUME, (unsigned long)(level / SOUND_STEP)) == 0 &&
               read_level(fd) == level;
     close(fd);
     return ok;
@@ -57,21 +57,35 @@ static int data_directory(void)
         ? open(DATA_DIR, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW) : -1;
 }
 
-int sound_read_at(int dir)
+static int read_saved_level(int dir, const char *path)
 {
-    int fd = openat(dir, SOUND_FILE, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    int fd = openat(dir, path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0)
-        return SOUND_DEFAULT;
+        return -1;
     struct stat st;
-    char value[4];
+    char value[5];
     ssize_t n = fstat(fd, &st) == 0 && S_ISREG(st.st_mode)
         ? read(fd, value, sizeof(value)) : -1;
     close(fd);
-    if (n == 2 && value[0] >= '0' && value[0] <= '9' && value[1] == '\n')
-        return value[0] - '0';
-    if (n == 3 && value[0] == '1' && value[1] == '0' && value[2] == '\n')
-        return SOUND_MAX;
-    return SOUND_DEFAULT;
+    if (n < 2 || n > 4 || value[n - 1] != '\n' || (n > 2 && value[0] == '0'))
+        return -1;
+    int level = 0;
+    for (ssize_t i = 0; i < n - 1; ++i) {
+        if (value[i] < '0' || value[i] > '9')
+            return -1;
+        level = level * 10 + value[i] - '0';
+    }
+    return level;
+}
+
+int sound_read_at(int dir)
+{
+    int level = read_saved_level(dir, SOUND_FILE);
+    if (valid_level(level))
+        return level;
+    // Leave the old file readable by dev19 if the user rolls back.
+    level = read_saved_level(dir, LEGACY_SOUND_FILE);
+    return level >= 0 && level <= 10 ? level * 10 : SOUND_DEFAULT;
 }
 
 int sound_saved(void)
@@ -89,7 +103,7 @@ bool sound_write_at(int dir, int level)
     if (!valid_level(level))
         return false;
     char temporary[48];
-    snprintf(temporary, sizeof(temporary), ".flip-volume.%ld.tmp", (long)getpid());
+    snprintf(temporary, sizeof(temporary), SOUND_FILE ".%ld.tmp", (long)getpid());
     int fd = openat(dir, temporary, O_WRONLY | O_CLOEXEC | O_CREAT | O_EXCL, 0644);
     if (fd < 0)
         return false;

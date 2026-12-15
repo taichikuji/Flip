@@ -1,0 +1,130 @@
+--- a/sound/soc/suniv/miyoo.c
++++ b/sound/soc/suniv/miyoo.c
+@@ -39,6 +39,7 @@
+ #include <sound/initval.h>
+ #include <sound/dmaengine_pcm.h>
+ #include <linux/gpio.h>
++#include <linux/spinlock.h>
+
+ #include <asm/io.h>
+ #include <asm/gpio.h>
+@@ -55,6 +56,9 @@
+ #define MIYOO_FB0_PUT_OSD     _IOWR(0x100, 0, unsigned long)
+ #define MIYOO_SND_SET_VOLUME  _IOWR(0x100, 0, unsigned long)
+ #define MIYOO_SND_GET_VOLUME  _IOWR(0x101, 0, unsigned long)
++#define FLIP_SND_SET_VOLUME   _IOWR(0x102, 0, unsigned long)
++#define FLIP_SND_GET_VOLUME   _IOWR(0x103, 0, unsigned long)
++#define FLIP_VOLUME_MAX       20UL
+
+ struct mypcm {
+   uint32_t dma_period;
+@@ -82,7 +86,9 @@
+ static struct cdev mycdev;
+ static struct class *myclass = NULL;
+
+-static unsigned long MIYOO_VOLUME = 5;
++/* Two Flip steps per legacy level; both use the same DAC gain range. */
++static unsigned long flip_volume = 10;
++static DEFINE_SPINLOCK(flip_volume_lock);
+ static uint32_t miyoo_snd=1;
+ module_param(miyoo_snd,uint,0660);
+
+@@ -441,44 +447,77 @@
+   return 0;
+ }
+
+-extern void MIYOO_SET_VOLUME(unsigned long arg) {
+-  uint32_t ret;
+-  ret = readl(iomm.codec + DAC_MIXER_CTRL_REG);
+-  ret&= ~0x3f;
+-  ret|= (arg * 6);
++static void flip_set_volume_locked(unsigned long level)
++{
++  uint32_t ret = readl(iomm.codec + DAC_MIXER_CTRL_REG);
++
++  level = min(level, FLIP_VOLUME_MAX);
++  ret &= ~0x3f;
++  ret |= level * 3;
+   writel(ret, iomm.codec + DAC_MIXER_CTRL_REG);
+-  MIYOO_VOLUME = arg;
+-  //printk("MIYOO_SET_VOLUME %ld %ld %ld\n", arg, (arg * 6),MIYOO_VOLUME);
++  WRITE_ONCE(flip_volume, level);
++}
++
++/* Keep the register and reported level in sync with keypad hotkeys. */
++static void flip_set_volume(unsigned long level)
++{
++  unsigned long flags;
++
++  spin_lock_irqsave(&flip_volume_lock, flags);
++  flip_set_volume_locked(level);
++  spin_unlock_irqrestore(&flip_volume_lock, flags);
++}
++
++extern void MIYOO_SET_VOLUME(unsigned long arg)
++{
++  flip_set_volume(min(arg, 10UL) * 2);
+ }
+ EXPORT_SYMBOL_GPL(MIYOO_SET_VOLUME);
+
+-extern void MIYOO_INCREASE_VOLUME(void){
+-  if(MIYOO_VOLUME < 9) {
+-    MIYOO_SET_VOLUME(MIYOO_VOLUME+1);
+-  }
++extern void MIYOO_INCREASE_VOLUME(void)
++{
++  unsigned long flags;
++
++  spin_lock_irqsave(&flip_volume_lock, flags);
++  if (flip_volume < 18)
++    flip_set_volume_locked(min(flip_volume + 2, 18UL));
++  spin_unlock_irqrestore(&flip_volume_lock, flags);
+ }
+ EXPORT_SYMBOL_GPL(MIYOO_INCREASE_VOLUME);
+
+-extern void MIYOO_DECREASE_VOLUME(void){
+-  if(MIYOO_VOLUME > 0) {
+-    MIYOO_SET_VOLUME(MIYOO_VOLUME-1);
+-  }
++extern void MIYOO_DECREASE_VOLUME(void)
++{
++  unsigned long flags;
++
++  spin_lock_irqsave(&flip_volume_lock, flags);
++  if (flip_volume > 0)
++    flip_set_volume_locked(flip_volume > 2 ? flip_volume - 2 : 0);
++  spin_unlock_irqrestore(&flip_volume_lock, flags);
+ }
+ EXPORT_SYMBOL_GPL(MIYOO_DECREASE_VOLUME);
+
+ static long myioctl(struct file *filp, unsigned int cmd, unsigned long arg)
+ {
+-  uint32_t ret;
++  unsigned long level;
+
+-  switch(cmd){
++  switch (cmd) {
+   case MIYOO_SND_SET_VOLUME:
+     MIYOO_SET_VOLUME(arg);
+-    break;
++    return 0;
++  case FLIP_SND_SET_VOLUME:
++    if (arg > FLIP_VOLUME_MAX)
++      return -EINVAL;
++    flip_set_volume(arg);
++    return 0;
+   case MIYOO_SND_GET_VOLUME:
+-    ret = copy_to_user((void*)arg, &MIYOO_VOLUME, sizeof(unsigned long));
+-    break;
++  case FLIP_SND_GET_VOLUME:
++    level = READ_ONCE(flip_volume);
++    if (cmd == MIYOO_SND_GET_VOLUME)
++      level = (level + 1) / 2;
++    return copy_to_user((void __user *)arg, &level, sizeof(level)) ? -EFAULT : 0;
++  default:
++    return 0;
+   }
+-  return 0;
+ }
+
+ static const struct file_operations myfops = {

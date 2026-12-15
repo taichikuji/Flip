@@ -2,7 +2,7 @@
 #define FLIP_SOUND_H
 #include <stdbool.h>
 
-enum { SOUND_DEFAULT = 5, SOUND_MAX = 10 };
+enum { SOUND_STEP = 5, SOUND_DEFAULT = 50, SOUND_MAX = 100 };
 int sound_level(void);
 bool sound_apply(int level);
 int sound_saved(void);

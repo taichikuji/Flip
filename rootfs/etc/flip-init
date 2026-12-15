@@ -12,9 +12,6 @@ hostname flip
 # only after the first UI has validated and mapped /dev/fb0.
 modprobe st7789sfb lowcurrent=1
 panel_status=$?
-if [ -w /sys/class/backlight/backlight/brightness ]; then
-    echo 5 > /sys/class/backlight/backlight/brightness
-fi
 # Allow the dedicated Music uid to play sound, not read from the capture device.
 for node in /dev/snd/controlC0 /dev/snd/pcmC0D0p; do
     if [ -c "$node" ]; then

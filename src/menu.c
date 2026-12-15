@@ -6,6 +6,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <linux/kd.h>
 #include <sys/ioctl.h>
 #include <linux/input.h>
@@ -14,11 +15,22 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #define POWEROFF_MARKER "/run/flip-poweroff-requested"
 
-static const char *const labels[] = {"Theme", "Display", "Sound", "USB tools", "Help", "Restart", "Shut down"};
+enum { BRIGHTNESS_STEPS = 20, HOLD_DELAY_MS = 250, HOLD_REPEAT_MS = 65 };
+
+static long long brightness_now_ms(void)
+{
+    struct timespec time;
+    if (clock_gettime(CLOCK_MONOTONIC, &time) < 0)
+        return -1;
+    return (long long)time.tv_sec * 1000 + time.tv_nsec / 1000000;
+}
+
+static const char *const labels[] = {"Theme", "Brightness", "Sound", "USB tools", "Help", "Restart", "Shut down"};
 
 static void draw(unsigned selected, bool confirm, bool proceed)
 {
@@ -253,14 +265,39 @@ int main(int argc, char **argv)
     const char *usb_status = "SERIAL TRUSTED HOST ONLY";
     bool confirm = quick_power, proceed = false, dropped = false, return_home = false;
     draw(selected, confirm, proceed);
-    int hidden_level = -1;
+    int hidden_level = -1, held_brightness = 0;
+    long long brightness_deadline = 0;
     for (;;) {
         struct flip_event event;
-        ssize_t size = read(fd, &event, sizeof(event));
-        if (size < 0 && errno == EINTR)
-            continue;
-        if (size != (ssize_t)sizeof(event))
-            break;
+        bool repeat_brightness = false;
+        // The V90 keypad sends press/release, not hold repeats.
+        if (held_brightness) {
+            long long now = brightness_now_ms();
+            int timeout = now >= 0 && now < brightness_deadline
+                ? (int)(brightness_deadline - now) : 0;
+            struct pollfd input = { .fd = fd, .events = POLLIN };
+            int ready = poll(&input, 1, timeout);
+            if (ready < 0 && errno == EINTR)
+                continue;
+            if (ready < 0)
+                break;
+            if (!ready && now >= 0) {
+                event = (struct flip_event){ .type = EV_KEY, .code = held_brightness, .value = 1 };
+                repeat_brightness = true;
+            } else if (now < 0) {
+                held_brightness = 0;
+            }
+        }
+        if (!repeat_brightness) {
+            ssize_t size = read(fd, &event, sizeof(event));
+            if (size < 0 && errno == EINTR)
+                continue;
+            if (size != (ssize_t)sizeof(event))
+                break;
+        }
+        if ((event.type == EV_KEY && event.value == 0 && event.code == held_brightness) ||
+            (event.type == EV_SYN && event.code == SYN_DROPPED))
+            held_brightness = 0;
         if (event.type == EV_SYN) {
             if (event.code == SYN_DROPPED)
                 dropped = true;
@@ -274,6 +311,7 @@ int main(int argc, char **argv)
             continue;
 
         if (!preview && event.code == KEY_RIGHTCTRL) {
+            held_brightness = 0;
             if (hidden_level > 0) {
                 if (screen_set_light(hidden_level))
                     hidden_level = -1;
@@ -303,7 +341,7 @@ int main(int argc, char **argv)
                 sound = false;
                 draw(selected, confirm, proceed);
             } else if (volume >= 0 && (event.code == KEY_LEFT || event.code == KEY_RIGHT)) {
-                int next = volume + (event.code == KEY_RIGHT ? 1 : -1);
+                int next = volume + (event.code == KEY_RIGHT ? SOUND_STEP : -SOUND_STEP);
                 if (next >= 0 && next <= SOUND_MAX) {
                     if (preview || sound_apply(next)) {
                         volume = next;
@@ -323,23 +361,35 @@ int main(int argc, char **argv)
 
         if (display) {
             if (event.code == KEY_LEFTCTRL) {
+                held_brightness = 0;
                 display = false;
                 draw(selected, confirm, proceed);
             } else if (max > 0 && (event.code == KEY_LEFT || event.code == KEY_RIGHT)) {
-                int scaled = level * 5;
-                int step = event.code == KEY_RIGHT ? scaled / max + 1 : (scaled + max - 1) / max - 1;
-                if (step >= 1 && step <= 5) {
-                    int next = (max * step + 2) / 5;
-                    if (next < 1)
-                        next = 1;
-                    if (preview || screen_set_light(next)) {
-                        level = next;
-                        if (preview)
-                            printf("brightness %d\n", level);
-                        else
-                            screen_display(level * 100 / max);
-                    }
+                int scaled = level * BRIGHTNESS_STEPS;
+                int step = event.code == KEY_RIGHT ? scaled / max + 1
+                    : (scaled + max - 1) / max - 1;
+                if (step < 1 || step > BRIGHTNESS_STEPS) {
+                    held_brightness = 0;
+                    continue;
                 }
+                int next = (max * step + BRIGHTNESS_STEPS / 2) / BRIGHTNESS_STEPS;
+                // Older DTBs expose only ten levels. Skip duplicate steps on those.
+                if (next == level)
+                    next += event.code == KEY_RIGHT ? 1 : -1;
+                if (next < 1 || next > max || (!preview && !screen_set_light(next))) {
+                    held_brightness = 0;
+                    continue;
+                }
+                level = next;
+                if (preview) {
+                    printf("brightness %d\n", level * 100 / max);
+                    fflush(stdout);
+                } else {
+                    screen_display(level * 100 / max);
+                }
+                long long now = brightness_now_ms();
+                held_brightness = now < 0 ? 0 : event.code;
+                brightness_deadline = now + (repeat_brightness ? HOLD_REPEAT_MS : HOLD_DELAY_MS);
             }
             continue;
         }
@@ -435,8 +485,8 @@ int main(int argc, char **argv)
             }
             if (!confirm && selected == SETTING_DISPLAY) {
                 display = true;
-                max = preview ? 5 : screen_light(true);
-                level = preview ? 3 : screen_light(false);
+                max = preview ? BRIGHTNESS_STEPS : screen_light(true);
+                level = preview ? 12 : screen_light(false);
                 if (level <= 0 || level > max)
                     max = -1;
                 screen_display(max > 0 ? level * 100 / max : -1);

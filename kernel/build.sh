@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the matching V90 kernel and modules without changing the bootloader/DTB.
+# Build the matching V90 kernel and modules and the host device tree compiler.
 set -euo pipefail
 archive=$(realpath "$1")
 toolchain=$(realpath "$2")
@@ -15,6 +15,7 @@ if [[ ${FLIP_PANEL_SPLASH:-0} == 1 ]]; then
     patch -d "$src" -p1 < "$kit/kernel/flip-boot-splash.patch"
     python3 "$kit/scripts/splash.py" --kernel-header "$src/drivers/video/fbdev/flip-splash.h"
 fi
+patch -d "$src" -p1 < "$kit/kernel/flip-volume-steps.patch"
 export ARCH=arm CROSS_COMPILE="$work/toolchain/gcc-14.2.0-nolibc/arm-linux-gnueabi/bin/arm-linux-gnueabi-"
 export KBUILD_BUILD_TIMESTAMP='2025-11-30 00:00:00 UTC'
 export KBUILD_BUILD_USER=flip KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
@@ -23,5 +24,6 @@ make -C "$src" O="$work/obj" miyoo_defconfig
 "$src/scripts/config" --file "$work/obj/.config" --enable MULTIUSER --set-str LOCALVERSION '-miyoo-flip'
 make -C "$src" O="$work/obj" olddefconfig
 make -C "$src" O="$work/obj" -j"${JOBS:-8}" zImage modules
+make -C "$src" O="$work/obj" scripts_dtc
 make -C "$src" O="$work/obj" INSTALL_MOD_PATH="$work/installed" INSTALL_MOD_STRIP=1 modules_install
 rm -f -- "$work/installed/lib/modules/5.15.141-miyoo-flip/"{build,source}

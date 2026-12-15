@@ -33,7 +33,7 @@ Without `--keep-work`, the downloaded packages and build workspace are removed o
 
 ## What the build does
 
-1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses SPL/U-Boot and the board DTB. [The kernel builder](../kernel/build.sh) builds Linux and matching modules with MULTIUSER enabled so apps can drop privileges. Flip packages its own boot script from `scripts/boot.cmd`.
+1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses SPL/U-Boot and the board DTB, changing only the backlight levels to add 5% steps. [The kernel builder](../kernel/build.sh) builds Linux and matching modules with MULTIUSER enabled so apps can drop privileges. Flip packages its own boot script from `scripts/boot.cmd`.
 2. Assembles a new 8 MiB boot FAT with the V90 profile. Builds Flip's own read-only root filesystem from `rootfs/`, using a pinned ARMv5-compatible Debian BusyBox. Builds [Flip Music](MUSIC.md) with the pinned fixed-point mpg123 decoder and the existing ALSA runtime.
 3. Checks Btrfs and assembles the image with the loader at `0x2000`, BOOT at LBA 2048 and the 128 MiB root at LBA 18432. The flashed image has no swap or data partition; [first boot creates FLIPDATA](STORAGE.md). The raw image is 143,654,912 bytes.
 

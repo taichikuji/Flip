@@ -81,6 +81,20 @@ def set_runtime_permissions(root):
             path.chmod(0o644)
 
 
+def configure_backlight(dtc, dtb):
+    # Preserve the pinned board tree and PWM period. Only double the level table.
+    source = subprocess.check_output([dtc, "-q", "-I", "dtb", "-O", "dts", dtb], text=True)
+    old = "brightness-levels = <" + " ".join(f"0x{i:02x}" for i in range(0, 101, 10)) + ">;"
+    new = "brightness-levels = <" + " ".join(f"0x{i:02x}" for i in range(0, 101, 5)) + ">;"
+    default = "default-brightness-level = <0x05>;"
+    if source.count(old) != 1 or source.count(default) != 1:
+        raise ValueError("unexpected V90 backlight profile")
+    # Keep the original 50% power-on duty cycle (index 10 in the new table).
+    updated = source.replace(old, new).replace(default, "default-brightness-level = <0x0a>;")
+    subprocess.run([dtc, "-q", "-I", "dts", "-O", "dtb", "-o", dtb, "-"],
+                   input=updated, text=True, check=True)
+
+
 def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, kernel, work):
     config = (kernel / "obj/.config").read_text().splitlines()
     if "CONFIG_MULTIUSER=y" not in config:
@@ -111,6 +125,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         stream.truncate(BOOT_SECTORS * SECTOR)
     run("mformat", "-i", boot, "-T", str(BOOT_SECTORS), "-v", "FLIPBOOT", "::")
     run("mcopy", "-i", stock_boot, "::suniv-f1c100s-miyoo.dtb", work)
+    configure_backlight(kernel / "obj/scripts/dtc/dtc", work / "suniv-f1c100s-miyoo.dtb")
     run("mcopy", "-i", boot, work / "suniv-f1c100s-miyoo.dtb", "::")
     run("mcopy", "-i", boot, kernel / "obj/arch/arm/boot/zImage", "::")
     (work / "boot.scr").write_bytes(boot_script((SCRIPTS / "boot.cmd").read_bytes()))

@@ -203,6 +203,8 @@ def check_handoff(directory):
     launcher, menu, flag, brightness = [directory / name for name in
                                          ("launcher", "menu", "flag", "brightness")]
     brightness.write_text("0\n")
+    maximum = directory / "max_brightness"
+    maximum.write_text("20\n")
     menu.write_text("#!/bin/sh\necho tools\n")
     launcher.write_text("#!/bin/sh\necho launcher\nexit 1\n")
     menu.chmod(0o755)
@@ -210,7 +212,8 @@ def check_handoff(directory):
     text = Path(__file__).resolve().parents[1].joinpath("rootfs", "etc/flip-home").read_text()
     for old, new in (("/bin/flip-launcher", launcher), ("/bin/flip-menu", menu),
                      ("/run/flip-launcher-attempted", flag),
-                     ("/sys/class/backlight/backlight/brightness", brightness)):
+                     ("/sys/class/backlight/backlight/brightness", brightness),
+                     ("/sys/class/backlight/backlight/max_brightness", maximum)):
         text = text.replace(old, str(new))
     entry = directory / "flip-home"
     entry.write_text(text)
@@ -222,7 +225,7 @@ def check_handoff(directory):
     assert result.returncode == 1 and result.stdout == "launcher\n"
     result = start()
     assert result.returncode == 0 and result.stdout == "tools\n"
-    assert brightness.read_text() == "5\n"
+    assert brightness.read_text() == "10\n"
     print("PASS: failed launcher is attempted once; recovery restores dark display")
 
     flag.unlink()

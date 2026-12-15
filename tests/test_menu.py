@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Exercise the actual menu with ARM32 evdev records, without powering off."""
+import os
+import queue
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 UP, DOWN, LEFT, RIGHT, A, B = 103, 108, 105, 106, 56, 29
@@ -22,13 +25,13 @@ select_shutdown = key(DOWN) * 6 + key(A)
 select_usb = key(DOWN) * 3 + key(A)
 
 cases = {
-    "Sound starts at 5 and has minimum and maximum bounds": (
-        key(DOWN) * 2 + key(A) + key(LEFT) * 9 + key(RIGHT) * 13 + key(B),
-        ["volume " + str(i) for i in (*range(4, -1, -1), *range(1, 11))],
+    "Sound moves in 5% steps without changing its input behavior": (
+        key(DOWN) * 2 + key(A) + key(RIGHT, 2) + key(LEFT) * 15 + key(RIGHT) * 25 + key(B),
+        ["volume " + str(i) for i in (*range(45, -1, -5), *range(5, 101, 5))],
     ),
-    "Display adjusts brightness in Settings and never selects off": (
-        key(DOWN) + key(A) + key(LEFT) * 4 + key(RIGHT) * 6 + key(B),
-        ["brightness " + str(n) for n in (2, 1, 2, 3, 4, 5)],
+    "Brightness moves in 5% steps, stopping at 5% and 100%": (
+        key(DOWN) + key(A) + key(LEFT) * 25 + key(RIGHT) * 25 + key(B),
+        ["brightness " + str(n) for n in (*range(55, 0, -5), *range(10, 101, 5))],
     ),
     "Settings Help shows controls and files without running actions": (
         key(DOWN) * 4 + key(A) + key(RIGHT) + key(LEFT) + key(B),
@@ -147,3 +150,45 @@ with tempfile.TemporaryDirectory() as temp:
         subprocess.run([*sys.argv[1:], "--frame", f"welcome-{page}", str(out)], check=True)
         assert out.read_bytes().startswith(header)
         print(f"PASS: welcome card {page} renders at 320 by 240")
+
+
+# A FIFO imitates the V90 keypad: hold sends no events until the release.
+with tempfile.TemporaryDirectory() as temp:
+    events = Path(temp, "events")
+    os.mkfifo(events)
+    with subprocess.Popen([*sys.argv[1:], "--preview", str(events)],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as menu:
+        changes = queue.Queue()
+
+        def capture():
+            for line in menu.stdout:
+                if line.startswith("brightness "):
+                    changes.put(int(line.split()[1]))
+
+        reader = threading.Thread(target=capture, daemon=True)
+        reader.start()
+        with events.open("wb", buffering=0) as writer:
+            writer.write(key(DOWN) + key(A) + key(RIGHT))
+            assert [changes.get(timeout=3) for _ in range(3)] == [65, 70, 75]
+            writer.write(key(RIGHT, 0))
+
+            def wait_for_quiet(last):
+                # Allow at most one frame that was already queued as we released the key.
+                try:
+                    last = changes.get(timeout=0.25)
+                except queue.Empty:
+                    return last
+                try:
+                    extra = changes.get(timeout=0.25)
+                except queue.Empty:
+                    return last
+                raise AssertionError(f"brightness kept repeating after release/exit: {last}, {extra}")
+
+            last = wait_for_quiet(75)
+            writer.write(key(LEFT))
+            assert [changes.get(timeout=3) for _ in range(3)] == [last - 5, last - 10, last - 15]
+            writer.write(key(B))  # Leaving Settings stops the timer even before key-up.
+            wait_for_quiet(last - 15)
+        assert menu.wait(timeout=5) == 0, menu.stderr.read()
+        reader.join(timeout=1)
+    print("PASS: held brightness repeats in both directions and stops after release/exit")

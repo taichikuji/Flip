@@ -10,7 +10,7 @@ Flip starts the built-in tools automatically. The next boot attempts Home again.
   is selected first; **B** also takes you back without shutting down.
 - On Home and in the built-in tools, the **center button** turns only the
   backlight off or restores its previous level. Presses made while the screen
-  is off aren't passed to the menu. Settings → Display has 20% steps; this is not suspend.
+  is off aren't passed to the menu. Settings → Brightness adjusts in 5% steps. Hold Left or Right to repeat.
   The shortcut does not take over while a third-party app owns input.
 - The battery has **five bars**, not a percentage. Flip uses
   [MiyooCFW's voltage bands](https://github.com/MiyooCFW/gmenu2x/blob/master/src/platform/miyoo.h)
