@@ -31,18 +31,26 @@ static void collect(int folder, struct music_library *l, unsigned album, int dir
     for (struct dirent *e; (e = readdir(dir));) {
         if (e->d_name[0] == '.' || strlen(e->d_name) >= MUSIC_NAME)
             continue;
-        struct stat st;
-        if (fstatat(folder, e->d_name, &st, AT_SYMLINK_NOFOLLOW))
-            continue;
-        if (dirs && S_ISDIR(st.st_mode) && l->album_count < ALBUM_LIMIT) {
+        // Use the type from readdir when available. Playback still opens
+        // with O_NOFOLLOW and checks the actual file before decoding.
+        unsigned type = e->d_type;
+        if (type == DT_UNKNOWN) {
+            struct stat st;
+            if (fstatat(folder, e->d_name, &st, AT_SYMLINK_NOFOLLOW))
+                continue;
+            type = IFTODT(st.st_mode);
+        }
+        if (dirs && type == DT_DIR && l->album_count < ALBUM_LIMIT) {
             strcpy(l->albums[l->album_count++], e->d_name);
-        } else if (S_ISREG(st.st_mode) && l->count < TRACK_LIMIT) {
+        } else if (type == DT_REG) {
             size_t len = strlen(e->d_name);
             if (len <= 4 || strcasecmp(e->d_name + len - 4, ".mp3"))
                 continue;
             struct music_track *t = &l->tracks[l->count++];
             t->album = album;
             strcpy(t->name, e->d_name);
+            if (l->count == TRACK_LIMIT)
+                break;
         }
     }
     closedir(dir);
