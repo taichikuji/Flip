@@ -536,33 +536,44 @@ static void app_icon(unsigned x, unsigned y, enum app_icon icon, uint32_t c)
     }
 }
 
-static void app_detail(unsigned y, const char *value)
+// Use identical word wrapping for scrolling and rendering, including blank log lines.
+static const char *detail_line(const char *value, char *line)
 {
-    // One wrap at 45 glyphs fits the display; preserve line breaks from logs.
-    for (; value && *value && y <= 202; y += 14) {
-        while (*value == ' ')
-            ++value;
-        size_t n = strcspn(value, "\n");
-        if (n >= APP_DESCRIPTION) {
-            n = APP_DESCRIPTION - 1;
-            for (size_t split = n; split > 0; --split)
-                if (value[split] == ' ') {
-                    n = split;
-                    break;
-                }
-        }
-        char line[APP_DESCRIPTION];
+    while (*value == ' ')
+        ++value;
+    size_t n = strcspn(value, "\n");
+    if (n >= APP_DESCRIPTION) {
+        n = APP_DESCRIPTION - 1;
+        for (size_t split = n; split > 0; --split)
+            if (value[split] == ' ') {
+                n = split;
+                break;
+            }
+    }
+    if (line) {
         memcpy(line, value, n);
         line[n] = 0;
-        app_label(16, y, line, 1, WHITE);
-        value += n;
-        if (*value == '\n')
-            ++value;
     }
+    value += n;
+    return *value == '\n' ? value + 1 : value;
+}
+
+static unsigned detail_y(enum apps_view view)
+{
+    return view == APPS_MANUAL ? 82 : 94;
+}
+
+unsigned screen_app_scroll_max(enum apps_view view, const char *detail)
+{
+    unsigned rows = 1 + (202 - detail_y(view)) / 14;
+    unsigned lines = 0;
+    for (; *detail; detail = detail_line(detail, NULL))
+        ++lines;
+    return lines > rows ? lines - rows : 0;
 }
 
 static void render_apps(const struct app_entry *apps, size_t count, size_t selected,
-                        enum apps_view view, unsigned action, int charge, bool charging,
+                        enum apps_view view, unsigned action, unsigned scroll, int charge, bool charging,
                         const char *status, const char *detail)
 {
     frame(view == APPS_ADD ? "ADD APPS" : view == APPS_ACTIONS ? "APP OPTIONS" :
@@ -578,18 +589,16 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
                 row(160, 30, "LAST OUTPUT", action == 2);
             footer("A SELECT", "B BACK", "UP DOWN MOVE");
         } else {
-            if (view == APPS_RESULT) {
+            if (view == APPS_RESULT)
                 app_label(16, 77, status, 1, CITRUS);
-                // Prioritize recent lines if a command prints a longer diagnostic.
-                unsigned lines = 0;
-                for (const char *end = detail + strlen(detail); end > detail;)
-                    if (*--end == '\n' && ++lines == 7) {
-                        detail = end + 1;
-                        break;
-                    }
+            for (unsigned i = 0; i < scroll && *detail; ++i)
+                detail = detail_line(detail, NULL);
+            for (unsigned y = detail_y(view); *detail && y <= 202; y += 14) {
+                char line[APP_DESCRIPTION];
+                detail = detail_line(detail, line);
+                app_label(16, y, line, 1, WHITE);
             }
-            app_detail(view == APPS_MANUAL ? 82 : 94, detail);
-            footer("B BACK", NULL, NULL);
+            footer("B BACK", NULL, scroll || *detail ? "UP DOWN SCROLL" : NULL);
         }
         return;
     }
@@ -631,7 +640,7 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
     snprintf(position, sizeof position, "%u OF %u", (unsigned)selected + 1, (unsigned)count);
     text(304 - strlen(position) * 6, 207, position, 1, CITRUS);
     if (count > APP_ROWS)
-        text(16, 207, "LEFT/RIGHT PAGE", 1, CITRUS);
+        text(16, 207, "LEFT/RIGHT PAGE   L1/R1 INITIAL", 1, CITRUS);
     rect(12, FOOTER_LINE, 296, 1, MUTED);
     hint(14, "A RUN", false);
     hint(58, "B BACK", false);
@@ -641,11 +650,11 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
 }
 
 void screen_apps(const struct app_entry *apps, size_t count, size_t selected, enum apps_view view,
-                 unsigned action, int charge, bool charging, const char *status, const char *detail)
+                 unsigned action, unsigned scroll, int charge, bool charging, const char *status, const char *detail)
 {
     if (!fb)
         return;
-    render_apps(apps, count, selected, view, action, charge, charging, status, detail);
+    render_apps(apps, count, selected, view, action, scroll, charge, charging, status, detail);
     present();
 }
 
@@ -1013,7 +1022,7 @@ int screen_preview(const char *state, const char *path)
     else if (!strcmp(state, "guide-controls") || !strcmp(state, "guide-files"))
         render_guide(!strcmp(state, "guide-files"));
     else if (!strcmp(state, "apps-add"))
-        render_apps(NULL, 0, 0, APPS_ADD, 0, 4, false, NULL, NULL);
+        render_apps(NULL, 0, 0, APPS_ADD, 0, 0, 4, false, NULL, NULL);
     else if (!strncmp(state, "apps-", 5)) {
         const struct app_entry entries[] = {
             {.title = "Hello Folder", .description = "Reads a file from its own folder",
@@ -1026,7 +1035,7 @@ int screen_preview(const char *state, const char *path)
         else if (!strcmp(state, "apps-manual")) view = APPS_MANUAL;
         else if (!strcmp(state, "apps-result")) view = APPS_RESULT;
         else return 2;
-        render_apps(entries, 2, 0, view, 0, 4, false,
+        render_apps(entries, 2, 0, view, 0, 0, 4, false,
                     view == APPS_RESULT ? "APP FINISHED" : NULL,
                     view == APPS_MANUAL ? "This app reads message.txt from its own folder." :
                     "Hello from an app folder!");

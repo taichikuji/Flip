@@ -128,6 +128,33 @@ def check_apps(directory):
         "page APPS focus",
     ], result.stdout
 
+    # Ten wrapped rows in a nine-row Help view. Stop at both edges.
+    (apps / "Demo With Spaces.txt").write_text(("a" * 24 + " ") * 10)
+    events.write_bytes(event(RIGHT) + event(A) + event(select) + event(down)
+                       + event(A) + event(down) * 2 + event(103) * 2 + event(B))
+    result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
+                            check=True, capture_output=True, text=True, timeout=5)
+    assert [s for s in result.stdout.splitlines() if s.startswith("scroll")] == [
+        "scroll 1", "scroll 0"
+    ], result.stdout
+    assert result.stdout.endswith("options My Demo 1 favorite\n")
+
+    # Built-in Music, favorites and regular titles form separate runs.
+    l1, r1 = 15, 14
+    for name in ("1", "2", "alpha", "Beta"):
+        (apps / f"{name}.sh").touch()
+    (apps / "Z.sh").write_text("# flip-title: Apple\n")
+    events.write_bytes(event(RIGHT) + event(A) + event(r1) * 3 + event(down)
+                       + event(r1) * 2 + event(l1) * 2)
+    result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
+                            check=True, capture_output=True, text=True, timeout=5)
+    assert [line.split("[")[1].split("]")[0] for line in result.stdout.splitlines()[2:]] == [
+        "Demo With Spaces.SH", "", "1.sh", "alpha.sh", "Z.sh", "Beta.sh",
+        "Demo With Spaces.SH", "Beta.sh", "alpha.sh",
+    ], result.stdout
+    for name in ("1", "2", "alpha", "Beta", "Z"):
+        (apps / f"{name}.sh").unlink()
+
     # Page skips five rows. Use a live input fixture to copy a folder after opening Apps.
     for index in range(6):
         (apps / f"Tool {index}.sh").touch()

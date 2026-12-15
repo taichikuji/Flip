@@ -17,8 +17,9 @@ int screen_light(bool maximum);
 bool screen_set_light(int level);
 struct app_entry;
 enum apps_view { APPS_LIST, APPS_ADD, APPS_ACTIONS, APPS_MANUAL, APPS_RESULT };
+unsigned screen_app_scroll_max(enum apps_view view, const char *detail);
 void screen_apps(const struct app_entry *apps, size_t count, size_t selected, enum apps_view view,
-                 unsigned action, int charge, bool charging, const char *status, const char *detail);
+                 unsigned action, unsigned scroll, int charge, bool charging, const char *status, const char *detail);
 bool screen_guide(unsigned page);
 enum { WELCOME_PAGES = 4 };
 bool screen_welcome(unsigned page);

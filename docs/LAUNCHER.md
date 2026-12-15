@@ -39,12 +39,17 @@ Flip Original before FLIPDATA is available. Flashing erases the card.
 
 Flip Music is built in. Other apps can be **trusted POSIX shell shortcuts**.
 In **Apps**, use **Up/Down** to browse and **Left/Right** to jump a page.
+**L1/R1** jump to the first app in the previous/next group, wrapping at
+the ends. Groups follow the displayed title initial, ignoring case and
+grouping consecutive digits. Favorites and built-in Music stay separate.
 **A** runs the selected app, **B** goes back, and **X** shows installation help.
 **Y** refreshes without leaving the list after you finish transferring files.
 
 Press **Select** for **Help**, to pin an app as a **Favorite**, or to revisit
 **Last Output** for the most recent run. Favorites appear first; Flip remembers
 your selection by filename in `FLIPDATA/Apps/.flip-apps`, but still boots to Home.
+In Help and Last Output, **Up/Down** scroll through long text. Help opens
+at the beginning and output at the last visible lines of the captured log.
 **Settings → Help** has a quick guide to controls and moving files.
 
 ### Add an app

@@ -5,6 +5,7 @@
 #include "theme.h"
 #include "screen.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -78,7 +79,7 @@ struct apps_page {
     size_t count, index;
     int folder;
     enum apps_view view;
-    unsigned action;
+    unsigned action, scroll;
     bool loaded, have_output;
     char last[APP_FILENAME], saved[APP_FILENAME], output_app[APP_FILENAME];
     char output[APP_DETAIL], manual[APP_DETAIL], reason[APP_DESCRIPTION];
@@ -97,7 +98,7 @@ static void show_apps(bool preview, const struct apps_page *p, int charge, bool 
     const char *status = p->view == APPS_RESULT ? p->reason : p->notice;
     const struct app_entry *app = &p->entries[p->index];
     if (!preview)
-        screen_apps(p->entries, p->count, p->index, p->view, p->action,
+        screen_apps(p->entries, p->count, p->index, p->view, p->action, p->scroll,
                     charge, charging, status, detail);
     else if (p->view == APPS_ADD)
         puts("apps help");
@@ -150,6 +151,30 @@ static void leave_apps(struct apps_page *p)
         strcpy(p->saved, p->last);
     close(p->folder);
     p->folder = -1;
+}
+
+// Music and the favorites boundary can interrupt an alphabetical run.
+static bool same_group(const struct app_entry *a, const struct app_entry *b)
+{
+    if (a->favorite != b->favorite || !a->filename[0] || !b->filename[0])
+        return false;
+    int x = toupper((unsigned char)a->title[0]);
+    int y = toupper((unsigned char)b->title[0]);
+    return x == y || (isdigit(x) && isdigit(y));
+}
+
+static size_t app_group(const struct apps_page *p, bool forward)
+{
+    size_t i = p->index;
+    if (!forward) {
+        while (i && same_group(&p->entries[i - 1], &p->entries[i]))
+            --i;
+    }
+    // Both directions land on the first item, even across the end of the list.
+    do {
+        i = (i + (forward ? 1 : p->count - 1)) % p->count;
+    } while (i && same_group(&p->entries[i - 1], &p->entries[i]));
+    return i;
 }
 
 static size_t app_move(size_t selected, size_t count, int key)
@@ -213,6 +238,7 @@ static void record_output(struct apps_page *p, int code, bool music)
         strcpy(p->reason, "COULD NOT START OR WAIT FOR APP");
     else
         snprintf(p->reason, sizeof p->reason, "EXIT CODE %d", code);
+    p->scroll = screen_app_scroll_max(APPS_RESULT, p->output);
     p->view = APPS_RESULT;
 }
 
@@ -315,13 +341,26 @@ int main(int argc, char **argv)
                 unsigned choices = selected_has_output(&apps) ? 3 : 2;
                 if (key == KEY_LEFTCTRL) {
                     apps.view = apps.view == APPS_MANUAL ? APPS_ACTIONS : APPS_LIST;
+                } else if ((apps.view == APPS_MANUAL || apps.view == APPS_RESULT) &&
+                           (key == KEY_UP || key == KEY_DOWN)) {
+                    const char *detail = apps.view == APPS_MANUAL ? apps.manual : apps.output;
+                    if (key == KEY_UP && apps.scroll)
+                        --apps.scroll;
+                    else if (key == KEY_DOWN && apps.scroll < screen_app_scroll_max(apps.view, detail))
+                        ++apps.scroll;
+                    else
+                        continue;
+                    if (preview)
+                        printf("scroll %u\n", apps.scroll);
                 } else if (apps.view == APPS_ACTIONS && (key == KEY_UP || key == KEY_DOWN)) {
                     apps.action = (apps.action + (key == KEY_UP ? choices - 1 : 1)) % choices;
                 } else if (apps.view == APPS_ACTIONS && key == KEY_LEFTALT) {
                     if (apps.action == 1) {
                         app_manual(apps.folder, entry, apps.manual);
+                        apps.scroll = 0;
                         apps.view = APPS_MANUAL;
                     } else if (apps.action == 2) {
+                        apps.scroll = screen_app_scroll_max(APPS_RESULT, apps.output);
                         apps.view = APPS_RESULT;
                     } else {
                         entry->favorite = !entry->favorite;
@@ -356,8 +395,11 @@ int main(int argc, char **argv)
                     apps.view = APPS_ACTIONS;
                     apps.action = 0;
                 } else if (apps.count && (key == KEY_UP || key == KEY_DOWN ||
-                                          key == KEY_LEFT || key == KEY_RIGHT)) {
-                    apps.index = app_move(apps.index, apps.count, key);
+                                          key == KEY_LEFT || key == KEY_RIGHT ||
+                                          key == KEY_TAB || key == KEY_BACKSPACE)) {
+                    apps.index = key == KEY_TAB || key == KEY_BACKSPACE
+                        ? app_group(&apps, key == KEY_BACKSPACE)
+                        : app_move(apps.index, apps.count, key);
                     strcpy(apps.last, apps.entries[apps.index].filename);
                     apps.notice = NULL;
                 } else if (apps.count && key == KEY_LEFTALT) {

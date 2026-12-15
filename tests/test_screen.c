@@ -78,6 +78,10 @@ int __wrap_close(int fd)
 
 int main(void)
 {
+    const char *log = "1\n2\n\n4\n5\n6\n7\n8\n9";
+    assert(screen_app_scroll_max(APPS_RESULT, log) == 1);
+    assert(screen_app_scroll_max(APPS_MANUAL, log) == 0);
+    assert(screen_app_scroll_max(APPS_RESULT, "") == 0);
     memset(framebuffer, 0xa5, sizeof framebuffer);  // Seed the Boot splash.
     assert(__wrap_ioctl(0, KDSETMODE, KD_GRAPHICS) == 0);
     assert(screen_open() && mode == KD_GRAPHICS && framebuffer[0] == 0xa5);
