@@ -166,3 +166,7 @@ full-image bootstrap unless a safe migration from dev20 is verified.
 - [ ] Run RetroArch with one lightweight core on the original V90. Verify ROM
   launch, video, audio, physical controls, save persistence and clean return
   to Flip. Measure peak RAM and performance before adding more cores.
+
+- [ ] Ship RetroArch and a small set of V90-tested cores in the Flip 1.0
+  image. A fresh install should launch a user-supplied ROM from Games
+  without a separate RetroArch download. Do not bundle ROMs or proprietary BIOS files.
