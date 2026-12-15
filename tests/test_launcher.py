@@ -191,6 +191,14 @@ def check_apps(directory):
     result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
                             check=True, capture_output=True, text=True)
     assert result.stdout.splitlines()[-3:] == ["app Music []", "apps help", "app Music []"]
+    package = apps / "Test Package.IPK"
+    package.write_bytes(b"unchecked until launch")
+    (apps / "Alias.ipk").symlink_to(package)
+    events.write_bytes(event(RIGHT) + event(A) + event(down) + event(A))
+    result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
+                            check=True, capture_output=True, text=True)
+    assert "app Test Package [Test Package.IPK]" in result.stdout, result.stdout
+    assert "run Test Package.IPK" in result.stdout, result.stdout
     for mode in ("apps-list", "apps-add", "apps-options", "apps-manual", "apps-result"):
         frame = directory / f"{mode}.ppm"
         subprocess.run([*BIN, "--frame", mode, str(frame)], check=True)

@@ -47,3 +47,16 @@ musl image.
 [Corresponding dosfstools source](https://github.com/dosfstools/dosfstools/releases/tag/v4.2) ·
 [MiyooCFW Buildroot package](https://github.com/MiyooCFW/buildroot/blob/fc489c06805c6e818c30a2e19664a2a6246d7f3e/package/dosfstools/dosfstools.mk) ·
 [GPL-3.0 license text](../licenses/umtprd-GPL-3.0.txt)
+
+## Native homebrew
+
+The shared runtime comes from the same pinned MiyooCFW 2.0.0 Beta 2 musl
+image. See the [Buildroot packages and license files](https://github.com/MiyooCFW/buildroot/tree/fc489c06805c6e818c30a2e19664a2a6246d7f3e/package)
+and [exact SONAME list](../scripts/build.py). It includes SDL 1.2, SDL_image,
+SDL_gfx, SDL_ttf, tslib, JPEG, PNG, TIFF, WebP, mpg123, Ogg, Tremor, Speex,
+FreeType, bzip2, zlib, libzip, XZ, libxml2, libgcc and libstdc++. Flip
+dynamically links these unmodified libraries. GCC runtime components use
+the [GCC Runtime Library Exception](https://www.gnu.org/licenses/gcc-exception-3.1.html).
+The Debian [DejaVu fonts](https://sources.debian.org/src/fonts-dejavu/2.37-6/)
+carry their notice at `/usr/share/fonts/dejavu/copyright`. The two upstream
+test applications are downloaded separately and are never bundled.

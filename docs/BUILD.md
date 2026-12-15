@@ -66,9 +66,29 @@ checks every inode owner and verifies the modes needed by Flip Music.
 ## Linux host checks
 
 Run `./tests/host.sh` as a regular user with Bash, Python 3, GCC, FFmpeg,
-ALSA development files and mpg123 development files (Debian packages
-`ffmpeg libasound2-dev libmpg123-dev`). It builds in a temporary directory,
+ALSA, zlib and mpg123 development files (Debian packages
+`ffmpeg libasound2-dev libmpg123-dev zlib1g-dev`). It builds in a temporary directory,
 feeds ARM32 events to native preview binaries, exercises the shell scripts
 with fixtures, and plays generated MP3s into ALSA's null sink. It does not
 test the target ABI, SD partitioning or physical devices. For ARM checks,
 see [the architecture map](ARCHITECTURE.md#tests-and-hardware-checks).
+
+## Original IPK smoke test
+
+Use the [original GMU and Reader packages](LAUNCHER.md#miyoocfw-homebrew),
+Zig 0.15.2, static qemu-arm, the zlib headers extracted from the armel
+development package in build.sh, and an empty test directory. From the
+repository run the following with the paths adjusted to your downloads.
+
+```sh
+dd if=dist/Flip-v90-dev.img of=root.btrfs bs=1M skip=9
+mkdir root
+unshare -r btrfs restore -mS root.btrfs root
+bash tests/homebrew/target.sh root zlib/usr/include gmu-miyoo-m1_musl.ipk reader_musl.ipk
+```
+
+The test uses a disposable copy of the restored image. An ARM test harness
+exercises the launcher scanner, pinned package descriptor and importer as
+UID 1002. It substitutes QEMU at exec, SDL dummy drivers and a synthetic
+Menu key. It checks both frames, clean exit and a missing SDL diagnostic.
+Device grants, VT restoration and sound on the speaker need a V90.

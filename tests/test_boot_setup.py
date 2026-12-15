@@ -95,7 +95,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     assert logs[:5] == ["FLIPDATA: probe start", "FLIPDATA: probe new",
                         "FLIPDATA: welcome enter", "FLIPDATA: welcome exit=0",
                         "FLIPDATA: preparing data volume"], logs
-    assert all((root / "data" / name).is_dir() for name in ("Music", "ROMs", "Apps"))
+    assert all((root / "data" / name).is_dir() for name in ("Music", "ROMs", "Apps", "Books"))
     print("PASS: fresh setup finishes and unmounts before asking to flip the switch")
 
     marker = root / ".flip-welcomed"

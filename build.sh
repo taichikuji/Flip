@@ -69,6 +69,8 @@ tool() {
     fetch "$pool/$1" "$2" "$work/tool.deb"
     dpkg-deb -x "$work/tool.deb" "$work/tools"
 }
+tool 'f/fonts-dejavu/fonts-dejavu-core_2.37-6_all.deb' 8892669e51aab4dc56682c8e39d8ddb7d70fad83c369344e1e240bf3ca22bb76
+tool 'z/zlib/zlib1g-dev_1.3.dfsg+really1.3.1-1+deb13u1_armel.deb' 7a3e39e2acce092c29cc8065a37050f9e7465e177e122f6020debe1455173e15
 tool 'm/mtools/mtools_4.0.26-1_amd64.deb' 8a487e11fbd60daf9513cdc6c8035c5c67c62dc2b2d19af16b83ac6b134b8231
 tool 'b/btrfs-progs/btrfs-progs_6.14-1_amd64.deb' ae3ab86d467b8b765ea1ea3e264c11a07a6f8a73e6b3df665c787d45b9b3491f
 tool 'l/lzo2/liblzo2-2_2.10-2_amd64.deb' 4f08e092c76e425295a498cd547dc9b8f6a595473f3020ab8c96309b29872636
@@ -104,7 +106,7 @@ export PATH="$work/tools/usr/bin:$work/tools/usr/sbin:$PATH"
 export LD_LIBRARY_PATH="$work/tools/lib/x86_64-linux-gnu:$work/tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 python3 "$kit/scripts/build.py" "$work/miyoo.zip" "$work/busybox.deb" "$work/staging/Flip-v90.img" "$work/flip-menu" "$work/flip-storage" "$work/flip-launcher" \
-    "$work/mpg123.tar.bz2" "$work/alsa-dev.deb" "$work/tools/zig-x86_64-linux-0.15.2/zig" "$work/kernel"
+    "$work/mpg123.tar.bz2" "$work/alsa-dev.deb" "$work/tools/zig-x86_64-linux-0.15.2/zig" "$work/kernel" "$work/tools"
 # Copy into an exclusive regular file: don't overwrite an intervening file/link.
 python3 - "$work/staging/Flip-v90.img" "$output" <<'PY'
 from pathlib import Path

@@ -1,0 +1,219 @@
+#include "ipk.h"
+#include "keypad.h"
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <grp.h>
+#include <linux/fb.h>
+#include <linux/kd.h>
+#include <linux/vt.h>
+#include <signal.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/mount.h>
+#include <sys/prctl.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <termios.h>
+#include <unistd.h>
+
+#define WORK "/run/flip-app"
+enum { APP_ID = 1002, ARCHIVE = 3 };
+static volatile sig_atomic_t interrupted;
+
+static void stop(int sig)
+{
+    interrupted = sig;
+}
+
+static bool has_display(pid_t pid, dev_t display)
+{
+    char path[64];
+    snprintf(path, sizeof path, "/proc/%d/fd", pid);
+    DIR *fds = opendir(path);
+    if (!fds) return false;
+    bool found = false;
+    for (struct dirent *e; (e = readdir(fds));) {
+        struct stat st;
+        if (*e->d_name != '.' && !fstatat(dirfd(fds), e->d_name, &st, 0) &&
+            S_ISCHR(st.st_mode) && st.st_rdev == display) {
+            found = true;
+            break;
+        }
+    }
+    closedir(fds);
+    return found;
+}
+
+// The board lacks /proc/.../children. As a dedicated subreaper we can
+// identify adopted children by PPid even if they started another session.
+static void reap(void)
+{
+    while (true) {
+        pid_t child = waitpid(-1, NULL, WNOHANG);
+        if (child < 0 && errno == ECHILD) return;
+        if (child != 0) continue;
+        DIR *proc = opendir("/proc");
+        if (!proc) { perror("/proc"); return; }
+        for (struct dirent *e; (e = readdir(proc));) {
+            int pid = atoi(e->d_name);
+            if (pid <= 0) continue;
+            char path[64], line[512];
+            snprintf(path, sizeof path, "/proc/%d/stat", pid);
+            int fd = open(path, O_RDONLY);
+            if (fd < 0) continue;
+            ssize_t n = read(fd, line, sizeof line - 1);
+            close(fd);
+            if (n <= 0) continue;
+            line[n] = 0;
+            char *end = strrchr(line, ')');
+            int parent;
+            if (end && sscanf(end, ") %*c %d", &parent) == 1 && parent == getpid())
+                kill(pid, SIGKILL);
+        }
+        closedir(proc);
+        usleep(10000);
+    }
+}
+
+static int wait_app(pid_t pid, dev_t display)
+{
+    int status = 0, ticks = 0;
+    bool started = false, exited = false;
+    while (!interrupted) {
+        pid_t result = waitpid(pid, &status, started ? 0 : WNOHANG);
+        if (result == pid) { exited = true; break; }
+        if (result < 0 && errno != EINTR) break;
+        if (has_display(pid, display)) {
+            started = true;
+        } else if (++ticks > 120) {
+            fprintf(stderr, "No /dev/fb0 within 12s. Apps cannot use /dev/mem.\n");
+            break;
+        } else usleep(100000);
+    }
+    if (!exited) kill(pid, SIGKILL);
+    reap();
+    if (!exited) return 1;
+    if (WIFEXITED(status)) return WEXITSTATUS(status);
+    if (WIFSIGNALED(status)) fprintf(stderr, "App stopped by signal %d\n", WTERMSIG(status));
+    return 1;
+}
+
+static int supervise(dev_t display)
+{
+    int ready[2];
+    if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) || pipe2(ready, O_CLOEXEC)) {
+        perror("App supervision");
+        return 1;
+    }
+    pid_t pid = fork();
+    if (!pid) {
+        close(ready[0]);
+        struct rlimit processes = {32, 32};
+        if (setrlimit(RLIMIT_NPROC, &processes) ||
+            setgroups(0, NULL) || setgid(APP_ID) || setuid(APP_ID) ||
+            getuid() != APP_ID || getgid() != APP_ID ||
+            prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || chdir(WORK)) {
+            perror("Cannot isolate app");
+            _exit(1);
+        }
+        ipk_run(ARCHIVE);
+    }
+    close(ready[1]);
+    close(ARCHIVE);
+    if (pid < 0) {
+        perror("Cannot start app");
+        close(ready[0]);
+        return 1;
+    }
+    // CLOEXEC signals the actual ELF handoff. SD reads and inflation don't
+    // spend the display startup budget, and there is no intermediate wrapper.
+    char byte;
+    while (!interrupted && read(ready[0], &byte, 1) < 0 && errno == EINTR) {}
+    close(ready[0]);
+    return wait_app(pid, display);
+}
+
+int main(void)
+{
+    char keypad[64];
+    const char *nodes[] = {"/dev/fb0", keypad, "/dev/tty0",
+        "/dev/tty1", "/dev/snd/controlC0", "/dev/snd/pcmC0D0p", "/dev/snd/timer"};
+    enum { COUNT = sizeof nodes / sizeof *nodes };
+    struct stat saved[COUNT] = {0};
+    struct sigaction action = {.sa_handler = stop};
+    sigaction(SIGTERM, &action, NULL);
+    sigaction(SIGHUP, &action, NULL);
+    sigaction(SIGINT, &action, NULL);
+    if (getuid() || fcntl(ARCHIVE, F_GETFD) < 0) return 1;
+    if ((mkdir(WORK, 0700) && errno != EEXIST) ||
+        mount("tmpfs", WORK, "tmpfs", MS_NOSUID | MS_NODEV,
+              "size=8m,nr_inodes=640,mode=0700,uid=1002,gid=1002")) {
+        perror("Cannot prepare app tmpfs");
+        return 1;
+    }
+    int result = 1, keyboard = -1;
+    struct termios console;
+    struct fb_var_screeninfo mode;
+    int keys = keypad_open();
+    int fb = open(nodes[0], O_RDWR | O_CLOEXEC);
+    if (fb < 0 || ioctl(fb, FBIOGET_VSCREENINFO, &mode)) {
+        perror("/dev/fb0");
+        goto done;
+    }
+    if (keys < 0) {
+        fprintf(stderr, "Missing miyoo_keypad input device\n");
+        goto done;
+    }
+    snprintf(keypad, sizeof keypad, "/proc/self/fd/%d", keys);
+    if (tcgetattr(0, &console) || ioctl(0, KDGKBMODE, &keyboard)) {
+        perror("/dev/tty1");
+        goto done;
+    }
+    for (int i = 0; i < COUNT; i++) {
+        struct stat st;
+        if (stat(nodes[i], &st) || !S_ISCHR(st.st_mode)) {
+            if (i == COUNT - 1) continue; // Optional ALSA timer.
+            fprintf(stderr, "Missing device %s\n", nodes[i]);
+            goto done;
+        }
+        saved[i] = st;
+        if (chown(nodes[i], -1, APP_ID) || chmod(nodes[i], st.st_mode | (nodes[i] == keypad ? 0040 : 0060))) {
+            perror(nodes[i]);
+            goto done;
+        }
+    }
+    // Don't hand the importer a privileged framebuffer descriptor.
+    close(fb);
+    fb = -1;
+    result = supervise(saved[0].st_rdev);
+    ioctl(0, VT_ACTIVATE, 1);
+    ioctl(0, KDSKBMODE, keyboard);
+    tcsetattr(0, TCSAFLUSH, &console);
+    fb = open(nodes[0], O_RDWR | O_CLOEXEC);
+    if (fb >= 0) {
+        mode.activate = FB_ACTIVATE_NOW;
+        ioctl(fb, FBIOPUT_VSCREENINFO, &mode);
+        ioctl(fb, FBIOBLANK, FB_BLANK_UNBLANK);
+    }
+done:
+    if (fb >= 0) close(fb);
+    for (int i = 0; i < COUNT; i++) {
+        if (!saved[i].st_mode) continue;
+        if (chown(nodes[i], -1, saved[i].st_gid) || chmod(nodes[i], saved[i].st_mode)) {
+            perror(nodes[i]);
+            result = 1;
+        }
+    }
+    if (keys >= 0) close(keys);
+    if (umount2(WORK, MNT_DETACH)) {
+        perror("Cannot release app tmpfs");
+        result = 1;
+    }
+    return result;
+}

@@ -112,14 +112,14 @@ code, artwork or dependencies were imported.
 
 ## P0: drag-and-drop homebrew on the original V90
 
-- [ ] Copy a supported app package into `FLIPDATA/Apps/`, open Apps, and
+- [x] Copy a supported app package into `FLIPDATA/Apps/`, open Apps, and
   press A to launch. No shell wrapper, manual library setup, root login or
   reflash to add an app. Keep existing shell shortcuts working.
-- [ ] Support documented Flip app bundles and prove an import path for
+- [x] Support documented Flip app bundles and prove an import path for
   selected original MiyooCFW packages without recompiling. Start with musl
   ARM926 and a small shared SDL runtime. Test static legacy binaries on
   their own merits; add an isolated uClibc runtime only for titles that need it.
-- [ ] Validate an import before installing it; keep `FLIPDATA` mounted
+- [x] Validate an import before installing it; keep `FLIPDATA` mounted
   `noexec` and activate vetted executables in a managed app directory.
   Do not run IPK install hooks. Run apps without root, grant only the needed
   device access, and give a clear reason if a package is unsupported.
@@ -127,3 +127,29 @@ code, artwork or dependencies were imported.
   SDL game package, then launch both from Apps. Verify display, controls,
   real audio, persistent app state where applicable, clean exit back to Flip,
   and that a rejected or interrupted install leaves the system usable.
+
+### Native IPK validation
+
+- [x] Linux host suite, ARM926 menu and launcher event regressions, image
+  assembly, read-only Btrfs check and all 239 FLIPROOT inode owners.
+- [x] [ARM smoke test](docs/BUILD.md#original-ipk-smoke-test) against the
+  restored image. GMU m1 and Pixel Reader rev1.1 drew nonuniform 320×240
+  frames and returned 0 on simulated Menu. In a separate run GMU opened a
+  generated stereo MP3 at 44.1 kHz through SDL dummy audio. Its optional OSS
+  mixer was unavailable. Real ALSA output and volume remain unverified.
+- [x] Rejected malformed input, traversal, links, duplicate files, bad CRC,
+  excessive inflation, unsafe arguments and non-ELF targets. Removing SDL
+  reported libSDL-1.2.so.0 despite subsequent relocation errors.
+- [x] Host supervision with ARM processes and a stand-in display descriptor.
+  A SIGKILL crash left no detached writer. A missing display timed out at
+  12 s. A running GMU survived past 12 s and exited on simulated Menu.
+- [x] Measured allocated file blocks with `du -sk` on host tmpfs at the end
+  of extraction. Reproducing the experiment's package copy plus compressed
+  tar plus extracted files used 1,140 KiB for GMU versus 708 KiB streamed.
+  The same copy pattern for Reader used 4,820 versus 2,332 KiB. These
+  exclude process memory and metadata. Median host VmRSS across seven
+  QEMU ARM926 Apps previews was 11,496 KiB on 83a1ca3 and 11,548 KiB after
+  with one IPK present. This includes QEMU and is subject to host noise.
+- [ ] V90 validation including peak RAM, VT, keypad, playback, volume,
+  interrupted launch, return to Apps, Flip Music and safe shutdown. Reader
+  is a graphical app. Game compatibility and persistent state remain open.

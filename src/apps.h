@@ -10,7 +10,7 @@ struct app_entry {
     char title[APP_TITLE];
     char description[APP_DESCRIPTION];
     enum app_icon icon;
-    bool bundle, favorite;
+    bool bundle, favorite, ipk;
 };
 
 #define APP_DIR "/run/flip-data/Apps"

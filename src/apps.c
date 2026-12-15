@@ -46,6 +46,12 @@ static bool script_name(const char *name)
     return n > 3 && !strcasecmp(name + n - 3, ".sh");
 }
 
+static bool ipk_name(const char *name)
+{
+    size_t n = strlen(name);
+    return n > 4 && !strcasecmp(name + n - 4, ".ipk");
+}
+
 static int open_bundle(int folder, const char *name)
 {
     return openat(folder, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
@@ -67,6 +73,13 @@ static void read_entry(int fd, const char *name, bool bundle, struct app_entry *
 {
     *entry = (struct app_entry){.bundle = bundle};
     strcpy(entry->filename, name);
+    if (!bundle && ipk_name(name)) {
+        entry->ipk = true;
+        entry->icon = APP_TOOL;
+        label(entry->title, sizeof entry->title, name, strlen(name) - 4);
+        strcpy(entry->description, "MiyooCFW musl package");
+        return; // Browsing never inflates packages.
+    }
     label(entry->title, sizeof(entry->title), name, strlen(name) - (bundle ? 0 : 3));
     strcpy(entry->description, bundle ? "Folder app" : "Shell shortcut");
 
@@ -130,7 +143,7 @@ size_t apps_scan(int folder, struct app_entry entries[APP_LIMIT])
         // A bundle is one real folder deep, with a fixed entry point.
         int bundle = open_bundle(folder, name);
         int script = bundle >= 0 ? open_regular(bundle, "launch.sh") :
-                     script_name(name) ? open_regular(folder, name) : -1;
+                     (script_name(name) || ipk_name(name)) ? open_regular(folder, name) : -1;
         if (bundle >= 0)
             close(bundle);
         if (script >= 0) {
@@ -235,7 +248,7 @@ void app_manual(int folder, const struct app_entry *app, char out[APP_DETAIL])
     } else {
         char name[APP_FILENAME + 1];
         strcpy(name, app->filename);
-        strcpy(name + strlen(name) - 3, ".txt");
+        strcpy(name + strlen(name) - (app->ipk ? 4 : 3), ".txt");
         fd = open_regular(folder, name);
     }
     if (fd < 0)
@@ -315,7 +328,8 @@ int app_wait(int pid, int reader, char out[APP_DETAIL])
 int app_run(int folder, const struct app_entry *app, char out[APP_DETAIL])
 {
     out[0] = 0;
-    if (!valid_name(app->filename) || (!app->bundle && !script_name(app->filename)))
+    if (!valid_name(app->filename) || (!app->bundle &&
+        !(app->ipk ? ipk_name(app->filename) : script_name(app->filename))))
         return APP_UNREADABLE;
     int dir = app->bundle ? open_bundle(folder, app->filename) : folder;
     int script = dir < 0 ? -1 : open_regular(dir, app->bundle ? "launch.sh" : app->filename);
@@ -331,8 +345,18 @@ int app_run(int folder, const struct app_entry *app, char out[APP_DETAIL])
         // Pin both the directory and script; a refresh/name change cannot redirect execution.
         const uid_t app_uid = 1000;
         close(io[0]);
-        if (dup2(io[1], STDOUT_FILENO) < 0 || dup2(io[1], STDERR_FILENO) < 0 ||
-            fchdir(dir) || setgroups(0, NULL) || setgid(app_uid) ||
+        if (dup2(io[1], STDOUT_FILENO) < 0 || dup2(io[1], STDERR_FILENO) < 0)
+            _exit(126);
+        if (app->ipk && !app->bundle) {
+            // Keep tty1 on stdin and pass only the pinned archive on fd 3.
+            if (dup2(script, 3) < 0 || fcntl(3, F_SETFD, 0) < 0)
+                _exit(126);
+            char *const args[] = {"flip-homebrew", NULL};
+            char *const env[] = {"PATH=/bin:/usr/bin", NULL};
+            execve("/bin/flip-homebrew", args, env);
+            _exit(127);
+        }
+        if (fchdir(dir) || setgroups(0, NULL) || setgid(app_uid) ||
             setuid(app_uid) || getuid() != app_uid || geteuid() != app_uid ||
             getgid() != app_uid || getegid() != app_uid ||
             prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || dup2(script, STDIN_FILENO) < 0 ||

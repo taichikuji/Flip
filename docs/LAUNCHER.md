@@ -57,7 +57,7 @@ at the beginning and output at the last visible lines of the captured log.
 1. Shut down Flip, wait for the display to go dark and switch the V90 off.
    Use a card reader to open **FLIPDATA → Apps** on your computer.
    **USB tools → Temporary files** only shares a RAM disk.
-2. Copy either a single `.sh` file (try [Hello-Flip.sh](examples/Hello-Flip.sh))
+2. Copy an original supported `.ipk` as downloaded, a single `.sh` file (try [Hello-Flip.sh](examples/Hello-Flip.sh))
    or an entire folder that contains `launch.sh` (try
    [Hello Folder](examples/Hello%20Folder)). Extract ZIP files on your computer
    first. Don't add an extra folder around the app.
@@ -76,7 +76,36 @@ FLIPDATA/Apps/Hello Folder/
 
 Folder apps start in their folder; loose scripts start in **FLIPDATA/Apps**.
 The menu lists up to 32 SD apps plus Music. To remove an app, delete its
-script or folder from **Apps** on your computer.
+package, script or folder from **Apps** on your computer.
+
+### MiyooCFW homebrew
+
+Copy the original [GMU musl m1](https://github.com/Apaczer/gmu/releases/download/v0.10.2-rc1-m1/gmu-miyoo-m1_musl.ipk)
+or [Pixel Reader musl](https://github.com/Apaczer/pixel-reader/releases/download/rev1.1/reader_musl.ipk)
+to `FLIPDATA/Apps/`. Both were tested under ARM user-mode QEMU. The V90
+runs the ARM program natively. Choose the filename in Apps and press **A**.
+Put music in **Music** and text files or EPUBs in **Books**. In GMU, dismiss
+the initial help with **A**. Press the center button to leave either app.
+Settings, playlists and reading positions in the temporary workspace disappear
+on exit. Only run packages you trust. Apps can read files on the card.
+
+Flip supports a subset of MiyooCFW Beta 2 packages. An ar IPK 2.0 must
+contain a gzip tar payload under `mnt/` with explicit directories, regular
+files and one GMenu2X shortcut. Limits are 8 MiB each for the package,
+inflated tar and temporary filesystem, 512 entries and 12 path components.
+No links or extended tar headers. The shortcut must name a dynamic ARM
+soft-float musl executable in `/mnt/apps/` or `/mnt/games/`. Flip accepts
+simple literal arguments. For a `.sh` target it can read a matching
+`./name.bin` invocation from the script. It never runs that script or IPK
+hooks. Shell syntax, selector substitutions, static binaries, uClibc and
+direct physical memory access are unsupported.
+
+Flip leaves FLIPDATA mounted noexec. A fresh workspace holds the extracted
+files. The importer and app run as UID/GID 1002 with no supplementary groups
+and no new privileges. Screen, keyboard, keypad and playback access lasts
+for the session. If the app fails to open the framebuffer within 12 seconds
+after launch, Flip stops it. A package requiring a missing library needs a
+compatible build or runtime. Copying libraries next to the IPK has no effect.
 
 ### Name your app and give it an icon
 
@@ -101,8 +130,8 @@ as display labels, not as commands; unknown comments do nothing. Add a short
 
 ### If the app doesn't show or run
 
-- Check **FLIPDATA/Apps** and make sure the real extension is `.sh`, not
-  `.sh.txt`. A ZIP must be extracted first. Return to Home and reopen Apps
+- Check **FLIPDATA/Apps** and check the extension. Use `.ipk` or `.sh` for
+  loose files. A ZIP must be extracted first. Return to Home and reopen Apps
   after changing the folder, or press **Y** to refresh.
 - If an app fails, Flip shows its exit code or signal and a short tail of its
   output. Output is held in RAM only. Use POSIX `sh`, not Bash-only commands.
@@ -122,7 +151,7 @@ logic. Actual panel backlight, charging status, and SD boot require a V90.
 
 ## Privileged debugging
 
-Shortcuts under FLIPDATA always run as UID/GID 1000. Editable SD card
+Shell shortcuts under FLIPDATA run as UID/GID 1000. Editable SD card
 files cannot request root, including with `debug=true` or `root=true`.
 Music drops to UID/GID 1001 before opening the media library; it aborts
 if it cannot drop privileges. Use the explicitly enabled [USB serial

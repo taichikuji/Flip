@@ -19,7 +19,7 @@ Build it on Linux with `./build.sh`. The script provisions its own tools without
 ## Getting started
 
 New to Flip? See the [first-boot and launcher guide](docs/GETTING-STARTED.md).
-To add a shortcut, copy a `.sh` to `FLIPDATA/Apps` and open **Apps** on the
+Copy a supported MiyooCFW musl `.ipk` or a `.sh` shortcut to `FLIPDATA/Apps` and open **Apps** on the
 V90. **X** shows the instructions on the device. See the [Apps guide and
 example](docs/LAUNCHER.md#apps) to set a title, description or icon.
 

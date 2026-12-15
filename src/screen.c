@@ -624,7 +624,7 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
     if (view == APPS_ADD) {
         text(16, 52, "1  SHUT DOWN AND MOVE THE CARD TO YOUR PC", 1, WHITE);
         text(16, 77, "2  OPEN FLIPDATA/APPS. COPY EITHER:", 1, WHITE);
-        text(28, 97, "A .SH SCRIPT", 1, CITRUS);
+        text(28, 97, "A MIYOOCFW MUSL .IPK OR .SH SCRIPT", 1, CITRUS);
         text(28, 113, "OR A FOLDER WITH LAUNCH.SH INSIDE", 1, CITRUS);
         text(16, 140, "3  EJECT THE CARD AND BOOT FLIP", 1, WHITE);
         text(16, 165, "4  APPS   A TO RUN", 1, WHITE);
@@ -686,7 +686,7 @@ static void render_guide(unsigned page)
         {"D-PAD   MOVE IN MENUS", "A   OPEN    B   GO BACK",
          "SELECT   APP OPTIONS    X   ADD APPS", "START   POWER MENU ON HOME",
          "CENTER   SCREEN ON/OFF"},
-        {"MP3 FILES GO IN FLIPDATA/MUSIC", "SCRIPTS AND APP FOLDERS GO IN FLIPDATA/APPS",
+        {"MP3 FILES GO IN FLIPDATA/MUSIC", "COPY .IPK .SH OR FOLDERS TO FLIPDATA/APPS",
          "SHUT DOWN AND SWITCH OFF FIRST", "USE A CARD READER TO COPY FILES",
          "USB ONLY SHARES TEMPORARY FILES"},
     };

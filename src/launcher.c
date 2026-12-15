@@ -220,9 +220,9 @@ static bool run_system_app(const char *path, const char *arg, int *code, char *o
     return screen_open();
 }
 
-static void record_output(struct apps_page *p, int code, bool music)
+static void record_output(struct apps_page *p, int code, bool graphical)
 {
-    p->have_output = code || (!music && p->output[0]);
+    p->have_output = code || (!graphical && p->output[0]);
     if (!p->have_output)
         return;
     strcpy(p->output_app, p->last);
@@ -415,12 +415,14 @@ int main(int argc, char **argv)
                             if (!run_system_app("/bin/flip-music", NULL, &code, apps.output))
                                 break;
                         } else {
+                            if (entry->ipk) screen_close();
                             code = app_run(apps.folder, entry, apps.output);
+                            if (entry->ipk && !screen_open()) break;
                         }
                         if ((fd = keypad_open()) < 0)
                             break;
                         dropped = false;
-                        record_output(&apps, code, music);
+                        record_output(&apps, code, music || entry->ipk);
                     }
                 } else {
                     continue;

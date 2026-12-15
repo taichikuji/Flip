@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -77,7 +78,7 @@ def set_runtime_permissions(root):
             path.chmod(0o755)
         elif path.parent == root / "etc":
             path.chmod(0o755 if path.name.startswith("flip-") else 0o644)
-        elif path.is_relative_to(root / "usr"):
+        elif path.is_relative_to(root / "usr") or path.name == "libgcc_s.so.1":
             path.chmod(0o644)
 
 
@@ -95,7 +96,7 @@ def configure_backlight(dtc, dtb):
                    input=updated, text=True, check=True)
 
 
-def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, kernel, work):
+def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, kernel, tools, work):
     config = (kernel / "obj/.config").read_text().splitlines()
     if "CONFIG_MULTIUSER=y" not in config:
         raise ValueError("the kernel needs CONFIG_MULTIUSER=y for unprivileged apps")
@@ -141,11 +142,37 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     # Import only matched modules and the small userspace programs Flip calls.
     # The upstream launcher, init scripts and partition contents are not carried over.
     stock_files = (
-        r"^/(|sbin(|/mkfs[.]fat)|lib(|/libc[.]so|/ld-musl-arm[.]so[.]1)"
+        r"^/(|sbin(|/mkfs[.]fat)|lib(|/libc[.]so|/libgcc_s[.]so[.]1|/ld-musl-arm[.]so[.]1)"
         r"|usr(|/bin(|/aplay)|/sbin(|/umtprd)|/lib(|/libasound[.]so[.]2(|[.]0[.]0))"
         r"|/share(|/alsa(|/.*))))$"
     )
     run("btrfs", "restore", "-S", "--path-regex", stock_files, stock_root, root)
+    # Pinned MiyooCFW musl SDL and shared homebrew dependencies. Keep it
+    # private to compatible apps; Flip's launcher and Music never load it.
+    compat = root / "usr/lib/flip-miyoo"
+    compat.mkdir()
+    libraries = (
+        "libSDL-1.2.so.0", "libSDL_gfx.so.13", "libSDL_image-1.2.so.0",
+        "libjpeg.so.9", "libmpg123.so.0", "libogg.so.0", "libpng16.so.16",
+        "libspeex.so.1", "libtiff.so.6", "libts.so.0", "libvorbisidec.so.1",
+        "libwebp.so.7", "libz.so.1", "libstdc++.so.6", "libSDL_ttf-2.0.so.0",
+        "libfreetype.so.6", "libbz2.so.1.0", "libzip.so.5", "liblzma.so.5", "libxml2.so.2",
+    )
+    staging_libs = work / "compat"
+    staging_libs.mkdir()
+    pattern = r"^/(|usr(|/lib(|/(" + "|".join(re.escape(lib) for lib in libraries) + r")([.][0-9]+)*)))$"
+    run("btrfs", "restore", "-S", "--path-regex", pattern, stock_root, staging_libs)
+    for lib in libraries:
+        shutil.copyfile(staging_libs / "usr/lib" / lib, compat / lib)
+    (root / "usr/lib/libz.so.1").symlink_to("flip-miyoo/libz.so.1")
+    fonts = root / "usr/share/fonts/dejavu"
+    fonts.mkdir(parents=True)
+    for font in ("DejaVuSans.ttf", "DejaVuSansMono.ttf"):
+        shutil.copyfile(tools / "usr/share/fonts/truetype/dejavu" / font, fonts / font)
+    shutil.copyfile(tools / "usr/share/doc/fonts-dejavu-core/copyright", fonts / "copyright")
+    (root / "mnt").mkdir()
+    for folder in ("Music", "Books"):
+        (root / "mnt" / folder.lower()).symlink_to("../run/flip-data/" + folder)
     shutil.copytree(kernel / "installed/lib/modules" / KERNEL_RELEASE,
                     root / "lib/modules" / KERNEL_RELEASE, symlinks=True)
     for required in ("lib/ld-musl-arm.so.1", "usr/lib/libasound.so.2", "usr/share/alsa/alsa.conf"):
@@ -153,6 +180,10 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
             raise ValueError(f"audio dependency missing: {required}")
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
+    run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
+        "-dynamic", "-s", "-Wall", "-Wextra", "-Werror", "-I", tools / "usr/include",
+        KIT / "src/homebrew.c", KIT / "src/ipk.c", KIT / "src/keypad.c", compat / "libz.so.1",
+        "-o", root / "bin/flip-homebrew")
     run("bash", SCRIPTS / "build-music.sh", music_source.resolve(), alsa_headers.resolve(),
         zig.resolve(), root, work)
     run("dpkg-deb", "-x", busybox, work / "deb")
@@ -206,6 +237,7 @@ def main():
     parser.add_argument("alsa_headers", type=Path)
     parser.add_argument("zig", type=Path)
     parser.add_argument("kernel", type=Path)
+    parser.add_argument("tools", type=Path)
     args = parser.parse_args()
     if args.output.exists() or args.output.is_symlink() or args.output.suffix != ".img":
         parser.error("output must be a new .img file")
@@ -215,7 +247,8 @@ def main():
         # A setgid output directory could pass an unmapped group to staging.
         Path(tmp).chmod(0o700)
         build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, args.storage,
-              args.launcher, args.music_source, args.alsa_headers, args.zig, args.kernel.resolve(), Path(tmp).resolve())
+              args.launcher, args.music_source, args.alsa_headers, args.zig, args.kernel.resolve(),
+              args.tools.resolve(), Path(tmp).resolve())
 
 
 if __name__ == "__main__":

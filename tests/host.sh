@@ -24,6 +24,8 @@ compile launcher -D_GNU_SOURCE src/{launcher,apps}.c "${shared[@]}"
 python3 tests/test_launcher.py "$work/launcher"
 compile menu src/{menu,sound}.c "${shared[@]}"
 python3 tests/test_menu.py "$work/menu"
+compile homebrew -D_GNU_SOURCE tests/test_homebrew.c src/{ipk,keypad}.c -lz
+python3 tests/test_homebrew.py "$work/homebrew"
 compile apps -D_GNU_SOURCE tests/test_apps.c src/{apps,battery}.c
 python3 tests/test_apps.py "$work/apps"
 compile menu.o -Dmain=menu_main -c src/menu.c
