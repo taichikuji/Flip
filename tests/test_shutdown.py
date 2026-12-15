@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-source = Path(__file__).with_name("rootfs").joinpath("etc/flip-shutdown").read_text()
+source = Path(__file__).resolve().parents[1].joinpath("rootfs", "etc/flip-shutdown").read_text()
 with tempfile.TemporaryDirectory() as name:
     root = Path(name)
     trace, marker, backlight = (root / n for n in ("trace", "poweroff", "backlight"))

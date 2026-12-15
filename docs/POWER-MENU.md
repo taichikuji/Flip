@@ -39,7 +39,7 @@ menu as a static ARMv5 executable. It cleans its temporary compiler files and
 caches by default. Offline, replay ARM32 inputs and verify rendered pixels:
 
 ```sh
-python3 test_menu.py qemu-arm -cpu arm926 ./flip-menu
+python3 tests/test_menu.py qemu-arm -cpu arm926 ./flip-menu
 qemu-arm -cpu arm926 ./flip-menu --frame restart restart.ppm
 ```
 

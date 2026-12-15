@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-source = Path(__file__).with_name("rootfs").joinpath("etc/flip-usb").read_text()
+source = Path(__file__).resolve().parents[1].joinpath("rootfs", "etc/flip-usb").read_text()
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
     for name in ("run", "dev", "sys/module", "bin", "etc", "usr/sbin"):

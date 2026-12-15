@@ -1,11 +1,11 @@
 #define _DEFAULT_SOURCE
 #include "button-menu.h"
-#include "../screen.h"
+#include "screen.h"
 
 #undef NDEBUG
 #include <assert.h>
 #include <fcntl.h>
-#include "../keypad.h"
+#include "keypad.h"
 #include <string.h>
 #include <unistd.h>
 

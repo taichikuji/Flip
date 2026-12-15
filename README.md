@@ -2,17 +2,26 @@
 
 Flip is a music-first operating system in development for the original Powkiddy V90. The goal is to pick an album with the D-pad, turn the screen off, close the lid, and keep listening. Music comes first; games and Q90 support can follow.
 
-**Hardware verified:** Flip boots, renders, restarts and shuts down on the original V90. The Flip splash displays and the audio test is audible, though high software gain can buzz. Dev7's opt-in [USB serial console](USB.md) works on a Mac via USB-A to USB-C; C-to-C did not enumerate on the tested device.
+**Hardware verified:** Flip boots, renders, restarts and shuts down on the original V90. The Flip splash displays and the audio test is audible, though high software gain can buzz. Dev7's opt-in [USB serial console](docs/USB.md) works on a Mac via USB-A to USB-C; C-to-C did not enumerate on the tested device.
 
-**Dev14 (development):** Software volume starts at 5/10 and is saved under Settings → Sound. Long song titles scroll, L2 toggles shuffle by default, and Start opens the launcher’s shutdown confirmation. The screen turns off when the data volume is unmounted and pending writes are saved.
+**Dev15 (development):** FLIP stays on Home. Menus use compact headers and a single row of button hints; the music library shows five tracks at once. The source tree separates code, tests, and docs; builds write to dist/ by default.
+
+**Dev14:** Software volume starts at 5/10 and is saved under Settings → Sound. Long song titles scroll, L2 toggles shuffle by default, and Start opens the launcher’s shutdown confirmation. The screen turns off when the data volume is unmounted and pending writes are saved.
 
 **Dev13:** Rebuilds Linux 5.15.141 with user and group support for safe app launches. Home is Settings, Apps, Games; brightness lives under Settings → Display. The new image needs a full reflash so the kernel and modules stay matched.
 
-**Dev12:** [Flip Music](music/README.md) is the first bundled app. Copy local MP3s to FLIPDATA/Music, then choose Apps → Music. Browse folders as albums, pause/resume, seek, shuffle, and configure the shoulder buttons. This build retains the Linux 5.15.141-miyoo boot stack. Local MP3 playback and the software volume hotkey were confirmed on an original V90 running dev13. Closed-lid playback remains unverified.
+**Dev12:** [Flip Music](docs/MUSIC.md) is the first bundled app. Copy local MP3s to FLIPDATA/Music, then choose Apps → Music. Browse folders as albums, pause/resume, seek, shuffle, and configure the shoulder buttons. This build retains the Linux 5.15.141-miyoo boot stack. Local MP3 playback and the software volume hotkey were confirmed on an original V90 running dev13. Closed-lid playback remains unverified.
 
-Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](BUILD.md) and [upstream sources](UPSTREAM.md).
+Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](docs/BUILD.md) and [upstream sources](docs/UPSTREAM.md).
 
-For a map of the code, boot path, and launcher boundary, see [ARCHITECTURE.md](ARCHITECTURE.md).
+## Repository layout
+
+- [src/](src/) contains the launcher, system tools, and Flip Music.
+- [rootfs/](rootfs/) is the filesystem overlay shipped on the V90.
+- [scripts/](scripts/) assembles the image; [kernel/](kernel/) builds the V90 kernel.
+- [tests/](tests/) contains the checks; [docs/](docs/) and [licenses/](licenses/) hold the guides and upstream notices.
+
+Run `./build.sh` from the repository root. Images go to `dist/` unless you pass a path. See the [architecture map](docs/ARCHITECTURE.md) for what runs at boot.
 
 ## First milestones
 

@@ -37,14 +37,14 @@ cases = {
     ),
     "A applies a theme; paging and holding A cannot save twice": (
         key(A) + key(RIGHT) + key(DOWN) + key(A, 2) + key(A) + key(A) + key(B),
-        ["theme preview flip", "theme preview dracula", "theme preview everforest",
-         "theme saved everforest", "theme active everforest",
-         "theme preview everforest", "theme active everforest"],
+        ["theme preview flip", "theme preview everforest", "theme preview github",
+         "theme saved github", "theme active github",
+         "theme preview github", "theme active github"],
     ),
     "theme pager wraps without invalid entries": (
         key(A) + key(LEFT) + key(UP) + key(RIGHT) + key(B),
-        ["theme preview flip", "theme preview tokyo-night", "theme preview temple",
-         "theme preview tokyo-night", "theme active flip"],
+        ["theme preview flip", "theme preview vercel", "theme preview tokyo-night",
+         "theme preview vercel", "theme active flip"],
     ),
     "can select serial, files, off, then save diagnostics": (
         select_usb + key(A) + (key(DOWN) + key(A)) * 3,
@@ -98,10 +98,22 @@ with tempfile.TemporaryDirectory() as temp:
         subprocess.run([*sys.argv[1:], "--frame", mode, str(frame)], check=True)
         data = frame.read_bytes()
         assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
-        for row, y in enumerate((106, 156) if mode == "confirm" else (101, 130, 159, 188) if mode == "usb" else (85, 107, 129, 151, 173, 195)):
+        positions = ((106, 156) if mode == "confirm" else (75, 115, 155, 195) if mode == "usb"
+                     else (55, 83, 111, 139, 167, 195))
+        for row, y in enumerate(positions):
             offset = len(header) + (y * 320 + 290) * 3
             assert data[offset:offset+3] == (active if row == highlighted else inactive)
+        footer = len(header) + (219 * 320 + 12) * 3
+        assert data[footer:footer+3] == inactive
         print(f"PASS: framebuffer preview {mode}")
+
+    frame = Path(temp, "music-library.ppm")
+    subprocess.run([*sys.argv[1:], "--frame", "music-library", str(frame)], check=True)
+    data = frame.read_bytes()
+    for row, y in enumerate((50, 82, 114, 146, 178)):
+        offset = len(header) + (y * 320 + 17) * 3
+        assert data[offset:offset+3] == (active if row == 0 else inactive)
+    print("PASS: music library shows five tracks above the controls")
 
     removed = Path(temp, "removed.ppm")
     result = subprocess.run([*sys.argv[1:], "--frame", "audio-test", str(removed)])

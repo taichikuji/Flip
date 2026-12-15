@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-enum { THEME_ROWS = 4 };
+enum { THEME_ROWS = 5 };
 struct flip_theme {
     const char *id, *label;
     uint32_t ink, muted, text, accent;

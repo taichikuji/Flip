@@ -16,7 +16,7 @@ def contrast(a, b):
     return (high + .05) / (low + .05)
 
 
-source = Path(__file__).with_name("theme.c").read_text()
+source = (Path(__file__).resolve().parents[1] / "src/theme.c").read_text()
 palettes = re.findall(r'\{"([^"]+)",\s*"[^"]+",\s*0x(\w+),\s*0x(\w+),\s*0x(\w+),\s*0x(\w+)\}', source)
 assert len(palettes) == 28
 scores = []

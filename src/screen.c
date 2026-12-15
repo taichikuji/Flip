@@ -15,6 +15,8 @@
 #include <unistd.h>
 
 enum { WIDTH = 320, HEIGHT = 240 };
+// Keep button glyphs full size; the footer only spends 21 lines on controls.
+enum { FOOTER_LINE = 219, FOOTER_PAD = 220, FOOTER_BUTTON = 222, FOOTER_TEXT = 226 };
 static const struct flip_theme *palette = themes;
 #define INK (palette->ink)
 #define MUTED (palette->muted)
@@ -92,8 +94,9 @@ static void flip_header(void)
 
 static void frame(const char *section)
 {
-    flip_header();
-    text(18, 57, section, 2, CITRUS);
+    rect(0, 0, WIDTH, HEIGHT, INK);
+    text(16, 15, section, 2, CITRUS);
+    rect(12, 35, 296, 1, MUTED);
 }
 
 static void face_button(unsigned x, unsigned y, const char *label, uint32_t color);
@@ -110,7 +113,9 @@ static void hint(unsigned x, const char *label, bool right)
     if (!label)
         return;
     unsigned icon = 0, skip = 0;
-    if ((label[0] == 'A' || label[0] == 'B') && label[1] == ' ') {
+    if (!strncmp(label, "START ", 6)) {
+        icon = 39; skip = 6;
+    } else if ((label[0] == 'A' || label[0] == 'B') && label[1] == ' ') {
         icon = 20; skip = 2;
     } else if (!strncmp(label, "UP DOWN ", 8)) {
         icon = 24; skip = 8;
@@ -123,18 +128,21 @@ static void hint(unsigned x, const char *label, bool right)
         x -= icon + strlen(label + skip) * 6;
     if (skip == 2) {
         char button[] = {label[0], 0};
-        face_button(x, 215, button, label[0] == 'A' ? CITRUS : WHITE);
+        face_button(x, FOOTER_BUTTON, button, label[0] == 'A' ? CITRUS : WHITE);
+    } else if (skip == 6) {
+        rect(x, FOOTER_BUTTON + 2, 34, 11, MUTED);
+        text(x + 2, FOOTER_TEXT, "START", 1, WHITE);
     } else if (skip == 7) {
-        center_button(x, 215);
+        center_button(x, FOOTER_BUTTON);
     } else if (skip) {
-        music_pad(x, 213, skip == 11);
+        music_pad(x, FOOTER_PAD, skip == 11);
     }
-    text(x + icon, 219, label + skip, 1, WHITE);
+    text(x + icon, FOOTER_TEXT, label + skip, 1, WHITE);
 }
 
 static void footer(const char *left, const char *middle, const char *right)
 {
-    rect(12, 207, 296, 1, MUTED);
+    rect(12, FOOTER_LINE, 296, 1, MUTED);
     hint(14, left, false);
     hint(112, middle, false);
     hint(306, right, true);
@@ -157,12 +165,12 @@ static void render_menu(unsigned selected, bool confirming, bool proceed)
         row(99, 41, "CANCEL", !proceed);
         row(149, 41, "CONFIRM", proceed);
     } else {
-        row(77, 20, "THEME", selected == SETTING_THEME);
-        row(99, 20, "DISPLAY", selected == SETTING_DISPLAY);
-        row(121, 20, "SOUND", selected == SETTING_SOUND);
-        row(143, 20, "USB TOOLS", selected == SETTING_USB);
-        row(165, 20, "RESTART", selected == SETTING_RESTART);
-        row(187, 20, "SHUT DOWN", selected == SETTING_SHUTDOWN);
+        row(44, 24, "THEME", selected == SETTING_THEME);
+        row(72, 24, "DISPLAY", selected == SETTING_DISPLAY);
+        row(100, 24, "SOUND", selected == SETTING_SOUND);
+        row(128, 24, "USB TOOLS", selected == SETTING_USB);
+        row(156, 24, "RESTART", selected == SETTING_RESTART);
+        row(184, 24, "SHUT DOWN", selected == SETTING_SHUTDOWN);
     }
     footer("A SELECT", "B BACK", "UP DOWN MOVE");
 }
@@ -170,11 +178,11 @@ static void render_menu(unsigned selected, bool confirming, bool proceed)
 static void render_usb(unsigned selected, const char *status)
 {
     frame("USB TOOLS");
-    row(90, 26, "SERIAL CONSOLE", selected == 0);
-    row(119, 26, "FILE TRANSFER", selected == 1);
-    row(148, 26, "USB OFF", selected == 2);
-    row(177, 26, "SAVE USB LOG", selected == 3);
-    text(18, 77, status, 1, WHITE);
+    row(62, 32, "SERIAL CONSOLE", selected == 0);
+    row(102, 32, "FILE TRANSFER", selected == 1);
+    row(142, 32, "USB OFF", selected == 2);
+    row(182, 32, "SAVE USB LOG", selected == 3);
+    text(18, 44, status, 1, WHITE);
     footer("A SELECT", "B BACK", "UP DOWN MOVE");
 }
 
@@ -184,12 +192,12 @@ static void render_theme(unsigned selected, unsigned saved, bool save_failed)
     frame("THEME");
     char position[20];
     snprintf(position, sizeof(position), "%u OF %u", selected + 1, theme_count);
-    text(306 - strlen(position) * 6, 61, position, 1, WHITE);
+    text(306 - strlen(position) * 6, 19, position, 1, WHITE);
     if (save_failed)
-        text(18, 77, "NOT SAVED  CHECK FLIPDATA", 1, WHITE);
+        text(18, 44, "NOT SAVED  CHECK FLIPDATA", 1, WHITE);
     const unsigned start = selected - selected % THEME_ROWS;
     for (unsigned i = start; i < start + THEME_ROWS && i < theme_count; ++i) {
-        const unsigned y = 90 + (i - start) * 29;
+        const unsigned y = 59 + (i - start) * 30;
         row(y, 26, themes[i].label, i == selected);
         rect(274, y + 6, 18, 14, themes[i].ink);
         rect(277, y + 9, 12, 8, themes[i].accent);
@@ -364,7 +372,10 @@ static void battery_icon(int bars, bool charging)
 static void render_launcher(unsigned selected, bool opened, int charge, bool charging)
 {
     static const char *const labels[] = {"SETTINGS", "APPS", "GAMES"};
-    flip_header();
+    if (opened)
+        frame(labels[selected]);
+    else
+        flip_header();
     battery_icon(charge, charging);
     if (!opened) {
         for (unsigned tile = 0; tile < 3; ++tile) {
@@ -392,17 +403,19 @@ static void render_launcher(unsigned selected, bool opened, int charge, bool cha
         }
         const char *label = labels[selected];
         text((WIDTH - strlen(label) * 12) / 2, 170, label, 2, CITRUS);
-        rect(123, 191, 34, 11, MUTED);
-        text(126, 193, "START", 1, WHITE);
-        text(162, 193, "POWER", 1, WHITE);
     } else {
-        const char *label = labels[selected];
-        text((WIDTH - strlen(label) * 12) / 2, 68, label, 2, CITRUS);
         const char *line = selected == HOME_GAMES ? "NO GAMES YET" : "NO APPS INSTALLED";
         text((WIDTH - strlen(line) * 12) / 2, 116, line, 2, WHITE);
     }
-    footer(opened ? "B BACK" : "A OPEN", opened ? NULL : "LEFT RIGHT BROWSE",
-           opened ? NULL : "CENTER SCREEN ON OFF");
+    if (opened) {
+        footer("B BACK", NULL, NULL);
+    } else {
+        rect(12, FOOTER_LINE, 296, 1, MUTED);
+        hint(14, "A OPEN", false);
+        hint(77, "LEFT RIGHT BROWSE", false);
+        hint(147, "START POWER", false);
+        hint(306, "CENTER SCREEN", true);
+    }
 }
 
 bool screen_launcher(unsigned selected, bool opened, int charge, bool charging)
@@ -488,11 +501,13 @@ void screen_app(const char *name, size_t index, size_t count,
     if (!fb)
         return;
     render_launcher(HOME_APPS, true, charge, charging);
-    rect(12, 104, 296, 96, INK);
+    rect(12, 42, 296, FOOTER_LINE - 42, INK);
     char label[32], position[24];
     size_t len = strlen(name);
     if (len >= 3 && !strcmp(name + len - 3, ".sh"))
         len -= 3;
+    if (len > 24)
+        len = 24;
     for (size_t i = 0; i < len; ++i)
         label[i] = name[i] >= 'a' && name[i] <= 'z' ? name[i] - 'a' + 'A' :
                    name[i] == '-' || name[i] == '_' ? ' ' : name[i];
@@ -501,7 +516,7 @@ void screen_app(const char *name, size_t index, size_t count,
     text((WIDTH - len * 12) / 2, 110, label, 2, WHITE);
     text(18, 152, position, 1, CITRUS);
     text(18, 178, info, 1, WHITE);
-    rect(12, 212, 296, 24, INK);
+    rect(12, FOOTER_LINE + 1, 296, HEIGHT - FOOTER_LINE - 1, INK);
     footer("A RUN", "B BACK", "LEFT RIGHT BROWSE");
     present();
 }
@@ -645,12 +660,6 @@ static void face_button(unsigned x, unsigned y, const char *label, uint32_t colo
     text(x + 5, y + 4, label, 1, color);
 }
 
-static void music_header(void)
-{
-    flip_header();
-    text(246, 17, "MUSIC", 2, CITRUS);
-}
-
 static void music_pad(unsigned x, unsigned y, bool horizontal)
 {
     rect(x + 5, y, 9, 19, WHITE);
@@ -677,15 +686,15 @@ static void music_pad(unsigned x, unsigned y, bool horizontal)
 
 static void play_controls(const char *a, const char *b, bool track)
 {
-    rect(12, 207, 296, 1, MUTED);
+    rect(12, FOOTER_LINE, 296, 1, MUTED);
     if (a) {
-        face_button(15, 215, "A", CITRUS);
-        text(37, 219, a, 1, WHITE);
+        face_button(15, FOOTER_BUTTON, "A", CITRUS);
+        text(37, FOOTER_TEXT, a, 1, WHITE);
     }
-    face_button(112, 215, "B", WHITE);
-    text(134, 219, b, 1, WHITE);
-    music_pad(233, 213, track);
-    text(259, 219, track ? "TRACK" : "BROWSE", 1, WHITE);
+    face_button(112, FOOTER_BUTTON, "B", WHITE);
+    text(134, FOOTER_TEXT, b, 1, WHITE);
+    music_pad(233, FOOTER_PAD, track);
+    text(259, FOOTER_TEXT, track ? "TRACK" : "BROWSE", 1, WHITE);
 }
 
 static const unsigned char colon[7] = {0,4,4,0,4,4,0};
@@ -699,30 +708,36 @@ static void clock_text(unsigned x, unsigned y, unsigned seconds)
         if (colon[i]) rect(x + 14, y + i, 1, 1, WHITE);
 }
 
-bool screen_music_library(const char *const titles[3], unsigned first, unsigned selected,
+bool screen_music_library(const char *const titles[MUSIC_LIBRARY_ROWS], unsigned first, unsigned selected,
                           unsigned total, const char *notice)
 {
-    music_header();
-    text(16, 57, "LIBRARY", 2, WHITE);
+    frame("LIBRARY");
     char count[16];
     snprintf(count, sizeof count, "%u MP3", total);
-    text(306 - strlen(count) * 6, 61, count, 1, CITRUS);
-    for (unsigned i = 0; i < 3 && titles[i]; ++i) {
-        unsigned y = 81 + i * 36;
+    text(306 - strlen(count) * 6, 19, count, 1, CITRUS);
+    for (unsigned i = 0; i < MUSIC_LIBRARY_ROWS && titles[i]; ++i) {
+        unsigned y = 43 + i * 32;
         bool active = first + i == selected;
-        rect(16, y, 288, 32, active ? CITRUS : MUTED);
+        rect(16, y, 288, 28, active ? CITRUS : MUTED);
         char number[16];
         snprintf(number, sizeof number, "%02u", first + i + 1);
-        text(24, y + 12, number, 1, active ? INK : WHITE);
-        text(53, y + 9, titles[i], 2, active ? INK : WHITE);
+        text(24, y + 10, number, 1, active ? INK : WHITE);
+        text(53, y + 7, titles[i], 2, active ? INK : WHITE);
     }
     if (!total)
         text(18, 106, "COPY MP3 TO MUSIC", 2, WHITE);
     if (notice)
-        text(18, 195, notice, 1, CITRUS);
-    else if (total)
-        text(18, 195, "START OPTIONS", 1, WHITE);
-    play_controls(total ? "PLAY" : NULL, "BACK", false);
+        text(18, 207, notice, 1, CITRUS);
+    // Keep Options in the control strip rather than spending a row on the hint.
+    if (total) {
+        rect(12, FOOTER_LINE, 296, 1, MUTED);
+        hint(14, "A PLAY", false);
+        hint(74, "B BACK", false);
+        hint(140, "START OPTIONS", false);
+        hint(306, "UP DOWN BROWSE", true);
+    } else {
+        footer("B BACK", NULL, NULL);
+    }
     return present();
 }
 
@@ -730,17 +745,17 @@ bool screen_music_now(const char *title, const char *artist, unsigned index,
                       unsigned total, unsigned elapsed, unsigned length, bool paused,
                       bool shuffle)
 {
-    music_header();
-    rect(17, 69, 64, 64, MUTED);
-    rect(26, 82, 46, 34, CITRUS);
-    rect(30, 87, 38, 17, INK);
-    rect(34, 91, 8, 8, WHITE);
-    rect(56, 91, 8, 8, WHITE);
-    rect(44, 94, 10, 2, MUTED);
-    rect(36, 110, 26, 4, INK);
-    text(95, 72, paused ? "PAUSED" : "NOW PLAYING", 1, CITRUS);
-    text(94, strlen(title) > 11 ? 92 : 88, title, strlen(title) > 11 ? 2 : 3, WHITE);
-    text(95, 117, artist, 1, WHITE);
+    frame("MUSIC");
+    rect(17, 57, 64, 64, MUTED);
+    rect(26, 70, 46, 34, CITRUS);
+    rect(30, 75, 38, 17, INK);
+    rect(34, 79, 8, 8, WHITE);
+    rect(56, 79, 8, 8, WHITE);
+    rect(44, 82, 10, 2, MUTED);
+    rect(36, 98, 26, 4, INK);
+    text(95, 60, paused ? "PAUSED" : "NOW PLAYING", 1, CITRUS);
+    text(94, strlen(title) > 11 ? 80 : 76, title, strlen(title) > 11 ? 2 : 3, WHITE);
+    text(95, 105, artist, 1, WHITE);
     rect(17, 154, 286, 6, MUTED);
     unsigned progress = length ? (unsigned)(283u * (uint64_t)(elapsed < length ? elapsed : length) / length) : 0;
     if (progress) {
@@ -761,8 +776,7 @@ bool screen_music_now(const char *title, const char *artist, unsigned index,
 
 bool screen_music_options(unsigned selected, bool shuffle)
 {
-    music_header();
-    text(16, 57, "OPTIONS", 2, WHITE);
+    frame("MUSIC OPTIONS");
     row(82, 39, shuffle ? "SHUFFLE ON" : "SHUFFLE OFF", selected == 0);
     row(129, 39, "BUTTON MAPPING", selected == 1);
     play_controls("SELECT", "BACK", false);
@@ -772,38 +786,38 @@ bool screen_music_options(unsigned selected, bool shuffle)
 static void render_music_mapping(const char *const labels[8], unsigned selected, bool save_failed)
 {
     frame("BUTTON MAPPING");
-    text(18, 83, "BUTTON", 1, WHITE);
-    text(72, 83, "TAP", 1, WHITE);
-    text(194, 83, "HOLD", 1, WHITE);
+    text(18, 48, "BUTTON", 1, WHITE);
+    text(72, 48, "TAP", 1, WHITE);
+    text(194, 48, "HOLD", 1, WHITE);
     static const char *const keys[] = {"L1", "R1", "L2", "R2"};
     for (unsigned k = 0; k < 4; ++k) {
-        unsigned y = 98 + 24 * k;
-        rect(17, y, 39, 20, MUTED);
-        text(24, y + 6, keys[k], 1, WHITE);
+        unsigned y = 66 + 34 * k;
+        rect(17, y, 39, 28, MUTED);
+        text(24, y + 10, keys[k], 1, WHITE);
         for (unsigned g = 0; g < 2; ++g) {
             unsigned column = 64 + g * 122;
             unsigned slot = 2 * k + g;
             bool focus = selected == slot;
-            rect(column, y, 117, 20, focus ? CITRUS : MUTED);
-            text(column + 8, y + 6, labels[slot], 1, focus ? INK : WHITE);
+            rect(column, y, 117, 28, focus ? CITRUS : MUTED);
+            text(column + 8, y + 10, labels[slot], 1, focus ? INK : WHITE);
         }
     }
     if (save_failed)
         text(222, 195, "NOT SAVED", 1, CITRUS);
-    rect(12, 207, 296, 1, MUTED);
-    face_button(15, 215, "A", CITRUS);
-    text(36, 219, "CHANGE", 1, WHITE);
+    rect(12, FOOTER_LINE, 296, 1, MUTED);
+    face_button(15, FOOTER_BUTTON, "A", CITRUS);
+    text(36, FOOTER_TEXT, "CHANGE", 1, WHITE);
     if (save_failed) {
-        rect(110, 214, 42, 16, WHITE);
-        rect(111, 215, 40, 14, INK);
-        text(116, 219, "START", 1, WHITE);
-        text(159, 219, "DISCARD", 1, WHITE);
+        rect(110, FOOTER_BUTTON - 1, 42, 16, WHITE);
+        rect(111, FOOTER_BUTTON, 40, 14, INK);
+        text(116, FOOTER_TEXT, "START", 1, WHITE);
+        text(159, FOOTER_TEXT, "DISCARD", 1, WHITE);
     } else {
-        face_button(112, 215, "X", WHITE);
-        text(134, 219, "RESTORE DEFAULTS", 1, WHITE);
+        face_button(112, FOOTER_BUTTON, "X", WHITE);
+        text(134, FOOTER_TEXT, "RESTORE DEFAULTS", 1, WHITE);
     }
-    face_button(240, 215, "B", WHITE);
-    text(261, 219, save_failed ? "RETRY" : "BACK", 1, WHITE);
+    face_button(240, FOOTER_BUTTON, "B", WHITE);
+    text(261, FOOTER_TEXT, save_failed ? "RETRY" : "BACK", 1, WHITE);
 }
 
 bool screen_music_mapping(const char *const labels[8], unsigned selected, bool save_failed)
@@ -858,8 +872,10 @@ int screen_preview(const char *state, const char *path)
     else if (!strcmp(state, "setup-restart"))
         render_setup(SETUP_RESTART);
     else if (!strcmp(state, "music-library")) {
-        const char *const tracks[] = {"ALL STAR", "NIGHT DRIVE", "SUNDAY MORNING"};
-        screen_music_library(tracks, 0, 0, 3, NULL);
+        const char *const tracks[] = {"ALL STAR", "NIGHT DRIVE", "SUNDAY MORNING",
+            "FLOWER IN A HURRICANE", "THE LAST TRACK"
+        };
+        screen_music_library(tracks, 0, 0, MUSIC_LIBRARY_ROWS, NULL);
     }
     else if (!strcmp(state, "music-playing"))
         screen_music_now("ALL STAR", "SMASH MOUTH", 0, 3, 55, 200, false, false);

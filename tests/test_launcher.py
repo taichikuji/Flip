@@ -99,7 +99,7 @@ def check_handoff(directory):
     launcher.write_text("#!/bin/sh\necho launcher\nexit 1\n")
     menu.chmod(0o755)
     launcher.chmod(0o755)
-    text = Path(__file__).with_name("rootfs").joinpath("etc/flip-home").read_text()
+    text = Path(__file__).resolve().parents[1].joinpath("rootfs", "etc/flip-home").read_text()
     for old, new in (("/bin/flip-launcher", launcher), ("/bin/flip-menu", menu),
                      ("/run/flip-launcher-attempted", flag),
                      ("/sys/class/backlight/backlight/brightness", brightness)):

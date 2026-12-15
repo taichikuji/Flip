@@ -12,7 +12,8 @@ from zlib import crc32
 
 from splash import splash_bmp
 
-KIT = Path(__file__).resolve().parent
+SCRIPTS = Path(__file__).resolve().parent
+KIT = SCRIPTS.parent
 SECTOR = 512
 BOOT_LBA, BOOT_SECTORS, ROOT_LBA = 2048, 16384, 18432
 RELEASE_SHA = "901aa22f7c672df97cf33c2ec58d594058c64c634b4c050edbc00919453891c7"
@@ -95,7 +96,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     run("mcopy", "-i", stock_boot, "::suniv-f1c100s-miyoo.dtb", work)
     run("mcopy", "-i", boot, work / "suniv-f1c100s-miyoo.dtb", "::")
     run("mcopy", "-i", boot, kernel / "obj/arch/arm/boot/zImage", "::")
-    (work / "boot.scr").write_bytes(boot_script((KIT / "boot.cmd").read_bytes()))
+    (work / "boot.scr").write_bytes(boot_script((SCRIPTS / "boot.cmd").read_bytes()))
     run("mcopy", "-i", boot, work / "boot.scr", "::")
     # The inherited U-Boot uses this fixed filename; the content is Flip's.
     (work / "miyoo-splash.bmp").write_bytes(splash_bmp())
@@ -122,7 +123,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
             raise ValueError(f"audio dependency missing: {required}")
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
-    run("bash", KIT / "music/build.sh", music_source.resolve(), alsa_headers.resolve(),
+    run("bash", SCRIPTS / "build-music.sh", music_source.resolve(), alsa_headers.resolve(),
         zig.resolve(), root, work)
     for name in ("flip-init", "flip-usb", "flip-checkpoint", "flip-data", "flip-home", "flip-shutdown"):
         (root / "etc" / name).chmod(0o755)

@@ -58,7 +58,7 @@ This is not a full sandbox: only run scripts you trust.
 ## Checks
 
 From the same source revision, cross-build the binaries and run
-`python3 test_launcher.py qemu-arm -cpu arm926 /path/to/flip-launcher`.
+`python3 tests/test_launcher.py qemu-arm -cpu arm926 /path/to/flip-launcher`.
 It covers menu navigation, blank/wake input, image output and recovery entry
 logic. Actual panel backlight, charging status, and SD boot require a V90.
 

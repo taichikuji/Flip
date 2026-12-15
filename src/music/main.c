@@ -119,13 +119,13 @@ static void action(enum music_action a)
 
 static void draw(size_t offset)
 {
-    char titles[3][21];
-    const char *lines[3] = {NULL, NULL, NULL};
-    unsigned first = selected / 3 * 3;
+    char titles[MUSIC_LIBRARY_ROWS][21];
+    const char *lines[MUSIC_LIBRARY_ROWS] = {NULL};
+    unsigned first = selected / MUSIC_LIBRARY_ROWS * MUSIC_LIBRARY_ROWS;
     if (view == OPTIONS) {
         screen_music_options(option, shuffle);
     } else if (view == LIBRARY) {
-        for (unsigned i = 0; i < 3 && first + i < library.count; ++i) {
+        for (unsigned i = 0; i < MUSIC_LIBRARY_ROWS && first + i < library.count; ++i) {
             const char *name = library.tracks[first + i].name;
             music_label(titles[i], sizeof titles[i] - 1, name, strlen(name) - 4);
             lines[i] = titles[i];
