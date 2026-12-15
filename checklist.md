@@ -93,7 +93,10 @@ code, artwork or dependencies were imported.
   playback, USB enumeration, shutdown, RAM, latency and battery measurements.
   No RetroArch, tag or release work.
 
-## Dev20 priority: in-place updates
+## Next milestone: in-place updates
+
+Dev20 shipped without an updater. The first release that includes one needs a
+full-image bootstrap unless a safe migration from dev20 is verified.
 
 - [ ] Ship an updater that reads a Flip update bundle from `FLIPDATA/updates/`.
   For the first version, support only Flip Launcher, Flip Music and compatible
@@ -107,8 +110,8 @@ code, artwork or dependencies were imported.
   Leave music, third-party apps and settings on FLIPDATA untouched.
 - [ ] Verify a supported upgrade, a second boot, rejection of a wrong or
   damaged bundle, and recovery after interrupted staging and activation.
-  Check on an original V90 before relying on it. If dev19 has no supported
-  bootstrap path, dev20 is the last full flash needed for this class of update.
+  Confirm rollback if the new version fails to start and verify that apps,
+  media and settings survive both update and rollback on an original V90.
 
 ## P0: drag-and-drop homebrew on the original V90
 
@@ -123,10 +126,13 @@ code, artwork or dependencies were imported.
   `noexec` and activate vetted executables in a managed app directory.
   Do not run IPK install hooks. Run apps without root, grant only the needed
   device access, and give a clear reason if a package is unsupported.
-- [ ] On a clean original V90, copy the original GMU musl IPK and a supported
-  SDL game package, then launch both from Apps. Verify display, controls,
-  real audio, persistent app state where applicable, clean exit back to Flip,
-  and that a rejected or interrupted install leaves the system usable.
+- [x] On the original V90 running [dev20](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.20),
+  Iván confirmed the original GMU m1 and Pixel Reader rev1.1 IPKs both work.
+  Pixel Reader is a second graphical app, not an SDL game.
+- [ ] Test an original SDL game on the V90: launch, play with physical controls,
+  and return cleanly to Flip.
+- [ ] Add opt-in persistent app settings, playlists and reading positions.
+  The current IPK workspace is temporary.
 
 ### Native IPK validation
 
@@ -136,7 +142,7 @@ code, artwork or dependencies were imported.
   restored image. GMU m1 and Pixel Reader rev1.1 drew nonuniform 320×240
   frames and returned 0 on simulated Menu. In a separate run GMU opened a
   generated stereo MP3 at 44.1 kHz through SDL dummy audio. Its optional OSS
-  mixer was unavailable. Real ALSA output and volume remain unverified.
+  mixer was unavailable. This smoke test did not cover real ALSA or volume.
 - [x] Rejected malformed input, traversal, links, duplicate files, bad CRC,
   excessive inflation, unsafe arguments and non-ELF targets. Removing SDL
   reported libSDL-1.2.so.0 despite subsequent relocation errors.
@@ -150,6 +156,13 @@ code, artwork or dependencies were imported.
   exclude process memory and metadata. Median host VmRSS across seven
   QEMU ARM926 Apps previews was 11,496 KiB on 83a1ca3 and 11,548 KiB after
   with one IPK present. This includes QEMU and is subject to host noise.
-- [ ] V90 validation including peak RAM, VT, keypad, playback, volume,
-  interrupted launch, return to Apps, Flip Music and safe shutdown. Reader
-  is a graphical app. Game compatibility and persistent state remain open.
+- [ ] On the V90 with dev20 or newer, measure peak RAM, check volume and audio
+  output, and verify recovery from a rejected or interrupted launch. Confirm
+  that Flip regains the display and keypad, can reopen Flip Music and can
+  shut down normally after the failure.
+
+## RetroArch (required for 1.0)
+
+- [ ] Run RetroArch with one lightweight core on the original V90. Verify ROM
+  launch, video, audio, physical controls, save persistence and clean return
+  to Flip. Measure peak RAM and performance before adding more cores.
