@@ -56,6 +56,18 @@ int main(int argc, char **argv)
     close(io[1]);
     assert(app_wait(pid, io[0], out) == 7 && strstr(out, "Useful diagnostic"));
     assert(strlen(out) < APP_DETAIL && !strchr(out, '\a'));
+    assert(pipe2(io, O_CLOEXEC) == 0);
+    pid = fork();
+    assert(pid >= 0);
+    if (!pid) {
+        close(io[0]);
+        dprintf(io[1], "Error loading shared library libSDL.so: No such file\n");
+        for (int i = 0; i < 50; i++)
+            dprintf(io[1], "Error relocating demo: symbol not found\n");
+        _exit(127);
+    }
+    close(io[1]);
+    assert(app_wait(pid, io[0], out) == 127 && strstr(out, "libSDL.so"));
     pid = fork();
     assert(pid >= 0);
     if (!pid) {

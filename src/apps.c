@@ -253,6 +253,9 @@ void app_manual(int folder, const struct app_entry *app, char out[APP_DETAIL])
 
 int app_wait(int pid, int reader, char out[APP_DETAIL])
 {
+    // musl reports a missing library before a potentially long list of
+    // relocation errors. Keep that first diagnostic through tail rotation.
+    char missing[128] = "";
     size_t kept = 0;
     int status;
     pid_t result = -1;
@@ -267,6 +270,12 @@ int app_wait(int pid, int reader, char out[APP_DETAIL])
             unsigned char c = chunk[i];
             if (c == '\n' || (c >= 32 && c < 127)) {
                 if (kept == APP_DETAIL - 1) {
+                    out[kept] = 0;
+                    const char *error = strstr(out, "Error loading shared library ");
+                    if (!missing[0] && error && error < out + 128) {
+                        size_t len = strcspn(error, "\n:");
+                        snprintf(missing, sizeof missing, "%.*s", (int)len, error);
+                    }
                     memmove(out, out + 128, kept - 128);
                     kept -= 128;
                 }
@@ -297,6 +306,8 @@ int app_wait(int pid, int reader, char out[APP_DETAIL])
     out[kept] = 0;
     if (pid < 0 || result != pid)
         return -1;
+    if (missing[0] && (!WIFEXITED(status) || WEXITSTATUS(status)))
+        strcpy(out, missing);
     return WIFEXITED(status) ? WEXITSTATUS(status) :
            WIFSIGNALED(status) ? -WTERMSIG(status) - 1 : -1;
 }
