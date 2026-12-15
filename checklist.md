@@ -109,3 +109,21 @@ code, artwork or dependencies were imported.
   damaged bundle, and recovery after interrupted staging and activation.
   Check on an original V90 before relying on it. If dev19 has no supported
   bootstrap path, dev20 is the last full flash needed for this class of update.
+
+## P0: drag-and-drop homebrew on the original V90
+
+- [ ] Copy a supported app package into `FLIPDATA/Apps/`, open Apps, and
+  press A to launch. No shell wrapper, manual library setup, root login or
+  reflash to add an app. Keep existing shell shortcuts working.
+- [ ] Support documented Flip app bundles and prove an import path for
+  selected original MiyooCFW packages without recompiling. Start with musl
+  ARM926 and a small shared SDL runtime. Test static legacy binaries on
+  their own merits; add an isolated uClibc runtime only for titles that need it.
+- [ ] Validate an import before installing it; keep `FLIPDATA` mounted
+  `noexec` and activate vetted executables in a managed app directory.
+  Do not run IPK install hooks. Run apps without root, grant only the needed
+  device access, and give a clear reason if a package is unsupported.
+- [ ] On a clean original V90, copy the original GMU musl IPK and a supported
+  SDL game package, then launch both from Apps. Verify display, controls,
+  real audio, persistent app state where applicable, clean exit back to Flip,
+  and that a rejected or interrupted install leaves the system usable.
