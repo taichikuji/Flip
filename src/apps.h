@@ -14,6 +14,7 @@ struct app_entry {
 };
 
 // A slash cannot occur in an SD entry. Reserve these identities for built-ins.
+#define EXPLORER_ID "/explorer"
 #define TERMINAL_ID "/terminal"
 #define APP_DIR "/run/flip-data/Apps"
 size_t apps_scan(int folder, struct app_entry entries[APP_LIMIT]);

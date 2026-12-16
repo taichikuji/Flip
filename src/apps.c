@@ -171,13 +171,13 @@ void apps_load(int folder, struct app_entry *apps, size_t count, char last[APP_F
     }
     // Empty identity is built-in Music. Other identities are raw SD names.
     char line[APP_FILENAME + 2];
-    for (unsigned i = 0; i < APP_LIMIT + 3 && fgets(line, sizeof line, file); ++i) {
+    for (unsigned i = 0; i < APP_LIMIT + 4 && fgets(line, sizeof line, file); ++i) {
         char *end = strchr(line, '\n');
         if (!end)
             break;
         *end = 0;
         if ((line[0] == '=' || line[0] == '+') && (!line[1] || valid_name(line + 1) ||
-                !strcmp(line + 1, TERMINAL_ID))) {
+                !strcmp(line + 1, TERMINAL_ID) || !strcmp(line + 1, EXPLORER_ID))) {
             if (line[0] == '=')
                 strcpy(last, line + 1);
             else
@@ -239,6 +239,10 @@ void app_manual(int folder, const struct app_entry *app, char out[APP_DETAIL])
     strcpy(out, app->description);
     if (!app->filename[0]) {
         strcpy(out, "Copy MP3s to DATA/Music. The shoulder buttons control playback. Open Music settings to remap them.");
+        return;
+    }
+    if (!strcmp(app->filename, EXPLORER_ID)) {
+        strcpy(out, "Browse DATA. X creates a file. Y creates a folder. Select renames. Turn USB file transfer off before editing.");
         return;
     }
     if (!strcmp(app->filename, TERMINAL_ID)) {

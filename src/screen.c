@@ -1,5 +1,7 @@
 #include "screen.h"
 #include "apps.h"
+#include "explorer.h"
+#include "file-font.h"
 #include "sound.h"
 #include "theme.h"
 #include "battery.h"
@@ -674,6 +676,57 @@ void screen_apps(const struct app_entry *apps, size_t count, size_t selected, en
     if (!fb)
         return;
     render_apps(apps, count, selected, view, action, scroll, charge, charging, status, detail);
+    present();
+}
+
+// Names and edited text need case and punctuation that the menu font folds.
+static void file_text(unsigned x, unsigned y, const char *s, unsigned limit, unsigned color)
+{
+    for (; limit && *s; ++s, x += 6, --limit) {
+        unsigned c = (unsigned char)*s;
+        if (c < 32 || c > 126) c = '?';
+        for (unsigned r = 0; r < 6; ++r)
+            for (unsigned i = 0; i < 6; ++i)
+                if (file_font[c - 32][r] & (128 >> i)) rect(x+i, y+r, 1, 1, color);
+    }
+}
+
+void screen_files(const struct file_view *v)
+{
+    static const char *const titles[] = {"EXPLORER", "NEW FILE", "NEW FOLDER", "RENAME"};
+    frame(titles[v->mode]);
+    if (v->mode == BROWSE) {
+        file_text(16, 43, v->folder, 38, WHITE);
+        if (v->previous) text(254, 43, "PREV", 1, CITRUS);
+        if (v->more) text(282, 43, "NEXT", 1, CITRUS);
+        for (unsigned i = 0; i < v->count; ++i) {
+            unsigned y = 56 + 22*i, color = i == v->selected ? INK : WHITE;
+            rect(16, y, 288, 19, i == v->selected ? CITRUS : MUTED);
+            const struct file_row *item = &v->rows[i];
+            file_text(22, y+6, item->name, 34, color);
+            char size[24] = "DIR";
+            if (!item->folder) snprintf(size, sizeof size, "%llu B", (unsigned long long)item->size);
+            file_text(298 - 6*strlen(size), y+6, size, 12, color);
+        }
+        if (!v->count) text(16, 97, v->more ? "RIGHT FOR MORE" : "NO VISIBLE FILES", 1, WHITE);
+        text(16, 191, v->notice ? v->notice : "X NEW FILE    Y NEW FOLDER    SELECT RENAME", 1, CITRUS);
+        if (v->count) file_text(16, 205, v->rows[v->selected].name, 48, WHITE);
+        footer("A OPEN", "B BACK", "LEFT RIGHT PAGE");
+    } else {
+        unsigned first = v->cursor > 45 ? v->cursor - 45 : 0;
+        file_text(16, 65, v->input + first, 48, WHITE);
+        rect(16 + 6*(v->cursor - first), 73, 6, 2, CITRUS);
+        text(16, 108, v->notice ? v->notice : "L1 SHIFT   R1 ERASE   Y SPACE   L2 R2 MOVE", 1, CITRUS);
+        for (unsigned y = 0; y < KEY_ROWS; ++y)
+            for (unsigned x = 0; x < KEY_COLS; ++x) {
+                bool on = v->x == x && v->y == y;
+                rect(16 + x*24, 123 + y*23, 22, 21, on ? CITRUS : MUTED);
+                char ch = v->keys[y][x];
+                if (ch == ' ') rect(22 + x*24, 137 + y*23, 10, 1, on ? INK : WHITE);
+                else file_text(24 + x*24, 130 + y*23, &ch, 1, on ? INK : WHITE);
+            }
+        footer("A TYPE", "B CANCEL", "START OK");
+    }
     present();
 }
 

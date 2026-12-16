@@ -22,6 +22,9 @@ python3 tests/test_storage_cache.py "$work/storage-cache"
 shared=(src/{screen,theme,battery,keypad}.c)
 compile launcher -D_GNU_SOURCE src/{launcher,apps}.c "${shared[@]}"
 python3 tests/test_launcher.py "$work/launcher"
+compile explorer -D_GNU_SOURCE tests/test_explorer.c "${shared[@]}"
+mkdir "$work/files"
+"$work/explorer" "$work/files"
 compile menu src/{menu,sound}.c "${shared[@]}"
 python3 tests/test_menu.py "$work/menu"
 compile homebrew -D_GNU_SOURCE tests/test_homebrew.c src/{ipk,keypad}.c -lz

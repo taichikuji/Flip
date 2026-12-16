@@ -184,6 +184,10 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         "-dynamic", "-s", "-Wall", "-Wextra", "-Werror", "-I", tools / "usr/include",
         KIT / "src/homebrew.c", KIT / "src/ipk.c", KIT / "src/keypad.c", compat / "libz.so.1",
         "-o", root / "bin/flip-homebrew")
+    run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
+        "-static", "-s", "-Wall", "-Wextra", "-Werror",
+        *(KIT / "src" / (name + ".c") for name in ("explorer", "screen", "theme", "battery", "keypad")),
+        "-o", root / "bin/flip-explorer")
     # No preload helper or SysV message queues on the V90 kernel.
     terminal = work / "st"
     shutil.copytree(tools / "terminal", terminal)

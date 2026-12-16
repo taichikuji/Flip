@@ -1,0 +1,28 @@
+#ifndef FLIP_EXPLORER_H
+#define FLIP_EXPLORER_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <sys/types.h>
+
+enum { FILE_ROWS = 6, NAME_SIZE = 256, KEY_ROWS = 4, KEY_COLS = 12 };
+enum file_mode { BROWSE, NEW_FILE, NEW_FOLDER, RENAME_FILE };
+struct file_row {
+    char name[NAME_SIZE];
+    off_t size;
+    bool folder;
+};
+
+struct file_view {
+    enum file_mode mode;
+    struct file_row rows[FILE_ROWS];
+    unsigned count, selected;
+    const char *folder, *notice;
+    bool more, previous;
+    const char (*keys)[KEY_COLS + 1];
+    unsigned x, y;
+    char input[NAME_SIZE];
+    size_t cursor, length;
+};
+void screen_files(const struct file_view *view);
+#endif

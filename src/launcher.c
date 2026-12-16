@@ -75,7 +75,7 @@ static void draw(unsigned selected, bool opened, int charge, bool charging, bool
 }
 
 struct apps_page {
-    struct app_entry entries[APP_LIMIT + 2];
+    struct app_entry entries[APP_LIMIT + 3];
     size_t count, index;
     int folder;
     enum apps_view view;
@@ -124,6 +124,9 @@ static void refresh_apps(struct apps_page *p, const char *path, bool music)
         p->entries[0] = (struct app_entry){
             .title = "Music", .description = "Local music player", .icon = APP_MUSIC,
         };
+    p->entries[p->count++] = (struct app_entry){
+        .filename = EXPLORER_ID, .title = "Explorer", .description = "Files on DATA", .icon = APP_TOOL,
+    };
     p->entries[p->count++] = (struct app_entry){
         .filename = TERMINAL_ID, .title = "Terminal", .description = "Linux shell", .icon = APP_TERMINAL,
     };
@@ -408,14 +411,18 @@ int main(int argc, char **argv)
                 } else if (apps.count && key == KEY_LEFTALT) {
                     const struct app_entry *entry = &apps.entries[apps.index];
                     const bool music = !entry->filename[0];
+                    const bool explorer = !strcmp(entry->filename, EXPLORER_ID);
                     const bool terminal = !strcmp(entry->filename, TERMINAL_ID);
                     if (preview) {
-                        printf("run %s\n", music || terminal ? entry->title : entry->filename);
+                        printf("run %s\n", music || explorer || terminal ? entry->title : entry->filename);
                     } else {
                         close(fd);
                         fd = -1;
                         int code;
-                        if (terminal) {
+                        if (explorer) {
+                            if (!run_system_app("/etc/flip-explorer", NULL, &code, apps.output))
+                                break;
+                        } else if (terminal) {
                             if (!run_system_app("/bin/flip-homebrew", "--terminal", &code, apps.output))
                                 break;
                         } else if (music) {
@@ -429,7 +436,7 @@ int main(int argc, char **argv)
                         if ((fd = keypad_open()) < 0)
                             break;
                         dropped = false;
-                        record_output(&apps, code, music || terminal || entry->ipk);
+                        record_output(&apps, code, music || explorer || terminal || entry->ipk);
                     }
                 } else {
                     continue;
