@@ -691,9 +691,30 @@ static void file_text(unsigned x, unsigned y, const char *s, unsigned limit, uns
     }
 }
 
+static void document_text(const struct file_view *v)
+{
+    file_text(16, 41, v->document, 41, WHITE);
+    if (v->dirty) text(271, 41, "EDITED", 1, CITRUS);
+    // Retain four rows before the cursor without a large line index.
+    size_t lines[5] = {0}, line = 0, pos = 0;
+    while ((pos = text_next_line(v->input, pos)) <= v->cursor)
+        lines[++line % 5] = pos;
+    pos = lines[line > 4 ? (line - 4) % 5 : 0];
+    for (unsigned y = 53; y < 103; y += 10) {
+        size_t next = text_next_line(v->input, pos);
+        size_t n = next == SIZE_MAX ? v->length - pos : next - pos;
+        if (n && v->input[pos+n-1] == '\n') --n;
+        file_text(16, y, v->input + pos, n, WHITE);
+        if (v->cursor >= pos && v->cursor < next)
+            rect(16 + 6*(v->cursor - pos), y+7, 6, 2, CITRUS);
+        if (next == SIZE_MAX) break;
+        pos = next;
+    }
+}
+
 void screen_files(const struct file_view *v)
 {
-    static const char *const titles[] = {"EXPLORER", "NEW FILE", "NEW FOLDER", "RENAME"};
+    static const char *const titles[] = {"EXPLORER", "NEW FILE", "NEW FOLDER", "RENAME", "EDITOR"};
     frame(titles[v->mode]);
     if (v->mode == BROWSE) {
         file_text(16, 43, v->folder, 38, WHITE);
@@ -713,10 +734,23 @@ void screen_files(const struct file_view *v)
         if (v->count) file_text(16, 205, v->rows[v->selected].name, 48, WHITE);
         footer("A OPEN", "B BACK", "LEFT RIGHT PAGE");
     } else {
-        unsigned first = v->cursor > 45 ? v->cursor - 45 : 0;
-        file_text(16, 65, v->input + first, 48, WHITE);
-        rect(16 + 6*(v->cursor - first), 73, 6, 2, CITRUS);
-        text(16, 108, v->notice ? v->notice : "L1 SHIFT   R1 ERASE   Y SPACE   L2 R2 MOVE", 1, CITRUS);
+        const char *help = "L1 SHIFT   R1 ERASE   Y SPACE   L2 R2 MOVE";
+        if (v->mode == EDIT) {
+            document_text(v);
+            if (v->discard) {
+                text(16, 134, "DISCARD CHANGES?", 2, WHITE);
+                footer("A DISCARD", "B KEEP EDITING", NULL);
+                present();
+                return;
+            }
+            help = v->moving ? "D PAD MOVES CURSOR    SELECT KEYBOARD" :
+                               "L1 SHIFT  R1 ERASE  X NEW LINE  SELECT MOVE";
+        } else {
+            unsigned first = v->cursor > 45 ? v->cursor - 45 : 0;
+            file_text(16, 65, v->input + first, 48, WHITE);
+            rect(16 + 6*(v->cursor - first), 73, 6, 2, CITRUS);
+        }
+        text(16, 108, v->notice ? v->notice : help, 1, CITRUS);
         for (unsigned y = 0; y < KEY_ROWS; ++y)
             for (unsigned x = 0; x < KEY_COLS; ++x) {
                 bool on = v->x == x && v->y == y;
@@ -725,7 +759,7 @@ void screen_files(const struct file_view *v)
                 if (ch == ' ') rect(22 + x*24, 137 + y*23, 10, 1, on ? INK : WHITE);
                 else file_text(24 + x*24, 130 + y*23, &ch, 1, on ? INK : WHITE);
             }
-        footer("A TYPE", "B CANCEL", "START OK");
+        footer("A TYPE", "B CANCEL", v->mode == EDIT ? "START SAVE" : "START OK");
     }
     present();
 }

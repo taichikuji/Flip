@@ -44,6 +44,10 @@ static const char *problem(int error)
     case ENOSPC: case EDQUOT: return "DATA FULL";
     case EACCES: case EPERM: case EROFS: return "PERMISSION DENIED OR READ ONLY";
     case ENAMETOOLONG: case EINVAL: return "INVALID NAME";
+    case EILSEQ: return "NEEDS ASCII TEXT WITH LF NEWLINES";
+    case ENOTSUP: return "UNSUPPORTED FILE TYPE";
+    case EFBIG: return "TEXT LIMIT IS 16 KIB";
+    case ESTALE: return "FILE CHANGED  SAVE CANCELLED";
     case ENOENT: return "ENTRY NO LONGER EXISTS";
     default: return "DATA ERROR";
     }
@@ -149,6 +153,18 @@ static void begin_name(enum file_mode mode)
     view.length = view.cursor = strlen(view.input);
 }
 
+static void edit(const char *name)
+{
+    int error = text_open(path[depth].fd, name, view.input, &view.length);
+    if (error) { view.notice = problem(error); return; }
+    strcpy(view.document, name);
+    view.keys = keys[0];
+    view.x = view.y = view.cursor = 0;
+    view.dirty = view.discard = view.moving = false;
+    view.mode = EDIT;
+    path[depth].selected = view.selected;
+}
+
 static void apply_name(void)
 {
     int fd = path[depth].fd;
@@ -167,12 +183,31 @@ static void apply_name(void)
         result = syscall(SYS_renameat2, fd, old, fd, name, RENAME_NOREPLACE);
     }
     if (result < 0) { view.notice = problem(errno); return; }
+    bool open_new = view.mode == NEW_FILE && text_name(name);
+    char created[NAME_SIZE];
+    if (open_new) strcpy(created, name);
     view.notice = fsync(fd) ? "CHANGED BUT SYNC FAILED" : "DONE";
     load_page();
+    if (open_new) edit(created);
 }
 
 static void type_key(int key)
 {
+    bool editing = view.mode == EDIT;
+    if (editing && view.discard) {
+        if (key == KEY_LEFTALT) load_page();
+        if (key == KEY_LEFTCTRL) view.discard = false;
+        return;
+    }
+    if (editing && key == KEY_ESC) { view.moving = !view.moving; return; }
+    if (editing && view.moving) {
+        if (key == KEY_UP || key == KEY_DOWN) {
+            view.cursor = text_vertical(view.input, view.cursor, key == KEY_DOWN);
+            return;
+        }
+        if (key == KEY_LEFT) key = KEY_PAGEUP;
+        if (key == KEY_RIGHT) key = KEY_PAGEDOWN;
+    }
     if (key == KEY_LEFT) view.x = (view.x + KEY_COLS - 1) % KEY_COLS;
     else if (key == KEY_RIGHT) view.x = (view.x + 1) % KEY_COLS;
     else if (key == KEY_UP) view.y = (view.y + KEY_ROWS - 1) % KEY_ROWS;
@@ -180,16 +215,31 @@ static void type_key(int key)
     else if (key == KEY_TAB) view.keys = view.keys == keys[0] ? keys[1] : keys[0];
     else if (key == KEY_PAGEUP && view.cursor) --view.cursor;
     else if (key == KEY_PAGEDOWN && view.cursor < view.length) ++view.cursor;
-    else if (key == KEY_LEFTCTRL) view.mode = BROWSE;
-    else if (key == KEY_ENTER) apply_name();
+    else if (key == KEY_LEFTCTRL) {
+        if (editing && view.dirty) view.discard = true;
+        else view.mode = BROWSE;
+    } else if (key == KEY_ENTER) {
+        if (!editing) { apply_name(); return; }
+        if (!view.dirty) { load_page(); return; }
+        int fd = path[depth].fd;
+        int error = text_save(fd, view.input, view.length);
+        if (error) { view.notice = problem(error); return; }
+        view.notice = fsync(fd) ? "CHANGED BUT SYNC FAILED" : "SAVED";
+        load_page();
+    }
     else if (key == KEY_BACKSPACE && view.cursor) {
         memmove(view.input + view.cursor - 1, view.input + view.cursor, view.length - view.cursor + 1);
         --view.cursor;
-        --view.length;
-    } else if (key == KEY_LEFTALT || key == KEY_SPACE) {
-        if (view.length == NAME_SIZE - 1) { view.notice = "NAME TOO LONG"; return; }
+        view.input[--view.length] = 0;
+        view.dirty = true;
+    } else if (key == KEY_LEFTALT || key == KEY_SPACE || (editing && key == KEY_LEFTSHIFT)) {
+        if (view.length >= (editing ? TEXT_LIMIT : NAME_SIZE - 1)) {
+            view.notice = editing ? "TEXT LIMIT IS 16 KIB" : "NAME TOO LONG";
+            return;
+        }
+        view.dirty = true;
         memmove(view.input + view.cursor + 1, view.input + view.cursor, view.length - view.cursor + 1);
-        view.input[view.cursor++] = key == KEY_SPACE ? ' ' : view.keys[view.y][view.x];
+        view.input[view.cursor++] = key == KEY_LEFTSHIFT ? '\n' : key == KEY_SPACE ? ' ' : view.keys[view.y][view.x];
         ++view.length;
     }
 }
@@ -216,7 +266,7 @@ static bool press(int key)
     } else if (view.count && key == KEY_ESC) begin_name(RENAME_FILE);
     else if (view.count && key == KEY_LEFTALT) {
         struct file_row *row = &view.rows[view.selected];
-        if (!row->folder) view.notice = "SELECT TO RENAME";
+        if (!row->folder) edit(row->name);
         else if (depth + 1 >= MAX_DEPTH) view.notice = "FOLDER DEPTH LIMIT";
         else {
             int fd = openat(here->fd, row->name, DIRECTORY);

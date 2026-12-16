@@ -22,7 +22,10 @@ python3 tests/test_storage_cache.py "$work/storage-cache"
 shared=(src/{screen,theme,battery,keypad}.c)
 compile launcher -D_GNU_SOURCE src/{launcher,apps}.c "${shared[@]}"
 python3 tests/test_launcher.py "$work/launcher"
-compile explorer -D_GNU_SOURCE tests/test_explorer.c "${shared[@]}"
+compile editor tests/test_editor.c src/editor.c -Wl,--wrap={write,fsync,renameat}
+mkdir "$work/edits"
+"$work/editor" "$work/edits"
+compile explorer -D_GNU_SOURCE tests/test_explorer.c src/editor.c "${shared[@]}"
 mkdir "$work/files"
 "$work/explorer" "$work/files"
 compile menu src/{menu,sound}.c "${shared[@]}"
