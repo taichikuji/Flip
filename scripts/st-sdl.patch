@@ -1,0 +1,43 @@
+--- a/st.c
++++ b/st.c
+@@ -383 +383 @@
+-static char *opt_keyboardOFF = NULL;
++static int opt_keyboardOFF = 0;
+@@ -959,2 +959,2 @@
+-	setenv("LD_PRELOAD", preload_libname, 1);
+-	setenv("PS1", "\\[\\033[32m\\]\\W\\[\\033[00m\\]\\$ ", 1);
++	unsetenv("LD_PRELOAD");
++	setenv("PS1", "$ ", 1);
+@@ -2445 +2445 @@
+-			winy + xw.ch + (y == term.row-1)? xw.h : 0);
++			(y == term.row-1)? xw.h : (winy + xw.ch));
+@@ -2816 +2815,0 @@
+-	queue_t qid = queue_create();
+@@ -2820,19 +2818,0 @@
+-
+-			/* check for preload library wanting a sdl shutdown */
+-			if(queue_peek(qid, MSG_CLIENT)) {
+-				message_t message;
+-				queue_read(qid, MSG_CLIENT, &message);
+-				fprintf(stderr, "msg: %ld %ld\n", message.type, message.data);
+-				if(message.data == MSG_REQUEST_SHUTDOWN) {
+-					message.type = MSG_SERVER;
+-					message.data = MSG_SHUTDOWN;
+-					queue_send(qid, &message);
+-					sdlshutdown();
+-					while(queue_read(qid, MSG_CLIENT, &message)) {
+-						if(message.data == MSG_REQUEST_INIT) {
+-							sdlinit();
+-							break;
+-						}
+-					}
+-				}
+-			}
+--- a/keyboard.c
++++ b/keyboard.c
+@@ -76 +76 @@
+-		{SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_F3, SDLK_F4, SDLK_F5, SDLK_F6, SDLK_F8, SDLK_F9, SDLK_F10, SDLK_F11, SDLK_F12},
++		{SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_F3, SDLK_F4, SDLK_F5, SDLK_F6, SDLK_F7, SDLK_F8, SDLK_F9, SDLK_F10, SDLK_F11, SDLK_F12},
+@@ -83 +83 @@
+-		{SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_F3, SDLK_F4, SDLK_F5, SDLK_F6, SDLK_F8, SDLK_F9, SDLK_F10, SDLK_F11, SDLK_F12},
++		{SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_F3, SDLK_F4, SDLK_F5, SDLK_F6, SDLK_F7, SDLK_F8, SDLK_F9, SDLK_F10, SDLK_F11, SDLK_F12},

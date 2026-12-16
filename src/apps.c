@@ -171,12 +171,13 @@ void apps_load(int folder, struct app_entry *apps, size_t count, char last[APP_F
     }
     // Empty identity is built-in Music. Other identities are raw SD names.
     char line[APP_FILENAME + 2];
-    for (unsigned i = 0; i < APP_LIMIT + 2 && fgets(line, sizeof line, file); ++i) {
+    for (unsigned i = 0; i < APP_LIMIT + 3 && fgets(line, sizeof line, file); ++i) {
         char *end = strchr(line, '\n');
         if (!end)
             break;
         *end = 0;
-        if ((line[0] == '=' || line[0] == '+') && (!line[1] || valid_name(line + 1))) {
+        if ((line[0] == '=' || line[0] == '+') && (!line[1] || valid_name(line + 1) ||
+                !strcmp(line + 1, TERMINAL_ID))) {
             if (line[0] == '=')
                 strcpy(last, line + 1);
             else
@@ -219,6 +220,8 @@ static int favorites_first(const void *a, const void *b)
         return x->favorite ? -1 : 1;
     if (!x->filename[0] || !y->filename[0])
         return !!x->filename[0] - !!y->filename[0];
+    if ((x->filename[0] == '/') != (y->filename[0] == '/'))
+        return x->filename[0] == '/' ? -1 : 1;
     return app_order(a, b);
 }
 
@@ -236,6 +239,10 @@ void app_manual(int folder, const struct app_entry *app, char out[APP_DETAIL])
     strcpy(out, app->description);
     if (!app->filename[0]) {
         strcpy(out, "Copy MP3s to DATA/Music. The shoulder buttons control playback. Open Music settings to remap them.");
+        return;
+    }
+    if (!strcmp(app->filename, TERMINAL_ID)) {
+        strcpy(out, "D-pad picks a key. A types. L1 Shift. R1 Backspace. Start Enter. B hides the keyboard. Center exits.");
         return;
     }
     int fd;

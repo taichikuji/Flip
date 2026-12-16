@@ -13,6 +13,8 @@ struct app_entry {
     bool bundle, favorite, ipk;
 };
 
+// A slash cannot occur in an SD entry. Reserve these identities for built-ins.
+#define TERMINAL_ID "/terminal"
 #define APP_DIR "/run/flip-data/Apps"
 size_t apps_scan(int folder, struct app_entry entries[APP_LIMIT]);
 void apps_load(int folder, struct app_entry *apps, size_t count, char last[APP_FILENAME]);

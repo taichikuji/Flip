@@ -102,12 +102,12 @@ def check_apps(directory):
     (apps / "Alias.sh").symlink_to("Demo With Spaces.SH")
     events = directory / "apps-events"
     x, down = 42, 108  # The V90's X button is KEY_LEFTSHIFT.
-    events.write_bytes(event(RIGHT) + event(A) + event(down) + event(x) + event(B)
+    events.write_bytes(event(RIGHT) + event(A) + event(down) * 2 + event(x) + event(B)
                        + event(A, 2) + event(A) + event(B))
     result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
                             check=True, capture_output=True, text=True)
     assert result.stdout.splitlines() == [
-        "page SETTINGS focus", "page APPS focus", "app Music []",
+        "page SETTINGS focus", "page APPS focus", "app Music []", "app Terminal [/terminal]",
         "app My Demo [Demo With Spaces.SH]", "apps help",
         "app My Demo [Demo With Spaces.SH]", "run Demo With Spaces.SH",
         "app My Demo [Demo With Spaces.SH]", "page APPS focus",
@@ -144,12 +144,12 @@ def check_apps(directory):
     for name in ("1", "2", "alpha", "Beta"):
         (apps / f"{name}.sh").touch()
     (apps / "Z.sh").write_text("# flip-title: Apple\n")
-    events.write_bytes(event(RIGHT) + event(A) + event(r1) * 3 + event(down)
+    events.write_bytes(event(RIGHT) + event(A) + event(r1) * 4 + event(down)
                        + event(r1) * 2 + event(l1) * 2)
     result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
                             check=True, capture_output=True, text=True, timeout=5)
     assert [line.split("[")[1].split("]")[0] for line in result.stdout.splitlines()[2:]] == [
-        "Demo With Spaces.SH", "", "1.sh", "alpha.sh", "Z.sh", "Beta.sh",
+        "Demo With Spaces.SH", "", "/terminal", "1.sh", "alpha.sh", "Z.sh", "Beta.sh",
         "Demo With Spaces.SH", "Beta.sh", "alpha.sh",
     ], result.stdout
     for name in ("1", "2", "alpha", "Beta", "Z"):
@@ -166,7 +166,7 @@ def check_apps(directory):
             writer.write(event(RIGHT) + event(A) + event(RIGHT))
             assert io_select.select([launcher.stdout], [], [], 5)[0]
             before = b""
-            while b"app Tool 3 [Tool 3.sh]" not in before:
+            while b"app Tool 2 [Tool 2.sh]" not in before:
                 assert io_select.select([launcher.stdout], [], [], 5)[0], before
                 chunk = os.read(launcher.stdout.fileno(), 4096)
                 assert chunk, before
@@ -175,9 +175,9 @@ def check_apps(directory):
             new = apps / "A New Folder"
             new.mkdir()
             (new / "launch.sh").write_text("exit 0\n")
-            writer.write(event(57) + event(down) * 5 + event(A) + event(B))  # Y
+            writer.write(event(57) + event(down) * 7 + event(A) + event(B))  # Y
         after, _ = launcher.communicate(timeout=5)
-        assert b"apps refreshed\napp Tool 3 [Tool 3.sh]" in after, after
+        assert b"apps refreshed\napp Tool 2 [Tool 2.sh]" in after, after
         assert b"run A New Folder" in after, after
         assert launcher.returncode == 0
     for script in apps.glob("Tool *.sh"):
@@ -194,9 +194,10 @@ def check_apps(directory):
     package = apps / "Test Package.IPK"
     package.write_bytes(b"unchecked until launch")
     (apps / "Alias.ipk").symlink_to(package)
-    events.write_bytes(event(RIGHT) + event(A) + event(down) + event(A))
+    events.write_bytes(event(RIGHT) + event(A) + event(down) + event(A) + event(down) + event(A))
     result = subprocess.run([*BIN, "--preview-apps", str(events), str(apps)],
                             check=True, capture_output=True, text=True)
+    assert "run Terminal" in result.stdout
     assert "app Test Package [Test Package.IPK]" in result.stdout, result.stdout
     assert "run Test Package.IPK" in result.stdout, result.stdout
     for mode in ("apps-list", "apps-add", "apps-options", "apps-manual", "apps-result"):

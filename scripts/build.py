@@ -184,6 +184,19 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         "-dynamic", "-s", "-Wall", "-Wextra", "-Werror", "-I", tools / "usr/include",
         KIT / "src/homebrew.c", KIT / "src/ipk.c", KIT / "src/keypad.c", compat / "libz.so.1",
         "-o", root / "bin/flip-homebrew")
+    # No preload helper or SysV message queues on the V90 kernel.
+    terminal = work / "st"
+    shutil.copytree(tools / "terminal", terminal)
+    run("patch", "-d", terminal, "-p1", "-i", SCRIPTS / "st-sdl.patch")
+    shutil.copyfile(terminal / "config.def.h", terminal / "config.h")
+    run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
+        "-dynamic", "-s", "-DMIYOO", '-DVERSION="0.3"', "-I", tools / "usr/include",
+        terminal / "st.c", terminal / "keyboard.c", terminal / "font.c",
+        compat / "libSDL-1.2.so.0", "-o", root / "bin/st-sdl")
+    notices = root / "usr/share/licenses/st-sdl"
+    notices.mkdir(parents=True)
+    for notice in (terminal / "LICENSE", terminal / "README.md", KIT / "licenses/TIC-80.txt"):
+        shutil.copyfile(notice, notices / notice.name)
     run("bash", SCRIPTS / "build-music.sh", music_source.resolve(), alsa_headers.resolve(),
         zig.resolve(), root, work)
     run("dpkg-deb", "-x", busybox, work / "deb")
@@ -191,7 +204,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     shutil.copyfile(menu, root / "bin/flip-menu")
     shutil.copyfile(launcher, root / "bin/flip-launcher")
     shutil.copyfile(storage, root / "bin/flip-storage")
-    for name in ("sh", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
+    for name in ("sh", "id", "whoami", "pwd", "df", "free", "ps", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
                  "ls", "mkdir", "rmdir", "rm", "umount", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty", "timeout"):
         (root / "bin" / name).symlink_to("busybox")
     for name in ("init", "modprobe"):

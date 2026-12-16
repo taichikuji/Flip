@@ -6,6 +6,9 @@ mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t tmpfs -o mode=0755 tmpfs /run
 mount -t tmpfs -o mode=1777 tmpfs /tmp
+# Unix98 PTYs for the unprivileged Terminal. Each slave stays private.
+mkdir -p /dev/pts
+mount -t devpts -o mode=0600,ptmxmode=0666 devpts /dev/pts
 hostname flip
 
 # Let fbcon register in KD_TEXT as in dev15. screen_open takes over

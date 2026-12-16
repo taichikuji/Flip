@@ -104,7 +104,7 @@ static int wait_app(pid_t pid, dev_t display)
     return 1;
 }
 
-static int supervise(dev_t display)
+static int supervise(dev_t display, bool terminal)
 {
     int ready[2];
     if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) || pipe2(ready, O_CLOEXEC)) {
@@ -122,10 +122,19 @@ static int supervise(dev_t display)
             perror("Cannot isolate app");
             _exit(1);
         }
+        if (terminal) {
+            char *args[] = {"st-sdl", NULL};
+            char *env[] = {"PATH=/bin:/usr/bin", "HOME=" WORK, "SHELL=/bin/sh",
+                           "SDL_VIDEODRIVER=fbcon", "SDL_FBDEV=/dev/fb0", "SDL_NOMOUSE=1",
+                           "LD_LIBRARY_PATH=/usr/lib/flip-miyoo", NULL};
+            execve("/bin/st-sdl", args, env);
+            perror("Terminal");
+            _exit(1);
+        }
         ipk_run(ARCHIVE);
     }
     close(ready[1]);
-    close(ARCHIVE);
+    if (!terminal) close(ARCHIVE);
     if (pid < 0) {
         perror("Cannot start app");
         close(ready[0]);
@@ -139,8 +148,10 @@ static int supervise(dev_t display)
     return wait_app(pid, display);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    bool terminal = argc == 2 && !strcmp(argv[1], "--terminal");
+    if (argc != 1 && !terminal) return 1;
     char keypad[64];
     const char *nodes[] = {"/dev/fb0", keypad, "/dev/tty0",
         "/dev/tty1", "/dev/snd/controlC0", "/dev/snd/pcmC0D0p", "/dev/snd/timer"};
@@ -150,7 +161,7 @@ int main(void)
     sigaction(SIGTERM, &action, NULL);
     sigaction(SIGHUP, &action, NULL);
     sigaction(SIGINT, &action, NULL);
-    if (getuid() || fcntl(ARCHIVE, F_GETFD) < 0) return 1;
+    if (getuid() || (!terminal && fcntl(ARCHIVE, F_GETFD) < 0)) return 1;
     if ((mkdir(WORK, 0700) && errno != EEXIST) ||
         mount("tmpfs", WORK, "tmpfs", MS_NOSUID | MS_NODEV,
               "size=8m,nr_inodes=640,mode=0700,uid=1002,gid=1002")) {
@@ -175,7 +186,8 @@ int main(void)
         perror("/dev/tty1");
         goto done;
     }
-    for (int i = 0; i < COUNT; i++) {
+    // Terminal needs the console but no playback devices.
+    for (int i = 0; i < (terminal ? 4 : COUNT); i++) {
         struct stat st;
         if (stat(nodes[i], &st) || !S_ISCHR(st.st_mode)) {
             if (i == COUNT - 1) continue; // Optional ALSA timer.
@@ -191,7 +203,7 @@ int main(void)
     // Don't hand the importer a privileged framebuffer descriptor.
     close(fb);
     fb = -1;
-    result = supervise(saved[0].st_rdev);
+    result = supervise(saved[0].st_rdev, terminal);
     ioctl(0, VT_ACTIVATE, 1);
     ioctl(0, KDSKBMODE, keyboard);
     tcsetattr(0, TCSAFLUSH, &console);

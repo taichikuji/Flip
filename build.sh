@@ -69,6 +69,12 @@ tool() {
     fetch "$pool/$1" "$2" "$work/tool.deb"
     dpkg-deb -x "$work/tool.deb" "$work/tools"
 }
+# Apaczer/miyoo_st-sdl rev.2.1, built against the same SDL ABI as homebrew.
+tool 'libs/libsdl1.2/libsdl1.2-dev_1.2.15+dfsg2-8_armel.deb' edc2aadd2b56c9809aee8fad31f8256d1519374406415cac1fb81c20e6799113
+fetch 'https://codeload.github.com/Apaczer/miyoo_st-sdl/tar.gz/5e836681ea2bed99ceb0ec529f061161a1cbd83c' \
+    8935e1358254dbbbec0197ace49ad6be8adafb6ff77d7d9f4b72c9b4b03274bb "$work/st.tar.gz"
+mkdir "$work/tools/terminal"
+tar -xzf "$work/st.tar.gz" --strip-components=1 -C "$work/tools/terminal"
 tool 'f/fonts-dejavu/fonts-dejavu-core_2.37-6_all.deb' 8892669e51aab4dc56682c8e39d8ddb7d70fad83c369344e1e240bf3ca22bb76
 tool 'z/zlib/zlib1g-dev_1.3.dfsg+really1.3.1-1+deb13u1_armel.deb' 7a3e39e2acce092c29cc8065a37050f9e7465e177e122f6020debe1455173e15
 tool 'm/mtools/mtools_4.0.26-1_amd64.deb' 8a487e11fbd60daf9513cdc6c8035c5c67c62dc2b2d19af16b83ac6b134b8231
