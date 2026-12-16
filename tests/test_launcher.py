@@ -27,11 +27,12 @@ def check_launch(directory):
              "settings", "page SETTINGS focus"],
         ),
         (
-            "Home orders Settings, Apps, Games and leaves Games empty",
+            "Games returns to its Home tile and can reopen",
             event(RIGHT) + event(A) + event(B) + event(RIGHT) + event(A)
             + event(A) + event(B) + event(RIGHT),
             ["page SETTINGS focus", "page APPS focus", "page APPS open",
-             "page APPS focus", "page GAMES focus", "page GAMES open",
+             "page APPS focus", "page GAMES focus", "run Games",
+             "page GAMES focus", "run Games",
              "page GAMES focus", "page SETTINGS focus"],
         ),
         (

@@ -173,5 +173,28 @@ int main(int argc, char **argv)
     assert(seen == 2048 && !view.more);
     press(KEY_LEFTCTRL);
     assert(!press(KEY_LEFTCTRL));
+    assert(!mkdir("ROMs", 0755));
+    file("ROMs/Test Game.GbC", "test");
+    file("ROMs/.hidden.gb", "");
+    file("ROMs/other.zip", "");
+    assert(!symlink("/", "ROMs/bad.gb"));
+    view.games = true;
+    load_page();
+    select_entry("ROMs");
+    assert(press(KEY_LEFTALT) && depth == 1 && view.count == 1);
+    assert(!strcmp(view.rows[0].name, "Test Game.GbC"));
+    press(KEY_SPACE);
+    press(KEY_LEFTSHIFT);
+    press(KEY_ESC);
+    assert(view.mode == BROWSE);
+    int io[2], saved = dup(STDOUT_FILENO);
+    assert(saved >= 0 && !pipe(io) && dup2(io[1], STDOUT_FILENO) >= 0);
+    close(io[1]);
+    assert(!press(KEY_LEFTALT) && !fflush(stdout));
+    assert(dup2(saved, STDOUT_FILENO) >= 0);
+    close(saved);
+    char picked[NAME_SIZE] = {0};
+    assert(read(io[0], picked, sizeof picked) > 0 && !strcmp(picked, "ROMs/Test Game.GbC\n"));
+    close(io[0]);
     puts("PASS: Explorer keys, collisions, permissions, hidden files, links and 2048 entries");
 }

@@ -167,6 +167,12 @@ kernel as part of this integration. The [Linux 6.18 port](docs/KERNEL-REVIEW.md)
 remains a separate experiment until it is validated on the original V90 and
 adopted on `main`.
 
+- [x] [Wire Games to RetroArch 1.16.0 and Gearboy 3.4.1](docs/RETROARCH.md)
+  in SYSTEM. Host tests cover selection, USB exclusion, save paths and
+  missing core/BIOS. ARM926 QEMU with simulated R1 tested frontend exit,
+  configuration, SRAM and savestate reload. [Platform matrix](docs/CORE-MATRIX.md).
+- [ ] Review [distribution notices and corresponding source](licenses/RetroArch.md)
+  with Mimitchi before publication. Verify matching source archives and dependencies.
 - [ ] Run RetroArch with one lightweight core on the original V90. Verify ROM
   launch, video, audio, physical controls, save persistence and clean return
   to Flip. Measure peak RAM and performance before adding more cores.

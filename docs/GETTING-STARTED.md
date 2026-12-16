@@ -15,7 +15,7 @@ and **SYSTEM** alone. Existing cards keep their original names
 | --- | --- |
 | **Settings** | Change theme, display brightness or volume, or open USB and power tools. |
 | **Apps** | Open Music, Explorer, Terminal or an app from DATA. Press **X** for help adding one. |
-| **Games** | Reserved for games. This build does not bundle an emulator. |
+| **Games** | [Open a GB or GBC file](RETROARCH.md) in DATA/ROMs. Turn USB File Transfer off first. |
 
 Use the **D-pad** to move, **A** to open and **B** to go back.
 **Settings → Help** shows the controls and file locations again.

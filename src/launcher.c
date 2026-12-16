@@ -449,6 +449,29 @@ int main(int argc, char **argv)
         } else if (key == KEY_LEFT || key == KEY_RIGHT) {
             selected = (selected + (key == KEY_LEFT ? HOME_TILE_COUNT - 1 : 1)) % HOME_TILE_COUNT;
         } else if (key == KEY_LEFTALT) {
+            if (selected == HOME_GAMES) {
+                if (preview) {
+                    puts("run Games");
+                } else {
+                    close(fd);
+                    fd = -1;
+                    int code;
+                    char output[APP_DETAIL];
+                    if (!run_system_app("/etc/flip-explorer", "--games", &code, output) ||
+                        (fd = keypad_open()) < 0)
+                        break;
+                    dropped = false;
+                    if (code) {
+                        struct app_entry game = {.title = "GAMES"};
+                        screen_apps(&game, 1, 0, APPS_RESULT, 0, 0, charge, charging,
+                                    "CANNOT OPEN GAME", *output ? output : "Check ROM and DATA.");
+                        while ((key = key_press(fd, &dropped, -1)) >= 0 && key != KEY_LEFTCTRL) {}
+                        if (key < 0) break;
+                    }
+                }
+                draw(selected, false, charge, charging, preview);
+                continue;
+            }
             opened = true;
             if (selected == HOME_APPS && app_ui) {
                 refresh_apps(&apps, app_path, music_available);

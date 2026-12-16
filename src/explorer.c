@@ -84,6 +84,12 @@ static bool valid(const char *name)
     return true;
 }
 
+static bool cartridge(const char *name)
+{
+    const char *ext = strrchr(name, '.');
+    return ext && ext != name && (!strcasecmp(ext, ".gb") || !strcasecmp(ext, ".gbc"));
+}
+
 static void load_page(void)
 {
     struct location *here = &path[depth];
@@ -112,7 +118,8 @@ static void load_page(void)
         struct stat st;
         if (visible(name) && strlen(name) < NAME_SIZE &&
             !fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) &&
-            (S_ISDIR(st.st_mode) || S_ISREG(st.st_mode)) && !hidden_attribute(fd, name)) {
+            (S_ISDIR(st.st_mode) || (S_ISREG(st.st_mode) && (!view.games || cartridge(name)))) &&
+            !hidden_attribute(fd, name)) {
             if (view.count == FILE_ROWS) break;
             struct file_row *row = &view.rows[view.count++];
             strcpy(row->name, name);
@@ -247,6 +254,8 @@ static void type_key(int key)
 static bool press(int key)
 {
     view.notice = NULL;
+    if (view.games && (key == KEY_LEFTSHIFT || key == KEY_SPACE || key == KEY_ESC))
+        return true;
     if (view.mode != BROWSE) { type_key(key); return true; }
     struct location *here = &path[depth];
     if (key == KEY_LEFTCTRL) {
@@ -266,6 +275,12 @@ static bool press(int key)
     } else if (view.count && key == KEY_ESC) begin_name(RENAME_FILE);
     else if (view.count && key == KEY_LEFTALT) {
         struct file_row *row = &view.rows[view.selected];
+        if (view.games && !row->folder) {
+            // stdout carries one relative path to the USB lock holder.
+            for (unsigned i = 1; i <= depth; ++i) printf("%s/", path[i].name);
+            puts(row->name);
+            return false;
+        }
         if (!row->folder) edit(row->name);
         else if (depth + 1 >= MAX_DEPTH) view.notice = "FOLDER DEPTH LIMIT";
         else {
@@ -283,8 +298,10 @@ static bool press(int key)
     return true;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    view.games = argc == 2 && !strcmp(argv[1], "--games");
+    if (argc != 1 && !view.games) return 1;
     screen_set_theme(theme_load());
     int keypad = keypad_open();
     if (keypad < 0 || !screen_open()) return 1;
@@ -293,9 +310,9 @@ int main(void)
         perror("Explorer privileges");
         return 1;
     }
-    path[0].fd = open("/run/flip-data", DIRECTORY);
+    path[0].fd = open(view.games ? "/run/flip-data/ROMs" : "/run/flip-data", DIRECTORY);
     if (path[0].fd < 0) { perror("DATA"); return 1; }
-    strcpy(path[0].name, "DATA");
+    strcpy(path[0].name, view.games ? "DATA/ROMs" : "DATA");
     load_page();
     screen_files(&view);
     bool dropped = false;

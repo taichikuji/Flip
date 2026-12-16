@@ -1,0 +1,40 @@
+#!/bin/sh
+# Runs after the supervisor drops privileges. DATA is VFAT, mounted noexec.
+set -eu
+fail() { echo "$1" >&2; exit 1; }
+
+case "/$1/" in
+    *//*|*/.*|*'#'*) fail "Invalid ROM path. Avoid hidden names and #." ;;
+esac
+case "$1" in
+    *.[gG][bB]|*.[gG][bB][cC]) ;;
+    *) fail "Use a GB or GBC file in DATA/ROMs." ;;
+esac
+rom=/run/flip-data/ROMs/$1
+core=/usr/lib/libretro/gearboy_libretro.so
+[ -f "$rom" ] && [ -s "$rom" ] || fail "Game missing or empty. Check DATA/ROMs."
+[ -s "$core" ] || fail "Gearboy core missing. Reflash Flip SYSTEM."
+[ -x /bin/retroarch ] || fail "RetroArch missing. Reflash Flip SYSTEM."
+
+# Keep the extension and the relative path so duplicate titles cannot share saves.
+saves=$HOME/saves/$1
+states=$HOME/states/$1
+mkdir -p "$saves" "$states" "$HOME/system" || fail "Cannot create RetroArch folders on DATA."
+cfg=$HOME/retroarch.cfg
+if [ ! -e "$cfg" ]; then
+    cat /etc/retroarch.cfg > "$cfg.new" && /bin/busybox mv "$cfg.new" "$cfg" ||
+        fail "Cannot save RetroArch settings on DATA."
+fi
+[ -s "$cfg" ] || fail "Check DATA/RetroArch/retroarch.cfg."
+
+# Gearboy defaults to internal boot. Check only explicitly enabled boot ROMs.
+options=$HOME/.retroarch/config/Gearboy/Gearboy.opt
+check_bios() {
+    if [ -f "$options" ] && /bin/busybox grep -q "^gearboy_bootrom_$1 = \"Enabled\"" "$options"; then
+        [ -s "$HOME/system/$2" ] || fail "Missing BIOS. Add DATA/RetroArch/system/$2 or disable $1 bootrom in Gearboy.opt."
+    fi
+}
+check_bios dmg dmg_boot.bin
+check_bios gbc cgb_boot.bin
+
+exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/" "$rom"

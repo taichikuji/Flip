@@ -1,6 +1,6 @@
 # Flip
 
-Flip is a music-first operating system in development for the original Powkiddy V90. The goal is to pick an album with the D-pad, turn the screen off, close the lid, and keep listening. Music comes first; games and Q90 support can follow.
+Flip is a music-first operating system in development for the original Powkiddy V90. The goal is to pick an album with the D-pad, turn the screen off, close the lid, and keep listening. Music comes first. Games is in testing on the original V90. Q90 support can follow.
 
 **Hardware verified:** Flip boots, renders, restarts and shuts down on the original V90. The Flip splash displays and the audio test is audible, though high software gain can buzz. Dev7's opt-in [USB serial console](docs/USB.md) works on a Mac via USB-A to USB-C; C-to-C did not enumerate on the tested device.
 
@@ -17,6 +17,8 @@ Flip is a music-first operating system in development for the original Powkiddy 
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](docs/BUILD.md) and [upstream sources](docs/UPSTREAM.md).
 
 ## Getting started
+
+**Games** opens user-supplied GB and GBC files in `DATA/ROMs` with RetroArch and Gearboy. Press R1 twice to return. [Test instructions, saves and hardware checks](docs/RETROARCH.md) · [Platform matrix](docs/CORE-MATRIX.md)
 
 **Apps** includes Music, [Explorer and Terminal](docs/GETTING-STARTED.md#4-explorer-and-editor).
 Explorer edits small plain-text files on DATA. Turn File Transfer off before

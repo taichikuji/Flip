@@ -121,6 +121,15 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         with stock_root.open("wb") as stream:
             copy_bytes(original, stream, upstream_root[1] * SECTOR)
 
+        # Beta 2 stores the frontend and cores on MAIN, not its system partition.
+        start, length = struct.unpack_from("<II", mbr, 502)
+        if (start, length) != (1323008, 1577472):
+            raise ValueError("unexpected upstream MAIN layout")
+        original.seek(start * SECTOR)
+        main = work / "main.btrfs"
+        with main.open("wb") as stream:
+            copy_bytes(original, stream, length * SECTOR)
+
     boot = work / "boot.fat"
     with boot.open("wb") as stream:
         stream.truncate(BOOT_SECTORS * SECTOR)
@@ -180,6 +189,24 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
             raise ValueError(f"audio dependency missing: {required}")
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
+    games = work / "games"
+    games.mkdir()
+    run("btrfs", "restore", "--path-regex",
+        r"^/(|emus(|/retroarch(|/retroarch))|[.]retroarch(|/cores(|/gearboy_libretro[.]so)))$",
+        main, games)
+    main.unlink()
+    frontend = games / "emus/retroarch/retroarch"
+    core = games / ".retroarch/cores/gearboy_libretro.so"
+    check_hash(frontend, "f85e067ea06738159f8e81827ca34c8326dd13c09422a2e2a91bf31a6a7efdb1")
+    check_hash(core, "42a0c1f4af3c7bcf149c31fac0ffececd3f08df500914816d29c4afd3f2c3679")
+    shutil.copyfile(frontend, root / "bin/retroarch")
+    (root / "usr/lib/libretro").mkdir()
+    shutil.copyfile(core, root / "usr/lib/libretro" / core.name)
+    notices = root / "usr/share/licenses/retroarch"
+    notices.mkdir(parents=True)
+    for name in ("RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt", "RetroArch.md"):
+        shutil.copyfile(KIT / "licenses" / name, notices / name)
+
     run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
         "-dynamic", "-s", "-Wall", "-Wextra", "-Werror", "-I", tools / "usr/include",
         KIT / "src/homebrew.c", KIT / "src/ipk.c", KIT / "src/keypad.c", compat / "libz.so.1",

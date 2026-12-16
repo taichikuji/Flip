@@ -11,7 +11,7 @@ compile() {
     gcc -Wall -Wextra -Werror -Isrc -Isrc/music "$@" -o "$work/$name"
 }
 
-for test in boot_setup rootfs shutdown splash theme_contrast usb; do
+for test in boot_setup games rootfs shutdown splash theme_contrast usb; do
     python3 "tests/test_$test.py"
 done
 

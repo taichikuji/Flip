@@ -41,7 +41,9 @@ children = {(parent, name): inode for inode, parent, name in re.findall(
 
 for path, expected in (("/", 0o40755), ("/root", 0o40700), ("/bin/flip-music", 0o100755),
                        ("/bin/st-sdl", 0o100755), ("/bin/flip-explorer", 0o100755),
-                       ("/etc/flip-explorer", 0o100755),
+                       ("/etc/flip-explorer", 0o100755), ("/etc/flip-game", 0o100755),
+                       ("/bin/retroarch", 0o100755), ("/etc/retroarch.cfg", 0o100644),
+                       ("/usr/lib/libretro/gearboy_libretro.so", 0o100644),
                        ("/usr/share/alsa/alsa.conf", 0o100644)):
     inode = "256"  # Btrfs root directory
     for name in Path(path).parts[1:]:

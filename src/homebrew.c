@@ -104,7 +104,7 @@ static int wait_app(pid_t pid, dev_t display)
     return 1;
 }
 
-static int supervise(dev_t display, bool terminal)
+static int supervise(dev_t display, bool terminal, const char *game)
 {
     int ready[2];
     if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) || pipe2(ready, O_CLOEXEC)) {
@@ -115,11 +115,23 @@ static int supervise(dev_t display, bool terminal)
     if (!pid) {
         close(ready[0]);
         struct rlimit processes = {32, 32};
+        // Only the system game runner needs DATA write access. Keep the
+        // normal app group for the temporary device grants.
+        gid_t data = 1001;
         if (setrlimit(RLIMIT_NPROC, &processes) ||
-            setgroups(0, NULL) || setgid(APP_ID) || setuid(APP_ID) ||
+            setgroups(game ? 1 : 0, &data) || setgid(APP_ID) || setuid(APP_ID) ||
             getuid() != APP_ID || getgid() != APP_ID ||
             prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || chdir(WORK)) {
             perror("Cannot isolate app");
+            _exit(1);
+        }
+        if (game) {
+            char *args[] = {"/etc/flip-game", (char *)game, NULL};
+            char *env[] = {"PATH=/bin:/usr/bin", "HOME=/run/flip-data/RetroArch",
+                           "SDL_VIDEODRIVER=fbcon", "SDL_FBDEV=/dev/fb0", "SDL_NOMOUSE=1",
+                           "LD_LIBRARY_PATH=/usr/lib/flip-miyoo", NULL};
+            execve(args[0], args, env);
+            perror("Games");
             _exit(1);
         }
         if (terminal) {
@@ -134,7 +146,7 @@ static int supervise(dev_t display, bool terminal)
         ipk_run(ARCHIVE);
     }
     close(ready[1]);
-    if (!terminal) close(ARCHIVE);
+    if (!terminal && !game) close(ARCHIVE);
     if (pid < 0) {
         perror("Cannot start app");
         close(ready[0]);
@@ -151,7 +163,8 @@ static int supervise(dev_t display, bool terminal)
 int main(int argc, char **argv)
 {
     bool terminal = argc == 2 && !strcmp(argv[1], "--terminal");
-    if (argc != 1 && !terminal) return 1;
+    const char *game = argc == 3 && !strcmp(argv[1], "--game") ? argv[2] : NULL;
+    if (argc != 1 && !terminal && !game) return 1;
     char keypad[64];
     const char *nodes[] = {"/dev/fb0", keypad, "/dev/tty0",
         "/dev/tty1", "/dev/snd/controlC0", "/dev/snd/pcmC0D0p", "/dev/snd/timer"};
@@ -161,7 +174,7 @@ int main(int argc, char **argv)
     sigaction(SIGTERM, &action, NULL);
     sigaction(SIGHUP, &action, NULL);
     sigaction(SIGINT, &action, NULL);
-    if (getuid() || (!terminal && fcntl(ARCHIVE, F_GETFD) < 0)) return 1;
+    if (getuid() || (!terminal && !game && fcntl(ARCHIVE, F_GETFD) < 0)) return 1;
     if ((mkdir(WORK, 0700) && errno != EEXIST) ||
         mount("tmpfs", WORK, "tmpfs", MS_NOSUID | MS_NODEV,
               "size=8m,nr_inodes=640,mode=0700,uid=1002,gid=1002")) {
@@ -203,7 +216,7 @@ int main(int argc, char **argv)
     // Don't hand the importer a privileged framebuffer descriptor.
     close(fb);
     fb = -1;
-    result = supervise(saved[0].st_rdev, terminal);
+    result = supervise(saved[0].st_rdev, terminal, game);
     ioctl(0, VT_ACTIVATE, 1);
     ioctl(0, KDSKBMODE, keyboard);
     tcsetattr(0, TCSAFLUSH, &console);

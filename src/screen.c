@@ -428,7 +428,7 @@ static void render_launcher(unsigned selected, bool opened, int charge, bool cha
         const char *label = labels[selected];
         text((WIDTH - strlen(label) * 12) / 2, 170, label, 2, CITRUS);
     } else {
-        const char *line = selected == HOME_GAMES ? "NO GAMES YET" : "NO APPS INSTALLED";
+        const char *line = selected == HOME_GAMES ? "GB AND GBC" : "NO APPS INSTALLED";
         text((WIDTH - strlen(line) * 12) / 2, 116, line, 2, WHITE);
     }
     if (opened) {
@@ -715,7 +715,7 @@ static void document_text(const struct file_view *v)
 void screen_files(const struct file_view *v)
 {
     static const char *const titles[] = {"EXPLORER", "NEW FILE", "NEW FOLDER", "RENAME", "EDITOR"};
-    frame(titles[v->mode]);
+    frame(v->games ? "GAMES" : titles[v->mode]);
     if (v->mode == BROWSE) {
         file_text(16, 43, v->folder, 38, WHITE);
         if (v->previous) text(254, 43, "PREV", 1, CITRUS);
@@ -729,8 +729,10 @@ void screen_files(const struct file_view *v)
             if (!item->folder) snprintf(size, sizeof size, "%llu B", (unsigned long long)item->size);
             file_text(298 - 6*strlen(size), y+6, size, 12, color);
         }
-        if (!v->count) text(16, 97, v->more ? "RIGHT FOR MORE" : "NO VISIBLE FILES", 1, WHITE);
-        text(16, 191, v->notice ? v->notice : "X NEW FILE    Y NEW FOLDER    SELECT RENAME", 1, CITRUS);
+        if (!v->count) text(16, 97, v->more ? "RIGHT FOR MORE" :
+                            v->games ? "COPY GB OR GBC FILES TO DATA/ROMS" : "NO VISIBLE FILES", 1, WHITE);
+        text(16, 191, v->notice ? v->notice :
+             v->games ? "HOME MENU   R1 TWICE QUIT" : "X NEW FILE    Y NEW FOLDER    SELECT RENAME", 1, CITRUS);
         if (v->count) file_text(16, 205, v->rows[v->selected].name, 48, WHITE);
         footer("A OPEN", "B BACK", "LEFT RIGHT PAGE");
     } else {
@@ -857,7 +859,7 @@ static void render_welcome(unsigned page)
         text(18, 126, "APPS", 2, CITRUS);
         text(139, 130, "MUSIC AND SHORTCUTS", 1, WHITE);
         text(18, 158, "GAMES", 2, CITRUS);
-        text(139, 162, "EMPTY FOR NOW", 1, WHITE);
+        text(139, 162, "GB AND GBC IN DATA/ROMS", 1, WHITE);
         break;
     case 3:
         text(18, 91, "MAKE ROOM FOR FILES", 2, WHITE);

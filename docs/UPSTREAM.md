@@ -71,3 +71,8 @@ flag type, border expression, missing F7 and the BusyBox cursor query. The upstr
 credits are installed in `/usr/share/licenses/st-sdl/`. Explorer reuses the
 printable ASCII glyphs from its embedded [TIC-80](https://github.com/nesbox/TIC-80)
 font under the [MIT license](../licenses/TIC-80.txt), included there too.
+
+## Games
+
+[RetroArch and Gearboy source pins, notices and redistribution duties](../licenses/RetroArch.md).
+The [Games notes](RETROARCH.md) document how the two binaries are selected from the verified musl archive.
