@@ -204,7 +204,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     shutil.copyfile(menu, root / "bin/flip-menu")
     shutil.copyfile(launcher, root / "bin/flip-launcher")
     shutil.copyfile(storage, root / "bin/flip-storage")
-    for name in ("sh", "id", "whoami", "pwd", "df", "free", "ps", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
+    for name in ("sh", "setpriv", "sha256sum", "id", "whoami", "pwd", "df", "free", "ps", "mount", "hostname", "echo", "printf", "sleep", "chvt", "cat",
                  "ls", "mkdir", "rmdir", "rm", "umount", "dmesg", "uname", "sync", "poweroff", "reboot", "getty", "od", "stty", "timeout"):
         (root / "bin" / name).symlink_to("busybox")
     for name in ("init", "modprobe"):

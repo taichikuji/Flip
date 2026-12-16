@@ -49,7 +49,7 @@ def sparse_copy(src, dst, to):
 with tempfile.TemporaryDirectory() as work:
     tmp = Path(work)
     sentinel = tmp / "keep.txt"
-    sentinel.write_bytes(b"keep this across boots\n")
+    sentinel.write_bytes(os.urandom(5 * 1024**2 + 127))
     for size in (2_000_000_000, 16_000_000_000, 64_000_000_000):
         disk = tmp / "test.img"
         fat = tmp / "fat.img"

@@ -85,8 +85,9 @@ activate() {
         # The responder uses the same unprivileged data group as Flip Music.
         mount -t functionfs -o uid=1003,gid=1001,rmode=0500,fmode=0600 mtp "$ffs" || return 1
         : > "$mtp_mount"
-        busybox start-stop-daemon -S -c transfer:data -x /usr/sbin/umtprd -a /bin/busybox -- \
-            setpriv --nnp /usr/sbin/umtprd </dev/null >/run/flip-mtp.log 2>&1 &
+        # BusyBox executes -x. Its -a option only changes argv[0].
+        busybox start-stop-daemon -S -c transfer:data -x /bin/setpriv -- \
+            --nnp /usr/sbin/umtprd </dev/null >/run/flip-mtp.log 2>&1 &
         pid=$!
         printf '%s\n' "$pid" > "$pidfile"
         tries=0
@@ -96,6 +97,7 @@ activate() {
             [ "$tries" -lt 4 ] || return 1
             sleep 1
         done
+        kill -0 "$pid" 2>/dev/null || return 1
         ;;
     esac
 }

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Share the gadget transition lock for the entire local editing session.
+# The parent releases it even when the file browser crashes.
+lock=/run/flip-usb.lock
+mkdir "$lock" 2>/dev/null || { echo "USB busy. Try again."; exit 1; }
+trap 'rmdir "$lock"' EXIT
+if [ -e /run/flip-usb.ffs ]; then
+    echo "Finish file transfers and select USB Off before opening Explorer."
+    exit 1
+fi
+[ -f /run/flip-data.mounted ] || { echo "DATA is unavailable."; exit 1; }
+/bin/flip-explorer
+exit $?

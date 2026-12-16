@@ -7,7 +7,10 @@ import tempfile
 
 etc = Path(__file__).resolve().parents[1] / "rootfs/etc"
 source = (etc / "flip-usb").read_text()
-assert 'storage "/run/flip-data" "DATA" "rw"' in (etc / "umtprd/umtprd.conf").read_text()
+config = (etc / "umtprd/umtprd.conf").read_text()
+assert [line for line in config.splitlines() if line.startswith("storage ")] == [
+    'storage "/run/flip-data" "DATA" "rw"'
+]
 assert "transfer:x:1003:1001:" in (etc / "passwd").read_text()
 assert "data:x:1001:" in (etc / "group").read_text()
 with tempfile.TemporaryDirectory() as temp:
@@ -52,10 +55,9 @@ rm -f "$1"/ep*
     executable("bin/busybox", 'exec "$@"\n')
     executable("bin/start-stop-daemon", '''
 [ "$1" = -S ] && [ "$2" = -c ] && [ "$3" = transfer:data ]
-[ "$4" = -x ] && [ "$5" = "$FAKE/usr/sbin/umtprd" ] && [ "$6" = -a ]
-[ "$7" = /bin/busybox ] && [ "$8" = -- ] && [ "$9" = setpriv ]
-[ "${10}" = --nnp ]
-shift 10
+[ "$4" = -x ] && [ "$5" = /bin/setpriv ] && [ "$6" = -- ]
+[ "$7" = --nnp ] && [ "$8" = "$FAKE/usr/sbin/umtprd" ]
+shift 7
 exec "$@"
 ''')
     executable("bin/sync", 'echo sync >> "$FAKE/trace"\n')
@@ -78,6 +80,11 @@ exec sleep 120
     def command(mode, rc=0):
         result = subprocess.run(["sh", script, mode], env=env, timeout=10)
         assert result.returncode == rc, (mode, result.returncode, rc)
+
+    gate = root / "explorer"
+    gate.write_text((etc / "flip-explorer").read_text().replace("/run/", temp + "/run/")
+                    .replace("/bin/flip-explorer", temp + "/bin/flip-explorer"))
+    executable("bin/flip-explorer", 'test -d "$FAKE/run/flip-usb.lock"\ntouch "$FAKE/entered"\n')
 
     def gadget(*names):
         assert {p.name for p in (root / "sys/module").iterdir()} == set(names)
@@ -104,6 +111,9 @@ exec sleep 120
         mounts.write_text(f"{temp}/dev/mmcblk0p3 {data} vfat rw,nosuid 0 0\n")
         command("files")
         gadget("g_ffs")
+        blocked = subprocess.run(["sh", gate], env=env, capture_output=True, text=True)
+        assert blocked.returncode == 1 and "USB Off" in blocked.stdout
+        assert not (root / "entered").exists()
         assert (data / "existing.txt").read_text() == "keep me"
         assert not (root / "run/flip-transfer").exists()
         command("serial")
@@ -111,6 +121,13 @@ exec sleep 120
         command("off")
         gadget()
         assert (data / "from-pc.txt").read_text() == "transfer\n"
+        subprocess.run(["sh", gate], env=env, check=True)
+        assert (root / "entered").exists()
+        lock = root / "run/flip-usb.lock"
+        lock.mkdir()
+        command("files", 1)
+        gadget()
+        lock.rmdir()
         assert "sync" in (root / "trace").read_text().splitlines()
         (root / "run/fail-mtp").touch()
         command("files", 1)
