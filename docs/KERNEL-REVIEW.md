@@ -449,5 +449,5 @@ for rate in 22050 44100 48000; do
 done
 printf 'invalid audio' >fixtures/bad.mp3
 unshare --map-user=1001 --map-group=1001 qemu-arm -cpu arm926 -L "$PWD/restore" \
-    -U LD_LIBRARY_PATH "$PWD/player" "$PWD/fixtures"
+    -U LD_LIBRARY_PATH -E ALSA_CONFIG_PATH="$repo/tests/alsa-null.conf" "$PWD/player" "$PWD/fixtures"
 ```

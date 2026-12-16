@@ -171,6 +171,13 @@ adopted on `main`.
   in SYSTEM. Host tests cover selection, USB exclusion, save paths and
   missing core/BIOS. ARM926 QEMU with simulated R1 tested frontend exit,
   configuration, SRAM and savestate reload. [Platform matrix](docs/CORE-MATRIX.md).
+- [x] Match Gearboy header and model overrides, isolate ALSA, and exercise
+  the native launcher and picker with ARM RetroArch, including input,
+  duplicate filenames, automatic state reload, error recovery and exit.
+- [x] Run [candidate probes](docs/CORE-MATRIX.md) outside SYSTEM. Sega CD,
+  CPS2 and both Neo Geo modes stopped at missing files. C64 ran on host only.
+- [x] Stage pinned sources with `scripts/games-sources.sh`. Verified hashes,
+  five frontend patches and the matching GPL texts.
 - [ ] Review [distribution notices and corresponding source](licenses/RetroArch.md)
   with Mimitchi before publication. Verify matching source archives and dependencies.
 - [ ] Run RetroArch with one lightweight core on the original V90. Verify ROM

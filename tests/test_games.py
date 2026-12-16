@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as work:
     name = "GB A/Title $(false).GbC"
     rom = games / name
     rom.parent.mkdir(parents=True)
-    rom.write_bytes(b"fixture")
+    rom.write_bytes(bytes(32768))
     core = root / "gearboy_libretro.so"
     runner = root / "runner"
     frontend = root / "retroarch"
@@ -31,7 +31,7 @@ with tempfile.TemporaryDirectory() as work:
         return result.stderr if rc else result.stdout.splitlines()
 
     assert "core missing" in run(name, 1)
-    core.write_bytes(b"fixture")
+    core.write_bytes(bytes(32768))
     for bad in ("../escape.gb", "/a.gb", "nested/../a.gb", "bad#name.gb", "file.zip", "gone.gb"):
         assert run(bad, 1)
     cfg = home / "retroarch.cfg"
@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory() as work:
     for folder in ("saves", "states"):
         (home / folder / name / "keep").write_text("saved")
     other = "Title $(false).gb"
-    (games / other).write_bytes(b"other")
+    (games / other).write_bytes(bytes(32768))
     run(other)
     run(name)
     for folder in ("saves", "states"):
@@ -51,11 +51,35 @@ with tempfile.TemporaryDirectory() as work:
     assert cfg.read_text() == 'fps_show = "true"\n'
     options = home / ".retroarch/config/Gearboy/Gearboy.opt"
     options.parent.mkdir(parents=True)
-    for model, bios in (("gbc", "cgb_boot.bin"), ("dmg", "dmg_boot.bin")):
-        options.write_text(f'gearboy_bootrom_{model} = "Enabled"\n')
-        assert bios in run(name, 1)
-        (home / "system" / bios).write_bytes(b"fixture")
-        run(name)
+    for flag in (0, 0x80, 0xc0, 0x81):
+        for path in (name, other):
+            cartridge = bytearray(32768)
+            cartridge[0x143] = flag
+            (games / path).write_bytes(cartridge)
+            for model in ("Auto", "Game Boy DMG", "Game Boy Advance"):
+                color = flag in (128, 192) and model != "Game Boy DMG"
+                for dmg, gbc in ((False, False), (False, True), (True, False), (True, True)):
+                    options.write_text(f'gearboy_model = "{model}"\n'
+                                       f'gearboy_bootrom_dmg = "{"Enabled" if dmg else "Disabled"}"\n'
+                                       f'gearboy_bootrom_gbc = "{"Enabled" if gbc else "Disabled"}"\n')
+                    if (gbc if color else dmg):
+                        bios = "cgb_boot.bin" if color else "dmg_boot.bin"
+                        assert bios in run(path, 1)
+                        file = home / "system" / bios
+                        file.write_bytes(bytes(2304 if color else 256))
+                        run(path)
+                        file.unlink()
+                    else:
+                        run(path)
+    folder_opt = options.with_name("GB A.opt")
+    game_opt = options.with_name("Title $(false).opt")
+    folder_opt.write_text('gearboy_bootrom_dmg = "Disabled"\n')
+    run(name)
+    game_opt.write_text('gearboy_bootrom_dmg = "Enabled"\n')
+    assert game_opt.name in run(name, 1)
+    options.unlink()
+    cfg.write_text('game_specific_options = "false"\n')
+    run(name)
 
     gate = root / "gate"
     gate.write_text((etc / "flip-explorer").read_text().replace("/run/", work + "/")

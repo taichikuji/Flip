@@ -50,6 +50,7 @@ for name in sound theme library buttons mapping; do
 done
 "$work/title"
 
+export ALSA_CONFIG_PATH="$PWD/tests/alsa-null.conf"
 compile player tests/music/test_player.c src/music/player.c -lmpg123 -lasound
 for rate in 22050 44100 48000; do
     channels=2

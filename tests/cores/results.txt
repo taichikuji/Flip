@@ -1,0 +1,38 @@
+probe.gb gearboy CORE Gearboy 3.4.1 RESULT frames=120 changes=0 audio=88594 stop=0 0
+probe.gbc gearboy CORE Gearboy 3.4.1 RESULT frames=120 changes=0 audio=88594 stop=0 0
+probe.nes quicknes CORE QuickNES 1.0-WIP 2.0.0-beta-24-gfc489c06 RESULT frames=120 changes=0 audio=88065 stop=0 0
+probe.sfc snes9x2002 CORE Snes9x 2002 7.2.0 RESULT frames=120 changes=119 audio=64162 stop=0 0
+probe.gba mgba CORE mGBA 0.11-dev fc489c06 RESULT frames=120 changes=5 audio=65367 stop=0 0
+probe.sms gearsystem CORE Gearsystem 3.4.2 RESULT frames=120 changes=0 audio=88073 stop=0 0
+probe.gg gearsystem CORE Gearsystem 3.4.2 RESULT frames=120 changes=0 audio=88073 stop=0 0
+probe.md picodrive CORE PicoDrive 2.00-alpha1-fc489c06 RESULT frames=120 changes=0 audio=88200 stop=0 0
+probe.pce mednafen_pce_fast CORE Beetle PCE Fast v1.31.0.0 fc489c06 RESULT frames=120 changes=0 audio=88117 stop=0 0
+probe.ngp race CORE RACE v2.16 fc489c06 RESULT frames=119 changes=0 audio=88200 stop=0 0
+probe.ngc race CORE RACE v2.16 fc489c06 RESULT frames=119 changes=0 audio=88200 stop=0 0
+probe.ws mednafen_wswan CORE Beetle WonderSwan v0.9.35.1 fc489c06 RESULT frames=120 changes=119 audio=87597 stop=0 0
+probe.wsc mednafen_wswan CORE Beetle WonderSwan v0.9.35.1 fc489c06 RESULT frames=120 changes=119 audio=87597 stop=0 0
+probe.a26 stella2014 CORE Stella 2014 3.9.3 fc489c06 RESULT frames=120 changes=119 audio=75480 stop=0 0
+probe.a78 prosystem CORE ProSystem 1.3e fc489c06 RESULT frames=120 changes=0 audio=62880 stop=0 0
+probe.col gearcoleco CORE Gearcoleco 1.0.1 RESULT frames=120 changes=0 audio=88073 stop=0 0
+probe.rom fmsx CORE fMSX 6.0 fc489c06 RESULT frames=118 changes=0 audio=96000 stop=0 0
+probe.z80 fuse CORE fuse 1.6.0 fc489c0 RESULT frames=120 changes=119 audio=105702 stop=0 0
+probe.p8 retro8 CORE retro-8 (alpha) 0.1b RESULT frames=120 changes=59 audio=88200 stop=0 0
+probe.exe pcsx_rearmed CORE PCSX-ReARMed r23l fc489c06 RESULT frames=1 changes=0 audio=88136 stop=0 RESULT marker=1 0
+probe.cue genesisplusgx CORE Genesis Plus GX v1.7.4 fc489c06 REJECT 3 Unable to open CD BIOS: <scratch>/probe.cue.work/bios_CD_U.bin.
+pacman.zip mame2003_plus CORE MAME 2003-Plus  fc489c06 RESULT frames=120 changes=1 audio=95040 stop=0 0 synthetic CRC mismatch
+sf2.zip mame2003_plus CORE MAME 2003-Plus  fc489c06 RESULT frames=120 changes=1 audio=96000 stop=0 0 synthetic CRC mismatch
+ssf2.zip mame2003_plus CORE MAME 2003-Plus  fc489c06 REJECT 3 [MAME 2003+] ssf2.key     NOT FOUND synthetic CRC mismatch
+nam1975.zip mame2003_plus CORE MAME 2003-Plus  fc489c06 REJECT 3 [MAME 2003+] sfix.sfx     NOT FOUND [MAME 2003+] sp-s2.sp1 NOT FOUND! Attempt fallback to default bios. [MAME 2003+] sp-s2.sp1    NOT FOUND [MAME 2003+] mame.sm1     NOT FOUND [MAME 2003+] mamelo.lo    NOT FOUND [MAME 2003+] 001-v11.bin  NOT FOUND [MAME 2003+] 001-v21.bin  NOT FOUND [MAME 2003+] 001-v22.bin  NOT FOUND [MAME 2003+] 001-v23.bin  NOT FOUND synthetic CRC mismatch
+nam1975.zip mame2003_plus CORE MAME 2003-Plus  fc489c06 REJECT 3 [MAME 2003+] sfix.sfx     NOT FOUND [MAME 2003+] neo-epo.bin NOT FOUND! Attempt fallback to default bios. [MAME 2003+] neo-epo.bin  NOT FOUND [MAME 2003+] mame.sm1     NOT FOUND [MAME 2003+] mamelo.lo    NOT FOUND [MAME 2003+] 001-v11.bin  NOT FOUND [MAME 2003+] 001-v21.bin  NOT FOUND [MAME 2003+] 001-v22.bin  NOT FOUND [MAME 2003+] 001-v23.bin  NOT FOUND synthetic CRC mismatch
+CORE VICE x64 3.10 cd72607
+could not read CRT header.
+DriveROM: 2000 ROM image not found. Hardware-level 2000 emulation is not available.
+DriveROM: 4000 ROM image not found. Hardware-level 4000 emulation is not available.
+DriveROM: CMDHD ROM image not found. Hardware-level CMDHD emulation is not available.
+Filesystem Image Probe: Cannot read image header.
+Tape: Cannot open file '<scratch>/probe.prg'
+could not read CRT header.
+Filesystem Image Probe: Cannot read image header.
+Tape: Cannot open file '<scratch>/probe.prg'
+could not read CRT header.
+RESULT frames=500 changes=358 audio=478800 stop=0

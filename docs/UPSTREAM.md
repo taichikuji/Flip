@@ -76,3 +76,16 @@ font under the [MIT license](../licenses/TIC-80.txt), included there too.
 
 [RetroArch and Gearboy source pins, notices and redistribution duties](../licenses/RetroArch.md).
 The [Games notes](RETROARCH.md) document how the two binaries are selected from the verified musl archive.
+
+### Stage for review
+
+Run `scripts/games-sources.sh /new/path` from Flip. It verifies the upstream
+archives, checks out the pinned Buildroot revision, exports its full tree
+and applies all five package patches to a separate frontend working tree.
+The raw archives and SHA256SUMS are retained. The Buildroot archive includes
+configs/miyoo_musl_defconfig, package/retroarch, package/libretro-gearboy,
+board files and build scripts. Keep Flip's own commit alongside the bundle.
+Reviewers can regenerate the patched frontend offline by unpacking RetroArch
+and applying buildroot/package/retroarch/*.patch in order with patch -p1.
+The image imports Beta 2 ELFs. A matching rebuild from the staged sources
+and a check of all linked dependency sources remain publication gates.

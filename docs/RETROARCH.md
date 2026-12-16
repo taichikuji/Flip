@@ -2,8 +2,8 @@
 
 Test image for the original V90 only. Start with **Gearboy** for GB/GBC. Keep
 the other [candidates](CORE-MATRIX.md) out until physical tests are available.
-The first checkout was a18b11b2116823b7d038230383d7a2633a3685d2. The subsequent
-documentation update e9997157c8d23b36d99517f4dda0387b180608df is included.
+Reviewed b3bba7d. Current main 9bee5e3f5746417e439448a36330c7b02914f3bc
+has the same Git tree (ad401c0723ce9547828948d23f0276ccbea18bd1).
 The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
 
 ## Play and return
@@ -26,11 +26,17 @@ Moving or renaming a ROM changes its save location. An automatic state is
 written on clean exit. Automatic reload is off so SRAM progress takes effect.
 Use Games to switch titles because each launch selects those two directories.
 
-Gearboy needs no BIOS by default. If explicitly enabled in
-`RetroArch/.retroarch/config/Gearboy/Gearboy.opt`, supply your own
-`RetroArch/system/dmg_boot.bin` or `cgb_boot.bin` as appropriate.
-Disable both boot ROM options for the tests. No games, BIOS, updater
-download or other firmware installation is needed to bring up the menu.
+Gearboy starts without a BIOS. When boot ROMs are enabled, only the
+selected model needs a file in DATA/RetroArch/system. The file extension
+filters the picker. [Cartridge.cpp](https://github.com/drhelius/Gearboy/blob/49438e4f90de9203615aeba2a0ef6362fe8144d9/src/Cartridge.cpp#L579)
+tests byte 0x143 for exactly 0x80 or 0xc0 (cgb_boot.bin). Other values
+select dmg_boot.bin. [Forced DMG](https://github.com/drhelius/Gearboy/blob/49438e4f90de9203615aeba2a0ef6362fe8144d9/src/GearboyCore.cpp#L189)
+always uses monochrome. The Advance option retains the header decision.
+Within Flip's default paths, game and folder .opt files take precedence
+over Gearboy.opt in RetroArch/.retroarch/config/Gearboy. The fallback is
+RetroArch/retroarch-core-options.cfg. To recover, supply the requested file
+or set the relevant bootrom option to Disabled in the indicated file.
+Custom paths and hand-written config includes are outside this preflight.
 
 ## Why this build
 
@@ -70,6 +76,7 @@ Run from a clean checkout in Bash, with a new output and scratch directory.
 ```bash
 set -eu
 ./tests/host.sh
+mkdir -p dist
 ./build.sh --keep-work dist/games.img
 # Set work to the absolute retained directory printed above.
 : "${work:?set work first}"
@@ -83,6 +90,7 @@ dd if="$img" of="$scratch/root.btrfs" bs=1M skip=9
 mkdir "$root"
 unshare -r btrfs restore -mS "$scratch/root.btrfs" "$root"
 python3 tests/test_games_arm.py "$root" "$work/tools/usr/include"
+python3 tests/test_games_flow.py "$root" "$work/tools/usr/include"
 for app in launcher menu; do
     python3 tests/test_$app.py qemu-arm -cpu arm926 "$root/bin/flip-$app"
 done
@@ -92,36 +100,40 @@ bash tests/terminal.sh "$root" "$work/tools/usr/include"
 ```
 
 [Music ARM procedure](KERNEL-REVIEW.md#reproduce-outside-the-checkout).
-The host suite covers the picker, paths, errors, USB exclusion and return
-status separately. The ARM test runs the restored frontend and core on
-a host kernel with SDL dummy, simulated double R1 and ALSA null. Four runs
-gave SRAM byte zero values 0, 1, 1 after state reload and 0 for a same-name
-color cartridge. This does not exercise the physical framebuffer, keypad,
-device permissions, shutdown or the complete launcher chain on hardware.
+The host suite covers 96 header/extension/model/BIOS combinations plus
+option overrides and missing paths. ALSA tests use tests/alsa-null.conf.
+
+**Direct QEMU** runs the restored ARM frontend and core four times with
+SDL dummy and isolated ALSA null. A writes 0x42 into the probe's second
+SRAM byte. The cold-start counter reads 0, 1, 1 after loading the automatic
+state, then 0 for GBC. The exit event is a simulated double R1.
+
+**Launcher flow** compiles the actual launcher and Explorer for the host
+with simulated display and keypad. It redirects the restored shell scripts
+to disposable DATA and substitutes QEMU for device grants and supervision.
+It exercises Games, selection, empty ROM, missing core and BIOS recovery,
+a monochrome cartridge renamed .gbc with GBC boot enabled, A, automatic
+save and reload, R1 exit, Home navigation, and separate saves for two
+identically named files. Physical permissions, manual RGUI slots, VT
+restoration and safe power cycling still need a V90.
 
 ## Hardware gate for Iván and Mimitchi
 
-1. Use a spare backed-up card and [first boot steps](BUILD.md). Record the
-   image hash, uname -r, SD model, battery, brightness, volume and CPU clock.
-   Generate CC0 test content outside the image with
-   `python3 tests/gb_probe.py Probe.gb` and repeat for Probe.gbc. Record
-   sha256sum for both and copy to DATA/ROMs/GB. These synthetic probes omit
-   vendor logos and require internal boot. Start with low headphone volume.
-2. With MTP active confirm Games refuses entry. Turn USB Off. Open each probe,
-   verify the tone, hold A, B, Start and Select individually for the background
-   change on GB, test D-pad navigation, X/Y and shoulders in RGUI's control
-   settings, centre to resume, then two R1 taps. Repeat ten times. Reject
-   stuck keys, blank screens, accidental power prompts or lost launcher input.
-3. Enable Show Framerate in RGUI or set `fps_show = "true"` in the seeded
-   config. For each probe and a separately licensed, hashed scrolling game
-   run three 10-minute sessions after a 30-second warmup. Film the counter,
-   transcribe every second and report median, minimum and time below 95% of
-   nominal 59.73 Hz. Record headphone output at 48 kHz. Count unexpected
-   gaps over 20 ms in the continuous tone and note clicks and desync separately.
-   Report workload-specific results. The probe alone cannot establish gameplay.
-4. Via [serial](USB.md), log the following once per second to the host before,
-   during and after each run. Report max VmHWM, minimum MemAvailable, baseline
-   and recovered values in KiB. Check dmesg for OOM, DMA and ALSA errors.
+1. On a spare original V90 card record the image SHA, kernel, clock,
+   brightness and volume. Generate CC0 content with
+   `python3 tests/gb_probe.py Probe.gb` and repeat for Probe.gbc.
+   Use internal boot. Verify MTP blocks Games, then turn USB off.
+2. Check both probes and one licensed scrolling game per model. Exercise
+   D-pad, A/B, X/Y, Start, Select, centre, shoulders and R1 exit ten times.
+   Save and load manual slot 1. Change a setting, quit, hash the state and
+   SRAM, shut down normally, wait for the safe signal and power cycle.
+   Compare files before relaunch, check settings and load slot 1.
+3. For each hashed game run three 10-minute sessions after 30 s warmup.
+   Film `fps_show = "true"`, sample every second, report median/min FPS
+   and time below 95% of nominal. Record headphones at 48 kHz, count gaps
+   over 20 ms in the probe tone and note game glitches separately.
+   Over [serial](USB.md) log every second with the following command.
+   Report peak VmHWM and minimum MemAvailable in KiB.
 
 ```sh
 while true; do
@@ -135,13 +147,5 @@ while true; do
 done
 ```
 
-5. On fresh GB data, record a manual state in slot 1 and change an on-screen
-   setting. Quit, check the SRAM first byte (0) and hash the manual state.
-   Shut down from Home, wait for the safe signal and power cycle. Check the
-   setting, load slot 1 and confirm the state hash remains intact. Separately
-   do two cold launches without state reload and confirm SRAM increments
-   modulo 256 on each exit. Verify the GBC sibling has separate data.
-6. Play a local MP3 in Music, pause, seek, blank and wake. Repeat the
-   [USB round trip](USB.md) and compare hashes. Verify shutdown after
-   successful play and after a missing BIOS error. Report each failure and
-   retain the card for diagnosis. Hardware results remain open.
+4. Play, pause, seek and blank/wake Music. Repeat the [MTP round trip](USB.md)
+   with hash verification, then check shutdown after success and BIOS failure.

@@ -28,13 +28,43 @@ fi
 [ -s "$cfg" ] || fail "Check DATA/RetroArch/retroarch.cfg."
 
 # Gearboy defaults to internal boot. Check only explicitly enabled boot ROMs.
-options=$HOME/.retroarch/config/Gearboy/Gearboy.opt
-check_bios() {
-    if [ -f "$options" ] && /bin/busybox grep -q "^gearboy_bootrom_$1 = \"Enabled\"" "$options"; then
-        [ -s "$HOME/system/$2" ] || fail "Missing BIOS. Add DATA/RetroArch/system/$2 or disable $1 bootrom in Gearboy.opt."
-    fi
+option() {
+    [ -f "$1" ] && /bin/busybox grep -Eq "^$2[[:space:]]*=[[:space:]]*\"$3\"" "$1"
 }
-check_bios dmg dmg_boot.bin
-check_bios gbc cgb_boot.bin
+
+# Match RetroArch 1.16 runloop.c precedence within Flip's config directories.
+dir=$HOME/.retroarch/config/Gearboy
+options=$HOME/retroarch-core-options.cfg
+if [ -f "$dir/Gearboy.opt" ] && ! option "$cfg" global_core_options true; then
+    options=$dir/Gearboy.opt
+fi
+if ! option "$cfg" game_specific_options false; then
+    parent=${rom%/*}
+    title=${rom##*/}
+    folder_opt=$dir/${parent##*/}.opt
+    game_opt=$dir/${title%.*}.opt
+    if [ -f "$game_opt" ]; then
+        options=$game_opt
+    elif [ -f "$folder_opt" ]; then
+        options=$folder_opt
+    fi
+fi
+
+# Gearboy 3.4.1 Cartridge::IsCGB accepts exactly 0x80 and 0xc0.
+# The Advance option changes startup registers, not the cartridge's CGB flag.
+set -- $(od -An -tu1 -j323 -N1 "$rom")
+model=dmg
+bios=dmg_boot.bin
+case "${1:-}" in
+    128|192)
+        if ! option "$options" gearboy_model "Game Boy DMG"; then
+            model=gbc
+            bios=cgb_boot.bin
+        fi ;;
+    "") fail "Incomplete Game Boy header. Check the ROM." ;;
+esac
+if option "$options" "gearboy_bootrom_$model" Enabled && [ ! -s "$HOME/system/$bios" ]; then
+    fail "Missing BIOS. Add DATA/RetroArch/system/$bios or disable $model bootrom in ${options##*/}."
+fi
 
 exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/" "$rom"

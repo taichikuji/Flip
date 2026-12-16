@@ -15,6 +15,7 @@ assert hashlib.sha256(frontend.read_bytes()).hexdigest() == "f85e067ea06738159f8
 assert hashlib.sha256(core.read_bytes()).hexdigest() == "42a0c1f4af3c7bcf149c31fac0ffececd3f08df500914816d29c4afd3f2c3679"
 with tempfile.TemporaryDirectory() as work:
     data = Path(work).resolve()
+    alsa = tests / "alsa-null.conf"
     home = data / "RetroArch"
     game = data / "ROMs/GB/Probe (1).gb"
     game.parent.mkdir(parents=True)
@@ -40,7 +41,7 @@ with tempfile.TemporaryDirectory() as work:
             "-E", f"LD_LIBRARY_PATH={root}/usr/lib/flip-miyoo", "-E", f"LD_PRELOAD={keys}",
             frontend, "-v", "--config", cfg, "-L", core, "-s", f"{saves}/", "-S", f"{states}/", game],
             env=dict(os.environ, HOME=str(home), SDL_VIDEODRIVER="dummy",
-                     ALSA_CONFIG_PATH=str(root / "usr/share/alsa/alsa.conf")),
+                     ALSA_CONFIG_PATH=str(alsa)),
             cwd=home, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
         log = run.stdout
         assert run.returncode == 0 and "Version: 1.16.0" in log, log
@@ -48,6 +49,7 @@ with tempfile.TemporaryDirectory() as work:
         assert "Auto save state to" in log and "Saved successfully" in log, log
         sram = (saves / "Probe (1).srm").read_bytes()
         assert len(sram) == 8192 and sram[0] == (0, 1, 1, 0)[launch], sram[:8]
+        assert sram[1] == 0x42, "Game did not receive A"
         assert (states / "Probe (1).state.auto").stat().st_size
         assert 'input_player1_up = "up"' in cfg.read_text()
         assert (home / ".retroarch/config/Gearboy/Gearboy.opt").is_file()

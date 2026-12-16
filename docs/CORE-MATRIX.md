@@ -1,33 +1,83 @@
-# Original V90 · runtime evaluation
+# Original V90 · candidate runs
 
-Baseline [a18b11b](https://github.com/taichikuji/Flip/tree/a18b11b2116823b7d038230383d7a2633a3685d2), 5.15.141-miyoo-flip. No V90 available. **Unknown** means no on-device FPS, audio or RAM measurements. **ARM** means a synthetic cartridge in user-mode QEMU ARM926 with dummy SDL video and null ALSA audio. See [test procedure](RETROARCH.md). Neither result qualifies a platform for release.
+**Keep Gearboy alone in the test image.** Its input, SRAM, state and return
+path have additional [Flip coverage](RETROARCH.md). Next evaluate Gearsystem
+and the two Atari cores on hardware. No platform has physical performance
+data yet. Neither host timing nor a boot screen establishes playability.
 
-Evidence keys below identify files in [libretro-core-info at 949b1ff](https://github.com/libretro/libretro-core-info/tree/949b1ff9db5ff6790e78c874c6a16dbe5cf3bb21). Append `_libretro.info` to each key. These are candidate metadata, subject to checking each actual source revision, dependencies and firmware rights before distribution. No commercial games, firmware or keys supplied.
+The lab ran original synthetic programs in a minimal libretro host under
+QEMU ARM926 using the restored Flip libraries. Each accepted cartridge got
+120 retro_run calls. Counts below are non-null video callbacks / changes in
+a sampled pixel hash. A static image is inconclusive, and even changes can
+be firmware output. Audio counts in the [run log](../tests/cores/results.txt)
+are stereo samples submitted, including possible silence. No device FPS,
+audio dropouts or RAM measurements are inferred. VICE alone ran natively on
+x86-64. Candidates stay outside SYSTEM.
 
-|Platform|Candidate / evidence key|Observed|Firmware and license notes|Default recommendation|
-|---|---|---|---|---|
-|PS1|pcsx_rearmed|Unknown|GPLv2, HLE or matching scph5500/1/2.bin|Hold for sustained 3D, CD audio, memory card and RAM tests|
-|NES / Famicom|quicknes|Unknown|No cartridge BIOS. Metadata LGPLv2.1+, Beta 2 recipe and LICENSE say GPLv2. Check file headers and mappers|Hold|
-|GB / GBC|gearboy|GB and GBC ARM probes|GPLv3+, optional dmg_boot.bin / cgb_boot.bin|First test image only|
-|GBA|gpsp|Unknown|GPLv2, require gba_bios.bin for evaluation|Hold|
-|SNES|snes9x2002|Unknown|Non-commercial, check enhancement chip data|Hold for heavy scenes, scrolling and audio|
-|Master System / Game Gear|genesis_plus_gx|Unknown|Non-commercial, optional startup ROMs|Hold|
-|Mega Drive|picodrive|Unknown|MAME-derived terms, audit components, no standard cart BIOS|Hold|
-|Sega CD|picodrive|Unknown|Same terms, matching bios_CD_U/E/J.bin|Hold for disc seeks, CDDA sync and sustained load|
-|PC Engine / TurboGrafx-16|mednafen_pce_fast|Unknown|GPLv2, HuCards need no CD System Card|Hold|
-|Neo Geo AES / MVS|fbalpha2012_neogeo|Unknown|Non-commercial, matching neogeo.zip and set revision|Hold for memory and mode checks|
-|Neo Geo Pocket / Color|mednafen_ngp|Unknown|GPLv2+, no required BIOS listed|Hold|
-|WonderSwan / Color|mednafen_wswan|Unknown|GPLv2+, no required BIOS listed|Hold for rotation and inputs|
-|Atari 2600|stella2014|Unknown|GPLv2, no BIOS listed|Hold|
-|Atari 7800|prosystem|Unknown|GPLv2+, optional 7800 BIOS (U).rom|Hold|
-|ColecoVision|gearcoleco|Unknown|GPLv3, colecovision.rom|Hold for keypad mapping|
-|Commodore 64|vice_x64|Unknown|GPLv2, audit embedded machine ROMs, optional JiffyDOS separate|Hold|
-|ZX Spectrum|fuse|Unknown|GPLv3, check model ROM rights including optional Pentagon / TR-DOS|Hold|
-|MSX|bluemsx|Unknown|GPLv2, requires Machines and Databases, check ROM rights|Hold|
-|PICO-8|fake08|Unknown|MIT plus dependencies, check cart rights|Hold for API and cart accuracy|
-|Arcade MAME|mame2000|Unknown|MAME legacy terms, matching 0.37b5 sets and system files|Hold per game|
-|Arcade CPS1 / CPS2|fbalpha2012_cps1 / fbalpha2012_cps2|Unknown|Non-commercial, revision-specific parent, clone and board data|Hold per board and game|
+|Platform|Core and reported version|Fixture and result|BIOS, distribution and decision|
+|---|---|---|---|
+|PS1|PCSX-ReARMed r23l|probe.exe 1/0, verified MIPS store 0x4242 in RAM|GPLv2, HLE here. Hold for regional BIOS, disc, 3D, audio and memory tests|
+|NES / Famicom|QuickNES 1.0-WIP|probe.nes 120/0, NROM only|No BIOS. Hold for mapper coverage and GPLv2 recipe vs LGPLv2.1+ metadata conflict|
+|GB|Gearboy 3.4.1|probe.gb 120/0, separate Flip input and save checks|GPLv3+, optional dmg_boot.bin. Test image|
+|GBC|Gearboy 3.4.1|probe.gbc 120/0, independent SRAM and input|GPLv3+, optional cgb_boot.bin. Test image|
+|GBA|mGBA 0.11-dev|probe.gba 120/5|MPL 2.0, internal boot. Hold for CPU and audio measurements|
+|SNES|Snes9x 2002 7.2.0|probe.sfc 120/119|No base BIOS. Non-commercial terms, enhancement chips and sustained load pending|
+|Master System|Gearsystem 3.4.2|probe.sms 120/0|GPLv3, internal boot. Hold for actual rendering|
+|Game Gear|Gearsystem 3.4.2|probe.gg 120/0|GPLv3, internal boot. Hold for viewport and input|
+|Mega Drive|PicoDrive 2.00-alpha1|probe.md 120/0|No BIOS. Hold for mixed license review and scrolling workloads|
+|Sega CD|Genesis Plus GX 1.7.4|probe.cue + data track rejected, bios_CD_U.bin missing|US BIOS required here, E/J for other regions. Non-commercial, disc and CDDA untested|
+|PC Engine / TurboGrafx-16|Beetle PCE Fast 1.31.0.0|probe.pce 120/0|HuCard needs no system card. GPLv2 metadata, audit recipe before inclusion|
+|Neo Geo MVS|MAME 2003-Plus 6c413c2|nam1975.zip euro rejected, sp-s2.sp1 missing|Hold for BIOS, complete sets and non-commercial terms|
+|Neo Geo AES|MAME 2003-Plus 6c413c2|same fixture asia-aes rejected, neo-epo.bin missing|Both modes also lack sfix.sfx, mame.sm1, mamelo.lo and V11/V21–23 audio chips|
+|Neo Geo Pocket|RACE 2.16|probe.ngp 119/0|No external BIOS used. GPLv2 recipe, verify rights and execution|
+|Pocket Color|RACE 2.16|probe.ngc 119/0|Same license. Color output unconfirmed|
+|WonderSwan|Beetle WonderSwan 0.9.35.1|probe.ws 120/119|No external BIOS. GPLv2+, review recipe and rotation|
+|WonderSwan Color|Beetle WonderSwan 0.9.35.1|probe.wsc 120/119|Same license. Verify color modes and key layout|
+|Atari 2600|Stella 2014 3.9.3|probe.a26 120/119|GPLv2, no BIOS. Hold for timing and controllers|
+|Atari 7800|ProSystem 1.3e|probe.a78 120/0|GPLv2+, optional US BIOS. Hold for rendering|
+|ColecoVision|Gearcoleco 1.0.1|probe.col 120/0 without firmware, boot unconfirmed|GPLv3. Require colecovision.rom per metadata and verify keypad|
+|Commodore 64|VICE x64 3.10 cd72607|probe.prg 500/358 host only, media detection warnings|GPLv2. Hold for embedded ROM rights and ARM build. Zig C build failed on undeclared strcasestr|
+|ZX Spectrum|Fuse 1.6.0|probe.z80 120/119|GPLv3. Check machine ROM rights and keyboard|
+|MSX|fMSX 6.0|probe.rom 118/0|Non-commercial. Check MSX system ROMs, cartridge startup unconfirmed|
+|PICO-8|Retro8 alpha 0.1b|probe.p8 120/59, scripted palette changes|GPLv3 recipe, third-party runtime. Hold for API accuracy, PNG carts and source review|
+|Arcade / MAME|MAME 2003-Plus 6c413c2|pacman.zip 120/1, Z80 loop|Legacy non-commercial terms. No board BIOS required for this fixture|
+|CPS1|MAME 2003-Plus 6c413c2|sf2.zip 120/1, 68000 loop|Same terms. Hold for real workloads and RAM|
+|CPS2|MAME 2003-Plus 6c413c2|ssf2.zip rejected, ssf2.key missing|Same terms. No keys supplied|
 
-[Lexaloffle](https://www.lexaloffle.com/pico-8.php) offers a proprietary runtime for Windows, Mac, Linux and Raspberry Pi. That does not establish ARMv5 musl support or redistribution rights. [FAKE-08](https://github.com/jtothebell/fake-08) is an independent implementation with standalone handheld builds and an early libretro port. No official PICO-8 core assumed. Check both .p8 and .p8.png using redistributable examples.
+Board names select a driver. The generated ZIPs contain original loops and
+blank chips, hence expected checksum warnings. They contain no commercial
+game data. Negative tests stop at the required missing components.
 
-Compare repeated ten-minute runs of the same hashed content on the original V90, including the busiest scenes, frame pacing, dropped audio, RAM minima and return to Home. Record exact system, core, region and settings. A title screen alone qualifies nothing.
+[Lexaloffle](https://www.lexaloffle.com/pico-8.php) offers a proprietary
+runtime. Its Linux and Pi listings establish neither an ARMv5 musl binary
+nor permission to redistribute one. Beta 2 actually includes
+[Retro8](https://github.com/MiyooCFW/buildroot/tree/fc489c06805c6e818c30a2e19664a2a6246d7f3e/package/libretro-retro8)
+at bc388ec7d217a08265d116aaa74afc0ca3f204f5. [FAKE-08](https://github.com/jtothebell/fake-08)
+is another independent implementation. Neither is an official PICO-8 core.
+
+## Reproduce
+
+Use the variables from [the image checks](RETROARCH.md#reproduce-on-linux).
+The entire musl archive is checked before extracting candidate binaries.
+The [Buildroot recipes](https://github.com/MiyooCFW/buildroot/tree/fc489c06805c6e818c30a2e19664a2a6246d7f3e/package)
+pin those revisions. Several cores report the Buildroot suffix fc489c06
+instead of their source revision. See [Libretro docs](https://docs.libretro.com/library/)
+and [core metadata](https://github.com/libretro/libretro-core-info/tree/949b1ff9db5ff6790e78c874c6a16dbe5cf3bb21)
+for requirements. License labels are screening information, not clearance.
+
+```bash
+scripts/games-sources.sh "$scratch/sources"
+headers=$scratch/sources/Gearboy/platforms/libretro
+python3 tests/cores/extract.py "$work/miyoo.zip" "$scratch/lab"
+cores=$scratch/lab/.retroarch/cores
+NEO_BIOS=euro python3 tests/cores/run.py "$root" "$cores" "$headers"
+NEO_BIOS=asia-aes python3 tests/cores/run.py "$root" "$cores" "$headers" nam1975.zip
+git clone https://github.com/libretro/vice-libretro.git "$scratch/vice"
+git -C "$scratch/vice" checkout --detach cd72607de795d70fee50b77b8ada053c7847ef55
+make -C "$scratch/vice" -j3 platform=unix
+bash tests/cores/c64.sh "$scratch/vice/vice_x64_libretro.so" "$headers"
+```
+
+Append any fixture names to run.py to select a subset. Inspect each line
+for a result, rejection, timeout or process error. The runner continues
+after a failed core so the remaining candidates are still measured.
