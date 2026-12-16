@@ -175,6 +175,15 @@ adopted on `main`.
   image. A fresh install should launch a user-supplied ROM from Games
   without a separate RetroArch download. Do not bundle ROMs or proprietary BIOS files.
 
+## Standalone emulators (separate from RetroArch)
+
+- [x] [Inventory the official MiyooCFW V90 images](docs/MIYOOCFW-EMULATORS.md)
+  to distinguish shipped binaries, menu entries and Libretro cores.
+- [ ] Evaluate one standalone emulator at a time. Verify source and license,
+  ARMv5TE and runtime dependencies, then test controls, audio, saves, memory
+  and clean return to Flip Launcher on the original V90. Keep optional
+  candidates separate from the RetroArch milestone.
+
 ## Explorer and Terminal
 
 ### Explorer
