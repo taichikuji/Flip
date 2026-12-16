@@ -161,6 +161,12 @@ full-image bootstrap unless a safe migration from dev20 is verified.
 
 ## RetroArch (required for 1.0)
 
+**Kernel baseline:** Integrate and test RetroArch on the original Powkiddy V90
+using the current `main` kernel (`5.15.141-miyoo-flip`). Do not change the
+kernel as part of this integration. The [Linux 6.18 port](docs/KERNEL-REVIEW.md)
+remains a separate experiment until it is validated on the original V90 and
+adopted on `main`.
+
 - [ ] Run RetroArch with one lightweight core on the original V90. Verify ROM
   launch, video, audio, physical controls, save persistence and clean return
   to Flip. Measure peak RAM and performance before adding more cores.
