@@ -8,12 +8,20 @@
 -	setenv("PS1", "\\[\\033[32m\\]\\W\\[\\033[00m\\]\\$ ", 1);
 +	unsetenv("LD_PRELOAD");
 +	setenv("PS1", "$ ", 1);
-@@ -2445 +2445 @@
+@@ -1610,0 +1611,7 @@
++	case 'n': /* BusyBox ash queries the cursor position at each prompt. */
++		if (!csiescseq.priv && csiescseq.arg[0] == 6) {
++			char reply[32];
++			snprintf(reply, sizeof reply, "\033[%d;%dR", term.c.y + 1, term.c.x + 1);
++			ttywrite(reply, strlen(reply));
++		}
++		break;
+@@ -2445 +2452 @@
 -			winy + xw.ch + (y == term.row-1)? xw.h : 0);
 +			(y == term.row-1)? xw.h : (winy + xw.ch));
-@@ -2816 +2815,0 @@
+@@ -2816 +2822,0 @@
 -	queue_t qid = queue_create();
-@@ -2820,19 +2818,0 @@
+@@ -2820,19 +2825,0 @@
 -
 -			/* check for preload library wanting a sdl shutdown */
 -			if(queue_peek(qid, MSG_CLIENT)) {
