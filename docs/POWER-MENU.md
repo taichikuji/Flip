@@ -43,6 +43,5 @@ python3 tests/test_menu.py qemu-arm -cpu arm926 ./flip-menu
 qemu-arm -cpu arm926 ./flip-menu --frame restart restart.ppm
 ```
 
-As a follow-up, reserve a separate Mac-readable data partition for music and
-test files. The read-only system remains separate; adding music should not
-replace the firmware image.
+Music and user files live on [DATA](STORAGE.md). Shut down before moving
+the card to a reader. SYSTEM stays read-only.

@@ -8,7 +8,7 @@ screen also save `FLIPFAIL.TXT` and `FLIPFAIL-DMESG.TXT`, which survive a
 successful retry. Each checkpoint uses a synchronous FAT mount. A missing line
 can also mean the log write failed.
 
-| Last FLIPDATA entry | What completed |
+| Last DATA checkpoint (log prefix `FLIPDATA:`) | What completed |
 | --- | --- |
 | `probe start` | Checked the root device. The initial storage probe is next. |
 | `probe new` | Found a fresh card. Flip checks the welcome marker. |
@@ -16,7 +16,7 @@ can also mean the log write failed.
 | `welcome frame 1 written` | The first framebuffer write returned. The menu now waits for input. This cannot confirm LCD scanout. |
 | `welcome exit=0` | The final A press was accepted. A nonzero exit stops setup before partitioning. |
 | `preparing data volume` | Preparation is about to begin. Keep power on. |
-| `probe ready` | Existing FLIPDATA detected. Expect no welcome or formatting. |
+| `probe ready` | Existing DATA volume detected. Expect no welcome or formatting. |
 
 On a spare freshly flashed card, check that all four pages are visible
 and require a fresh A press. Do not advance blindly. After confirmation,

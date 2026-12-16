@@ -43,10 +43,8 @@ code, artwork or dependencies were imported.
   QEMU ARM926 `-strace` on one album with 256 MP3 names and 100 text files
   showed 359 → 2 statx calls against dev16, with 256 tracks in both runs.
   No SD latency or battery improvement inferred.
-- [x] Checked flip-usb, umtprd, the graphical and terminal guides and the
-  storage docs. Removed directions to install via MTP. It exposes only
-  a 4 MiB tmpfs. The menu now says **Temporary files** and FLIPTEST.TXT
-  warns about reboot. Use a card reader for FLIPDATA.
+- [x] The temporary USB test volume was superseded by SD-backed File Transfer
+  in db5b338. Use an MTP client or a card reader for DATA.
 - [x] Removed stale dev15 identifiers from the default image name, console
   and os-release after checking references. Development builds use
   `Flip-v90-dev.img` and `VERSION_ID=dev`. Updated kernel and shutdown docs.
@@ -57,7 +55,7 @@ code, artwork or dependencies were imported.
 - [x] Follow-up to dev17. Map the builder to 0:0 only for mkfs.btrfs.
   [The image regression](tests/test_rootfs_image.py) caught the previous
   1000:1000 owner on inode 256. The rebuilt image had 207 root-owned
-  inodes with unchanged modes. FLIPDATA mount options are unchanged.
+  inodes with unchanged modes. DATA mount options are unchanged.
 
 ## Verification for both passes
 
@@ -98,7 +96,7 @@ code, artwork or dependencies were imported.
 Dev20 shipped without an updater. The first release that includes one needs a
 full-image bootstrap unless a safe migration from dev20 is verified.
 
-- [ ] Ship an updater that reads a Flip update bundle from `FLIPDATA/updates/`.
+- [ ] Ship an updater that reads a Flip update bundle from `DATA/updates/`.
   For the first version, support only Flip Launcher, Flip Music and compatible
   userspace files. Keep full SD images for first installs, recovery and changes
   to U-Boot, the kernel, the DTB or the partition layout.
@@ -107,7 +105,7 @@ full-image bootstrap unless a safe migration from dev20 is verified.
   ask for confirmation. Never extract a full disk image onto a running system.
 - [ ] Stage the new version without overwriting the working copy. Activate it
   only after staging succeeds and retain a way to boot the previous version.
-  Leave music, third-party apps and settings on FLIPDATA untouched.
+  Leave music, third-party apps and settings on DATA untouched.
 - [ ] Verify a supported upgrade, a second boot, rejection of a wrong or
   damaged bundle, and recovery after interrupted staging and activation.
   Confirm rollback if the new version fails to start and verify that apps,
@@ -115,14 +113,14 @@ full-image bootstrap unless a safe migration from dev20 is verified.
 
 ## P0: drag-and-drop homebrew on the original V90
 
-- [x] Copy a supported app package into `FLIPDATA/Apps/`, open Apps, and
+- [x] Copy a supported app package into `DATA/Apps/`, open Apps, and
   press A to launch. No shell wrapper, manual library setup, root login or
   reflash to add an app. Keep existing shell shortcuts working.
 - [x] Support documented Flip app bundles and prove an import path for
   selected original MiyooCFW packages without recompiling. Start with musl
   ARM926 and a small shared SDL runtime. Test static legacy binaries on
   their own merits; add an isolated uClibc runtime only for titles that need it.
-- [x] Validate an import before installing it; keep `FLIPDATA` mounted
+- [x] Validate an import before installing it; keep `DATA` mounted
   `noexec` and activate vetted executables in a managed app directory.
   Do not run IPK install hooks. Run apps without root, grant only the needed
   device access, and give a clear reason if a package is unsupported.
@@ -137,7 +135,7 @@ full-image bootstrap unless a safe migration from dev20 is verified.
 ### Native IPK validation
 
 - [x] Linux host suite, ARM926 menu and launcher event regressions, image
-  assembly, read-only Btrfs check and all 239 FLIPROOT inode owners.
+  assembly, read-only Btrfs check and all 239 SYSTEM inode owners.
 - [x] [ARM smoke test](docs/BUILD.md#original-ipk-smoke-test) against the
   restored image. GMU m1 and Pixel Reader rev1.1 drew nonuniform 320×240
   frames and returned 0 on simulated Menu. In a separate run GMU opened a
@@ -171,20 +169,20 @@ full-image bootstrap unless a safe migration from dev20 is verified.
   image. A fresh install should launch a user-supplied ROM from Games
   without a separate RetroArch download. Do not bundle ROMs or proprietary BIOS files.
 
-## Flip Explorer and Terminal
+## Explorer and Terminal
 
-### Flip Explorer
+### Explorer
 
-- [ ] Browse `FLIPDATA` with the D-pad: open folders, go back, page through
+- [x] Browse `DATA` with the D-pad: open folders, go back, page through
   long directories, and show file names and sizes. Keep system and hidden
-  paths out of the normal view and do not follow links outside FLIPDATA.
-- [ ] Create empty files and folders, and rename files or folders in place.
+  paths out of the normal view and do not follow links outside DATA.
+- [x] Create empty files and folders, and rename files or folders in place.
   Reject invalid names and name collisions without overwriting existing files.
-- [ ] Open and edit plain-text files with an on-screen keyboard. The editor may
+- [x] Open and edit plain-text files with an on-screen keyboard. The editor may
   be part of Explorer or a separate native app. Support cursor movement,
   newlines, backspace, save and cancel. Warn about unsaved changes; reject
   unsupported or oversized files without modifying them.
-- [ ] Save text safely: preserve the old file if writing or saving fails,
+- [x] Save text safely: preserve the old file if writing or saving fails,
   and test interrupted saves, full storage, and naming conflicts.
 - [ ] Verify the complete flow on the original V90: create a folder, create
   and edit a file in it, rename it, reopen it after reboot, and confirm the
@@ -192,7 +190,7 @@ full-image bootstrap unless a safe migration from dev20 is verified.
 
 ### Terminal
 
-- [ ] Reuse MiyooCFW's [Simple Terminal (st-sdl)](https://github.com/Apaczer/miyoo_st-sdl)
+- [x] Reuse MiyooCFW's [Simple Terminal (st-sdl)](https://github.com/Apaczer/miyoo_st-sdl)
   with its on-screen keyboard. Bundle a verified build and its notices, run
   commands without root, and return cleanly to Apps.
 - [ ] On the V90, type and run a command, check non-root identity, try Shift,
@@ -205,3 +203,33 @@ full-image bootstrap unless a safe migration from dev20 is verified.
   verify its checksum. Also verify switching back to Serial Console.
 - [ ] Verify new cards use **BOOT**, **SYSTEM** and **DATA**, and older cards
   remain readable without renaming or formatting.
+
+### Verification against db5b338
+
+- [x] No pending Explorer or Terminal changes in the checkout. Kept the
+  partition layout, mount checks, MTP configuration and labels from db5b338.
+  Fixed the BusyBox launch arguments so setpriv runs before uMTPrd. Explorer
+  refuses an active transfer and holds the USB switch lock while open.
+- [x] Linux host suite including boot checkpoints, first-use and ready DATA
+  paths, USB mode switching, safe shutdown, homebrew supervision and Music.
+  Editor regressions include insufficient space after a partial write,
+  interruption, failed sync or rename, read-only files and stale contents.
+- [x] ARM926 QEMU with a real host PTY and the image's st-sdl and BusyBox.
+  D-pad input, Shift, erase, Enter, `id` as UID 1002 and simulated center exit.
+  Fixed the cursor-position report requested by BusyBox ash.
+- [x] Host and ARM key sequences created and renamed entries, edited text,
+  saved, cancelled, rejected invalid content and traversed 2,048 entries.
+  Reviewed software-rendered 320×240 browser and editor frames.
+- [x] uMTPrd under ARM QEMU advertised one DATA store. Transferred 5,243,007
+  bytes both ways and compared all bytes again after responder restart using
+  packet sockets. Separately verified that payload size with the real FAT
+  formatter and allocator on sparse 2, 16 and 64 GB images.
+- [x] Full SD image assembled with the existing V90 kernel and matching
+  modules. Checked BOOT, Btrfs SYSTEM, 254 root-owned inodes and DATA.
+  Checked a 2 GB legacy image with FLIPBOOT, FLIPROOT and FLIPDATA. Repeated
+  probe, prepare and finish left the whole image hash and a 6 MiB file intact.
+- [x] ARM menu, launcher, Music decoding to ALSA null, and original GMU and
+  Pixel Reader smoke tests with dummy SDL.
+- [ ] [Physical checks for Mimitchi and Iván](docs/USB.md#original-v90-checks-for-mimitchi-and-iván)
+  on the original V90. LCD, input, audio, physical USB, card reboot and power
+  behavior remain unverified for this build. Q90 is a reference only.

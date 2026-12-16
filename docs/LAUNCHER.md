@@ -37,7 +37,8 @@ Flip Original before DATA is available. Flashing erases the card.
 
 ## Apps
 
-Flip Music is built in. Other apps can be **trusted POSIX shell shortcuts**.
+Music, [Explorer and Terminal](GETTING-STARTED.md#4-explorer-and-editor) are built in.
+You can also add trusted POSIX shell shortcuts, folders and compatible IPKs.
 In **Apps**, use **Up/Down** to browse and **Left/Right** to jump a page.
 **L1/R1** jump to the first app in the previous/next group, wrapping at
 the ends. Groups follow the displayed title initial, ignoring case and
@@ -75,7 +76,7 @@ DATA/Apps/Hello Folder/
 ```
 
 Folder apps start in their folder; loose scripts start in **DATA/Apps**.
-The menu lists up to 32 SD apps plus Music. To remove an app, delete its
+The menu lists up to 32 SD apps plus the three built-ins. To remove an app, delete its
 package, script or folder from **Apps** on your computer.
 
 ### MiyooCFW homebrew

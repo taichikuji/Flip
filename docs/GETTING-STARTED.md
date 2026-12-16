@@ -14,7 +14,7 @@ and **SYSTEM** alone. Existing cards keep their original names
 | On Home | What you can do |
 | --- | --- |
 | **Settings** | Change theme, display brightness or volume, or open USB and power tools. |
-| **Apps** | Open Music or your own shortcuts. Press **X** for help adding one. |
+| **Apps** | Open Music, Explorer, Terminal or an app from DATA. Press **X** for help adding one. |
 | **Games** | Reserved for games. This build does not bundle an emulator. |
 
 Use the **D-pad** to move, **A** to open and **B** to go back.
@@ -35,3 +35,52 @@ your computer and open **DATA** (or **FLIPDATA** on an existing card):
 
 Eject the card before putting it back in the V90. See [using Flip Music](MUSIC.md)
 or [making a shortcut with your own title and icon](LAUNCHER.md#apps) for more.
+
+## 4. Explorer and editor
+
+Turn **USB Tools → File Transfer** off first. In **Apps → Explorer** you start
+at **DATA**. Use **Up/Down** to select, **Left/Right** to page, **A** to open
+and **B** to go up or return to Apps. Folders show DIR. File sizes are bytes.
+
+| Action | Control |
+| --- | --- |
+| New file / new folder / rename selection | X / Y / Select |
+| Pick a key and type it | D-pad, then A |
+| Toggle Shift / backspace / space | L1 / R1 / Y |
+| Move one character | L2 / R2 |
+| Insert a newline in the editor | X |
+| Toggle between moving the cursor and picking keys | Select |
+| Accept a name or save the document | Start |
+| Cancel | B. If prompted, A discards edits and B keeps editing. |
+
+Use printable ASCII names without leading dots or spaces, trailing spaces
+or dots, or FAT-reserved characters. Names are limited to 255 bytes.
+Rename stays in the same folder and never replaces an existing entry.
+Explorer follows card order, shows six entries at a time and scans at most
+128 entries per page. A page of hidden entries can be empty. Press Right
+if NEXT appears. It remembers 64 page positions per folder, then falls
+back to the first page when going back. Depth is limited to 24 levels
+including DATA. Hidden and system entries and links are skipped.
+
+**A** opens supported text directly. Creating a text file makes an empty
+file and starts the editor. Cancelling leaves the last saved content,
+including that empty file. Supported names have no extension or end in
+`.txt`, `.md`, `.ini`, `.cfg`, `.conf`, `.log`, `.csv`, `.m3u` or `.sh`.
+Use up to 16 KiB of printable ASCII with LF line breaks. Tabs, CRLF,
+BOMs, non-ASCII characters, binary data and other formats are rejected.
+There is no document conversion. Save needs room for a second copy.
+A write failure keeps your edits open. Retry with Start or cancel with B.
+A sync warning after replacement means the new file is visible but its
+persistence is uncertain. Shut down normally and check the card.
+
+## 5. Terminal
+
+Open **Apps → Terminal**. Use the D-pad and **A** to type `id`, then
+**Start** to run it. Expect UID 1002. Try `pwd`, `uname -a` or
+`ls /run/flip-data`. This is a real interactive Linux shell. Its temporary
+home disappears on exit and it has read-only access to DATA. Never paste
+or type commands from an untrusted source.
+
+Hold **L1** for Shift, press **R1** for Backspace and **Select** for Tab.
+**B** hides or reveals the keyboard. **X** moves it. The **center button**
+ends the session, including running commands, and returns to Apps.

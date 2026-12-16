@@ -14,7 +14,8 @@ gadget started on Flip, not that it connected to the Mac.
 3. On Flip select **File Transfer**. The serial port disconnects. Open the
    device in an MTP client and browse **DATA**, the actual SD card data volume.
    This is MTP, not a Finder drive. Copy files to **Music**, **ROMs** or **Apps**;
-   they remain on the card when USB is turned off or Flip restarts.
+   the responder writes directly to the card. Verify persistence with the
+   original V90 checklist below.
    File Transfer grants read/write access to DATA to the connected computer.
    Use a trusted host, and finish your transfers before choosing **USB Off**
    or shutting down.
@@ -30,3 +31,23 @@ while on battery and while plugged in; there is no need to run the battery flat.
 
 **Audio:** dev7 keeps the same tone and test controls, but enters at level 5
 after the report of loud speaker buzz at 7 and above. This is not a buzz fix.
+
+## Original V90 checks for Mimitchi and Iván
+
+1. Use a spare card. Confirm BOOT and SYSTEM in the image and DATA after
+   first setup. Confirm an existing backed-up card retains its old labels
+   and files without a setup prompt. Never flash over the card under test.
+2. On macOS, run `dd if=/dev/urandom of=sample.bin bs=1048576 count=6`
+   and `shasum -a 256 sample.bin`. Enable File Transfer. In an MTP client
+   verify only DATA appears. Upload the file, download it into a separate
+   folder and compare SHA-256. Explorer should ask you to turn USB off.
+3. Finish the transfer, turn USB off, unplug, shut down, power cycle, then
+   reconnect and download again. Compare the hash. Switch to Serial Console
+   and back to USB Off. Check that the SD copy still matches in a card reader.
+4. In Explorer create a folder, create `note.txt`, type two lines and save.
+   Reopen it, edit, cancel and test both choices in the discard prompt.
+   Rename it, try a conflicting name, then verify the contents after reboot.
+   Opening `sample.bin` must leave it untouched.
+5. In Terminal type `id` and `uname -a`. Check Shift, Backspace, Start,
+   keyboard placement, then press center while `sleep 60` runs. Verify
+   display and controls return, play an MP3 in Music, try GMU and shut down.

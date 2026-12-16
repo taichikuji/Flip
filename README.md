@@ -18,6 +18,10 @@ Build it on Linux with `./build.sh`. The script provisions its own tools without
 
 ## Getting started
 
+**Apps** includes Music, [Explorer and Terminal](docs/GETTING-STARTED.md#4-explorer-and-editor).
+Explorer edits small plain-text files on DATA. Turn File Transfer off before
+using Explorer. macOS needs an [MTP client](docs/USB.md).
+
 New to Flip? See the [first-boot and launcher guide](docs/GETTING-STARTED.md).
 Copy a supported MiyooCFW musl `.ipk` or a `.sh` shortcut to `DATA/Apps` and open **Apps** on the
 V90. **X** shows the instructions on the device. See the [Apps guide and

@@ -38,7 +38,7 @@ musl image. Its corresponding source is
 [uMTP Responder at `7d7d099`](https://github.com/viveris/uMTP-Responder/tree/7d7d099df0dd929f95de0f45a2b6b006545207c6),
 pinned by [MiyooCFW’s Buildroot package](https://github.com/MiyooCFW/buildroot/blob/fc489c06805c6e818c30a2e19664a2a6246d7f3e/package/umtprd/umtprd.mk).
 [GPL-3.0 license](../licenses/umtprd-GPL-3.0.txt). Flip supplies its own config
-that shares only a dedicated, size-bounded RAM directory.
+that exports only the mounted DATA partition.
 
 ## Dev8 data formatter
 
@@ -60,3 +60,14 @@ the [GCC Runtime Library Exception](https://www.gnu.org/licenses/gcc-exception-3
 The Debian [DejaVu fonts](https://sources.debian.org/src/fonts-dejavu/2.37-6/)
 carry their notice at `/usr/share/fonts/dejavu/copyright`. The two upstream
 test applications are downloaded separately and are never bundled.
+
+## Terminal and editor font
+
+Builds [Apaczer's Miyoo st-sdl rev.2.1](https://github.com/Apaczer/miyoo_st-sdl/tree/5e836681ea2bed99ceb0ec529f061161a1cbd83c)
+from a SHA-256-pinned source archive with Debian SDL 1.2 headers and the
+existing MiyooCFW SDL runtime. [Local patch](../scripts/st-sdl.patch) removes
+unused SysV IPC and preload support, simplifies the prompt, fixes the keyboard
+flag type, border expression, missing F7 and the BusyBox cursor query. The upstream MIT/X license and
+credits are installed in `/usr/share/licenses/st-sdl/`. Explorer reuses the
+printable ASCII glyphs from its embedded [TIC-80](https://github.com/nesbox/TIC-80)
+font under the [MIT license](../licenses/TIC-80.txt), included there too.

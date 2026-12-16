@@ -35,7 +35,7 @@ Without `--keep-work`, the downloaded packages and build workspace are removed o
 
 1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses SPL/U-Boot and the board DTB, changing only the backlight levels to add 5% steps. [The kernel builder](../kernel/build.sh) builds Linux and matching modules with MULTIUSER enabled so apps can drop privileges. Flip packages its own boot script from `scripts/boot.cmd`.
 2. Assembles a new 8 MiB boot FAT with the V90 profile. Builds Flip's own read-only root filesystem from `rootfs/`, using a pinned ARMv5-compatible Debian BusyBox. Builds [Flip Music](MUSIC.md) with the pinned fixed-point mpg123 decoder and the existing ALSA runtime.
-3. Checks Btrfs and assembles the image with the loader at `0x2000`, BOOT at LBA 2048 and the 128 MiB root at LBA 18432. The flashed image has no swap or data partition; [first boot creates DATA](STORAGE.md). The raw image is 143,654,912 bytes.
+3. Checks Btrfs and assembles the image with the loader at `0x2000`, BOOT at LBA 2048 and the 128 MiB SYSTEM root at LBA 18432. The flashed image has no swap or data partition; [first boot creates DATA](STORAGE.md). The raw image is 143,654,912 bytes.
 
 The build starts from a clean checkout and needs no copy of an earlier Flip image. U-Boot and BusyBox come from pinned binaries. UUIDs and timestamps vary between builds. [Corresponding upstream sources and package versions](UPSTREAM.md).
 
@@ -92,3 +92,28 @@ exercises the launcher scanner, pinned package descriptor and importer as
 UID 1002. It substitutes QEMU at exec, SDL dummy drivers and a synthetic
 Menu key. It checks both frames, clean exit and a missing SDL diagnostic.
 Device grants, VT restoration and sound on the speaker need a V90.
+
+## Terminal, Explorer and transfer checks
+
+For an image built with `--keep-work`, set `work` to the printed build
+directory. Use a clean restored `root` as above, static qemu-arm on PATH,
+and run as an ordinary user. These tests use private directories.
+
+```sh
+export PATH="$work/tools/zig-x86_64-linux-0.15.2:$work/tools/usr/bin:$work/tools/usr/sbin:$PATH"
+export LD_LIBRARY_PATH="$work/tools/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+bash tests/terminal.sh root "$work/tools/usr/include"
+python3 tests/test_mtp_arm.py root
+python3 tests/test_storage.py dist/Flip-v90-dev.img root/bin/flip-storage "$(command -v qemu-arm)" root "$work/tools/usr/bin"
+zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os -static -Isrc \
+    tests/test_explorer.c src/{editor,screen,theme,battery,keypad}.c -o "$work/test-explorer"
+mkdir "$work/empty"
+qemu-arm -cpu arm926 "$work/test-explorer" "$work/empty"
+```
+
+The terminal test sends key events through st-sdl to the ARM BusyBox shell
+on a Linux PTY. The responder test sends MTP packets through socket pairs
+in place of FunctionFS endpoints. It reads the upload back after restarting
+the responder. The storage test independently exercises FAT32 images. Use
+[the V90 checklist](USB.md#original-v90-checks-for-mimitchi-and-iván) for
+USB enumeration, SD persistence and the physical controls.

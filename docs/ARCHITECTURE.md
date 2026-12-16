@@ -15,7 +15,7 @@ together. The image retains the upstream SPL, U-Boot and V90 DTB. See
 | Boot and splash | [boot.cmd](../scripts/boot.cmd), [splash.py](../scripts/splash.py), [flip-init](../rootfs/etc/flip-init) | Reuse the matching musl-release boot chain. The boot script uses U-Boot’s in-memory V90 settings. The root stays read-only. |
 | Built-in tools | [menu.c](../src/menu.c), [screen.c](../src/screen.c), [inittab](../rootfs/etc/inittab) | BusyBox init runs flip-home after storage and sound setup; the menu reads ARM32 keypad events and renders through the framebuffer. |
 | Data volume | [storage.c](../src/storage.c), [flip-data](../rootfs/etc/flip-data) | Only a verified Flip boot card may gain a third partition. Keep existing data and the noexec mount. Explicitly selected scripts run through an unprivileged shell. |
-| USB | [flip-usb](../rootfs/etc/flip-usb), [flip-checkpoint](../rootfs/etc/flip-checkpoint) | USB starts off. Serial is explicit trusted-host development access; MTP shares disposable RAM, not the SD card. |
+| USB | [flip-usb](../rootfs/etc/flip-usb), [flip-checkpoint](../rootfs/etc/flip-checkpoint) | USB starts off. Serial is explicit trusted-host development access; MTP shares the mounted SD DATA partition. Explorer holds the USB switch lock while open. |
 
 ## Launcher boundary
 
@@ -31,6 +31,12 @@ the tools. It polls the battery on a slow timer. The center button blanks
 only the backlight and consumes the wake key. See [LAUNCHER.md](LAUNCHER.md)
 for the browser and its limits.
 
+[Explorer](../src/explorer.c) opens its display and keypad, then drops to
+UID 1004 and the DATA group before opening the volume. [Editing](../src/editor.c)
+uses an exclusive temporary sibling and a checked rename. [Terminal](../src/homebrew.c)
+uses the existing SDL supervisor, with no audio grants. Its shell runs
+as UID/GID 1002 on a devpts slave. Neither program is part of the launcher.
+
 ## Tests and hardware checks
 
 - [test_menu.py](../tests/test_menu.py) feeds ARM32 input events and checks framebuffer
@@ -42,7 +48,7 @@ for the browser and its limits.
   layouts. Never pass an actual SD device as the fixture.
 - [USB.md](USB.md), [AUDIO.md](AUDIO.md), and [STORAGE.md](STORAGE.md) give the
   physical test steps. Dev7 serial worked on the original V90 over USB-A to
-  USB-C. First-boot FLIPDATA still needs physical testing as of dev8 release.
+  USB-C. Retest DATA and MTP together on the original V90.
 
 For performance changes, measure before and after on the same V90: boot time,
 idle memory/CPU, and battery drain during screen-off playback. Avoid adding
