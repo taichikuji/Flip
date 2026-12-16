@@ -233,3 +233,15 @@ full-image bootstrap unless a safe migration from dev20 is verified.
 - [ ] [Physical checks for Mimitchi and Iván](docs/USB.md#original-v90-checks-for-mimitchi-and-iván)
   on the original V90. LCD, input, audio, physical USB, card reboot and power
   behavior remain unverified for this build. Q90 is a reference only.
+
+## Original V90 kernel review · 2026-12-16
+
+- [x] [Audited main a00b255 and compared 5.15, 6.12 and 6.18](docs/KERNEL-REVIEW.md).
+  Keep 5.15.141-miyoo-flip for now. Target 6.18.y for a separate port.
+  Upstream 5.15 is EOL.
+- [x] Built isolated 6.18.68 upstream and vendor link experiments. Verified
+  common SYSTEM, BOOT file changes and A/B/A rollback with FAT32 DATA on
+  a sparse image. Host and ARM926 user-mode regressions passed.
+- [ ] Review driver lifetime, DMA, DT bindings and serial recovery before
+  hardware trials. [Measure on an original V90](docs/KERNEL-REVIEW.md#hardware-gate-for-mimitchi-and-iván)
+  before changing defaults. Neither candidate has booted in this review.
