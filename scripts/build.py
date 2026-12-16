@@ -223,7 +223,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     with data.open("wb") as stream:
         stream.truncate(128 * 1024 * 1024)
     # Only mkfs sees the builder as 0:0. --rootdir copies those IDs into
-    # every inode without chowning the staging tree or changing FLIPDATA.
+    # every inode without chowning the staging tree or changing DATA.
     run("unshare", "--map-root-user", "mkfs.btrfs", "-q", "-K", "-O",
         "^block-group-tree", "--rootdir", root,
         "-L", "SYSTEM", data)

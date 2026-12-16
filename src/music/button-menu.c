@@ -48,7 +48,7 @@ void music_map_menu(int keypad, int folder, struct music_map *current)
             break;
         case KEY_ENTER:
             if (save_failed)
-                return; /* Leave with the previous mapping if FLIPDATA is unwritable. */
+                return; /* Leave with the previous mapping if DATA is unwritable. */
             break;
         }
     }

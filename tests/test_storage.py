@@ -50,7 +50,8 @@ with tempfile.TemporaryDirectory() as work:
     tmp = Path(work)
     sentinel = tmp / "keep.txt"
     sentinel.write_bytes(os.urandom(5 * 1024**2 + 127))
-    for size in (2_000_000_000, 16_000_000_000, 64_000_000_000):
+    for size, label in ((2_000_000_000, "DATA"), (16_000_000_000, "DATA"),
+                        (64_000_000_000, "DATA"), (2_000_000_000, "FLIPDATA")):
         disk = tmp / "test.img"
         fat = tmp / "fat.img"
         n = (size // sector - data_start) & ~1
@@ -78,12 +79,16 @@ with tempfile.TemporaryDirectory() as work:
             f.truncate(n * sector)
         subprocess.run(
             [qemu, "-L", root, "-cpu", "arm926", root / "sbin/mkfs.fat",
-             "-I", "-F", "32", "-n", "DATA", "-h", str(data_start), fat], check=True,
+             "-I", "-F", "32", "-n", label, "-h", str(data_start), fat], check=True,
         )
         sparse_copy(fat, disk, data_offset)
         fs = f"{disk}@@{data_offset}"
         subprocess.run([mtools / 'mmd', '-i', fs, '::Music', '::ROMs'], check=True)
         subprocess.run([mtools / 'mcopy', '-i', fs, sentinel, '::Music/keep.txt'], check=True)
+        with disk.open("rb") as f:
+            f.seek(data_offset)
+            before = f.read(512)
+            assert before[71:82] == label.encode().ljust(11)
         cmd(disk, "probe", f"formatted {data_start} {n}")
         cmd(disk, "finish", f"ready {data_start} {n}")
         cmd(disk, "activate", rc=1)
@@ -93,8 +98,10 @@ with tempfile.TemporaryDirectory() as work:
         assert got == sentinel.read_bytes()
         with disk.open("rb") as f:
             final = f.read(512)
+            f.seek(data_offset)
+            assert f.read(512) == before
         assert [i for i in range(512) if final[i] != staged[i]] == [482]
-        print(f"PASS: {size // 1_000_000_000} GB, stock FAT32, reboot-safe states and existing file")
+        print(f"PASS: {size // 1_000_000_000} GB, {label} FAT32, label and 5243007 bytes preserved")
         disk.unlink()
         fat.unlink()
 

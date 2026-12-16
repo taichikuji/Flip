@@ -194,6 +194,6 @@ int main(int argc, char **argv)
     if ((argc == 2 && run(argv[1], "/dev/mmcblk0", false)) ||
         (fixture && run(argv[2], argv[3], true)))
         return 0;
-    fputs("FLIPDATA: unexpected layout or volume; no setup performed\n", stderr);
+    fputs("DATA: unexpected layout or volume; no setup performed\n", stderr);
     return 1;
 }

@@ -38,7 +38,7 @@ fi
 
 # Fail before downloading or compiling if the host blocks user namespaces.
 unshare --map-root-user true || {
-    echo 'FLIPROOT requires unprivileged user namespaces for mkfs.btrfs.' >&2
+    echo 'SYSTEM requires unprivileged user namespaces for mkfs.btrfs.' >&2
     exit 2
 }
 

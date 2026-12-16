@@ -451,7 +451,7 @@ int main(int argc, char **argv)
                 } else {
                     draw_usb(usb_choice, "WORKING");
                     usb_status = system(commands[usb_choice]) == 0
-                        ? ready[usb_choice] : "FAILED CHECK FLIPUSB LOG";
+                        ? ready[usb_choice] : "FAILED CHECK USB LOG";
                 }
             } else {
                 continue;

@@ -111,7 +111,7 @@ if [ "$1" = blank ]; then
     else
         show_setup format "Formatting DATA. Keep the V90 switched on."
     fi
-    report "formatting new FLIPDATA; do not switch off"
+    report "formatting new DATA; do not switch off"
     /sbin/mkfs.fat -F 32 -n DATA "$disk" >/dev/null || {
         report "format failed; stopped"
         cycle_power retry
@@ -135,7 +135,7 @@ mount -t vfat -o rw,nosuid,nodev,noexec,gid=1001,dmask=0002,fmask=0113 "$disk" "
 : > /run/flip-data.mounted
 if [ "$1" != ready ]; then
     mkdir -p "$target/Music" "$target/ROMs" "$target/Apps" || {
-        report "could not create FLIPDATA folders"
+        report "could not create DATA folders"
         cycle_power retry
     }
     sync || { report "folder sync failed"; cycle_power retry; }
