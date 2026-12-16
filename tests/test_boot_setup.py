@@ -49,7 +49,7 @@ esac
 '''),
         "/run/flip-data.mounted": root / "mounted",
         "/bin/reboot": executable("reboot", 'echo unexpected-reboot >> actions\n'),
-        "/sbin/mkfs.fat": executable("mkfs", 'echo mkfs >> actions; [ "$FAIL_FORMAT" != 1 ] && touch formatted\n'),
+        "/sbin/mkfs.fat": executable("mkfs", '[ "$*" = "-F 32 -n DATA $PWD/disk" ] || exit 1; echo mkfs >> actions; [ "$FAIL_FORMAT" != 1 ] && touch formatted\n'),
     }
     script = (ROOT / "rootfs/etc/flip-data").read_text()
     for old in sorted(paths, key=len, reverse=True):

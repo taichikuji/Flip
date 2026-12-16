@@ -197,3 +197,11 @@ full-image bootstrap unless a safe migration from dev20 is verified.
   commands without root, and return cleanly to Apps.
 - [ ] On the V90, type and run a command, check non-root identity, try Shift,
   Backspace and Enter, and confirm exiting releases the screen and controls.
+
+## USB and volume labels
+
+- [ ] Verify on the V90 that USB Tools → File Transfer exposes the real **DATA**
+  volume over MTP. Upload a file larger than 4 MiB, turn USB off, reboot and
+  verify its checksum. Also verify switching back to Serial Console.
+- [ ] Verify new cards use **BOOT**, **SYSTEM** and **DATA**, and older cards
+  remain readable without renaming or formatting.

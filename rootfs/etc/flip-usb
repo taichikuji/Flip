@@ -4,7 +4,7 @@ set -u
 requested=${1:-}
 case "$requested" in serial|files|off|log) ;; *) exit 2 ;; esac
 control=/sys/devices/platform/soc/1c13000.usb/musb-hdrc.1.auto/mode
-staging=/run/flip-transfer
+data=/run/flip-data
 ffs=/dev/ffs-mtp
 pidfile=/run/flip-usb.pid
 mtp_mount=/run/flip-usb.ffs
@@ -49,6 +49,8 @@ stop_usb() {
     if [ -f "$mtp_mount" ]; then
         umount "$ffs" || return 1
         busybox rm -f "$mtp_mount"
+        # Finish pending card writes before switching USB modes or powering off.
+        sync || return 1
     fi
     for module in g_serial g_ffs; do
         [ ! -d "/sys/module/$module" ] || modprobe -r "$module" || return 1
@@ -73,17 +75,18 @@ activate() {
         printf '%s\n' "$!" > "$pidfile"
         ;;
       files)
-        mkdir -p "$staging" "$ffs" || return 1
-        if [ ! -f /run/flip-usb.staging ]; then
-            # This bounded mount never includes card files.
-            mount -t tmpfs -o size=4m,mode=0700 tmpfs "$staging" || return 1
-            : > /run/flip-usb.staging
-            printf 'Flip USB test. Files here disappear on reboot.\n' > "$staging/FLIPTEST.TXT" || return 1
-        fi
-        modprobe g_ffs idVendor=0x1d6b idProduct=0x0100 iManufacturer=Flip iProduct=Flip-File-Transfer functions=mtp || return 1
-        mount -t functionfs mtp "$ffs" || return 1
+        # Do not advertise an empty directory when the data volume failed to mount.
+        [ -f "$data.mounted" ] && busybox awk -v target="$data" '
+            $1 == "/dev/mmcblk0p3" && $2 == target && $3 == "vfat" && $4 ~ /^rw(,|$)/ { found=1 }
+            END { exit !found }
+        ' /proc/mounts || { echo "SD data partition is not mounted read-write"; return 1; }
+        mkdir -p "$ffs" || return 1
+        modprobe g_ffs idVendor=0x1d6b idProduct=0x0100 iManufacturer=Flip iProduct=File-Transfer functions=mtp || return 1
+        # The responder uses the same unprivileged data group as Flip Music.
+        mount -t functionfs -o uid=1003,gid=1001,rmode=0500,fmode=0600 mtp "$ffs" || return 1
         : > "$mtp_mount"
-        /usr/sbin/umtprd </dev/null >/run/flip-mtp.log 2>&1 &
+        busybox start-stop-daemon -S -c transfer:data -x /usr/sbin/umtprd -a /bin/busybox -- \
+            setpriv --nnp /usr/sbin/umtprd </dev/null >/run/flip-mtp.log 2>&1 &
         pid=$!
         printf '%s\n' "$pid" > "$pidfile"
         tries=0

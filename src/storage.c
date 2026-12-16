@@ -50,7 +50,8 @@ static bool flip_fat(const unsigned char *s, uint32_t length)
     return recognizable(s) && s[11] == 0 && s[12] == 2 &&
            s[17] == 0 && s[18] == 0 && s[22] == 0 && s[23] == 0 &&
            usable >= MIN_DATA - 2048 && usable <= length && length - usable < 2048 &&
-           !memcmp(s + 71, "FLIPDATA   ", 11) &&
+           (!memcmp(s + 71, "DATA       ", 11) ||
+            !memcmp(s + 71, "FLIPDATA   ", 11)) &&
            !memcmp(s + 82, "FAT32   ", 8);
 }
 

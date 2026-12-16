@@ -20,12 +20,12 @@ Hold wins over tap. Only seek actions repeat, and releasing a hold
 never triggers the tap. The mapper allows any listed action or None in
 each slot. Previously saved mappings are preserved. The editor uses the D-pad and A to change a selection; X
 restores defaults to the current draft. B saves changes atomically
-to FLIPDATA on the way back. An unchanged map isn't written. If saving
+to DATA on the way back. An unchanged map isn't written. If saving
 fails, B retries, and Start goes back without applying the draft.
 
 ## Use
 
-1. After FLIPDATA is set up, put MP3s under `Music/`. Albums are folders
+1. After DATA is set up, put MP3s under `Music/`. Albums are folders
    directly inside Music, with tracks sorted by filename (use 01, 02, etc.).
    The first version scans up to 256 tracks and 64 album slots.
 2. Open **Apps → Music**. Use **Up/Down** for tracks. **Left/Right**
@@ -42,7 +42,7 @@ fails, B retries, and Start goes back without applying the draft.
 
 The decoder handles MP3 at the source rate and uses the existing ALSA
 library. The Music process drops to UID/GID 1001 before opening any music
-file. Only this app's group is granted audio playback and FLIPDATA write
+file. Only this app's group is granted audio playback and DATA write
 access alongside root. User scripts still run as UID/GID 1000, and the
 data partition stays noexec. The player runs only when opened.
 

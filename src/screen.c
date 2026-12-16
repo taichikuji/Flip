@@ -193,7 +193,7 @@ static void render_usb(unsigned selected, const char *status)
 {
     frame("USB TOOLS");
     row(62, 32, "SERIAL CONSOLE", selected == 0);
-    row(102, 32, "TEMPORARY FILES", selected == 1);
+    row(102, 32, "FILE TRANSFER", selected == 1);
     row(142, 32, "USB OFF", selected == 2);
     row(182, 32, "SAVE USB LOG", selected == 3);
     text(18, 44, status, 1, WHITE);
@@ -208,7 +208,7 @@ static void render_theme(unsigned selected, unsigned saved, bool save_failed)
     snprintf(position, sizeof(position), "%u OF %u", selected + 1, theme_count);
     text(306 - strlen(position) * 6, 19, position, 1, WHITE);
     if (save_failed)
-        text(18, 44, "NOT SAVED  CHECK FLIPDATA", 1, WHITE);
+        text(18, 44, "NOT SAVED  CHECK DATA", 1, WHITE);
     const unsigned start = selected - selected % THEME_ROWS;
     for (unsigned i = start; i < start + THEME_ROWS && i < theme_count; ++i) {
         const unsigned y = 59 + (i - start) * 30;
@@ -622,11 +622,11 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
         return;
     }
     if (view == APPS_ADD) {
-        text(16, 52, "1  SHUT DOWN AND MOVE THE CARD TO YOUR PC", 1, WHITE);
-        text(16, 77, "2  OPEN FLIPDATA/APPS. COPY EITHER:", 1, WHITE);
+        text(16, 52, "1  USE USB FILE TRANSFER OR A CARD READER", 1, WHITE);
+        text(16, 77, "2  OPEN DATA/APPS. COPY EITHER:", 1, WHITE);
         text(28, 97, "A MIYOOCFW MUSL .IPK OR .SH SCRIPT", 1, CITRUS);
         text(28, 113, "OR A FOLDER WITH LAUNCH.SH INSIDE", 1, CITRUS);
-        text(16, 140, "3  EJECT THE CARD AND BOOT FLIP", 1, WHITE);
+        text(16, 140, "3  FINISH TRANSFER AND GO TO APPS", 1, WHITE);
         text(16, 165, "4  APPS   A TO RUN", 1, WHITE);
         text(16, 194, "ONLY RUN APPS YOU TRUST", 1, CITRUS);
         footer("B BACK", NULL, NULL);
@@ -634,7 +634,7 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
     }
     if (!count) {
         text(16, 87, "NO APPS YET", 2, WHITE);
-        text(16, 117, "COPY AN APP TO FLIPDATA/APPS", 1, CITRUS);
+        text(16, 117, "COPY AN APP TO DATA/APPS", 1, CITRUS);
         if (status)
             text(16, 193, status, 1, WHITE);
         footer("A ADD APPS", "B BACK", "Y REFRESH");
@@ -686,9 +686,9 @@ static void render_guide(unsigned page)
         {"D-PAD   MOVE IN MENUS", "A   OPEN    B   GO BACK",
          "SELECT   APP OPTIONS    X   ADD APPS", "START   POWER MENU ON HOME",
          "CENTER   SCREEN ON/OFF"},
-        {"MP3 FILES GO IN FLIPDATA/MUSIC", "COPY .IPK .SH OR FOLDERS TO FLIPDATA/APPS",
-         "SHUT DOWN AND SWITCH OFF FIRST", "USE A CARD READER TO COPY FILES",
-         "USB ONLY SHARES TEMPORARY FILES"},
+        {"MP3 FILES GO IN DATA/MUSIC", "COPY .IPK .SH OR FOLDERS TO DATA/APPS",
+         "USE USB MTP OR A CARD READER", "SHUT DOWN BEFORE REMOVING THE SD CARD",
+         "USB FILE TRANSFER USES MTP"},
     };
     for (unsigned i = 0; i < 5; ++i)
         text(16, 81 + i * 23, tips[page != 0][i], 1, WHITE);
@@ -794,8 +794,8 @@ bool screen_welcome(unsigned page)
 static void render_setup(enum setup_stage stage)
 {
     static const char *const headline[] = {
-        "ADDING SPACE FOR FILES", "FORMATTING FLIPDATA",
-        "FORMATTING FLIPDATA", "SD CARD READY",
+        "ADDING SPACE FOR FILES", "FORMATTING DATA",
+        "FORMATTING DATA", "SD CARD READY",
         "ONE STEP LEFT", "SETUP DID NOT FINISH", "SD CARD STILL BUSY",
     };
     static const char *const detail[] = {

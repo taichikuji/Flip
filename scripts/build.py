@@ -124,7 +124,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     boot = work / "boot.fat"
     with boot.open("wb") as stream:
         stream.truncate(BOOT_SECTORS * SECTOR)
-    run("mformat", "-i", boot, "-T", str(BOOT_SECTORS), "-v", "FLIPBOOT", "::")
+    run("mformat", "-i", boot, "-T", str(BOOT_SECTORS), "-v", "BOOT", "::")
     run("mcopy", "-i", stock_boot, "::suniv-f1c100s-miyoo.dtb", work)
     configure_backlight(kernel / "obj/scripts/dtc/dtc", work / "suniv-f1c100s-miyoo.dtb")
     run("mcopy", "-i", boot, work / "suniv-f1c100s-miyoo.dtb", "::")
@@ -209,7 +209,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     # every inode without chowning the staging tree or changing FLIPDATA.
     run("unshare", "--map-root-user", "mkfs.btrfs", "-q", "-K", "-O",
         "^block-group-tree", "--rootdir", root,
-        "-L", "FLIPROOT", data)
+        "-L", "SYSTEM", data)
     run("btrfs", "check", "--readonly", data)
 
     sectors = data.stat().st_size // SECTOR

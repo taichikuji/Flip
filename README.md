@@ -4,7 +4,7 @@ Flip is a music-first operating system in development for the original Powkiddy 
 
 **Hardware verified:** Flip boots, renders, restarts and shuts down on the original V90. The Flip splash displays and the audio test is audible, though high software gain can buzz. Dev7's opt-in [USB serial console](docs/USB.md) works on a Mac via USB-A to USB-C; C-to-C did not enumerate on the tested device.
 
-**Development:** In Apps, use L1/R1 to jump by initial and Up/Down to scroll help or output. In Music, use Left/Right to choose an album before pressing A. Copy files to FLIPDATA with a card reader. USB shares temporary files only.
+**Development:** In Apps, use L1/R1 to jump by initial and Up/Down to scroll help or output. In Music, use Left/Right to choose an album before pressing A. Copy files to the data partition with a card reader or **USB Tools → File Transfer** (MTP).
 
 **Dev15:** FLIP stays on Home. Menus use compact headers and a single row of button hints; the music library shows five tracks at once. The source tree separates code, tests, and docs; builds write to dist/ by default.
 
@@ -12,14 +12,14 @@ Flip is a music-first operating system in development for the original Powkiddy 
 
 **Dev13:** Rebuilds Linux 5.15.141 with user and group support for safe app launches. Home is Settings, Apps, Games; brightness lives under Settings → Display. The new image needs a full reflash so the kernel and modules stay matched.
 
-**Dev12:** [Flip Music](docs/MUSIC.md) is the first bundled app. Copy local MP3s to FLIPDATA/Music, then choose Apps → Music. Browse folders as albums, pause/resume, seek, shuffle, and configure the shoulder buttons. This build retains the Linux 5.15.141-miyoo boot stack. Local MP3 playback and the software volume hotkey were confirmed on an original V90 running dev13. Closed-lid playback remains unverified.
+**Dev12:** [Flip Music](docs/MUSIC.md) is the first bundled app. Copy local MP3s to DATA/Music, then choose Apps → Music. Browse folders as albums, pause/resume, seek, shuffle, and configure the shoulder buttons. This build retains the Linux 5.15.141-miyoo boot stack. Local MP3 playback and the software volume hotkey were confirmed on an original V90 running dev13. Closed-lid playback remains unverified.
 
 Build it on Linux with `./build.sh`. The script provisions its own tools without sudo and cleans up by default. See [build and test instructions](docs/BUILD.md) and [upstream sources](docs/UPSTREAM.md).
 
 ## Getting started
 
 New to Flip? See the [first-boot and launcher guide](docs/GETTING-STARTED.md).
-Copy a supported MiyooCFW musl `.ipk` or a `.sh` shortcut to `FLIPDATA/Apps` and open **Apps** on the
+Copy a supported MiyooCFW musl `.ipk` or a `.sh` shortcut to `DATA/Apps` and open **Apps** on the
 V90. **X** shows the instructions on the device. See the [Apps guide and
 example](docs/LAUNCHER.md#apps) to set a title, description or icon.
 

@@ -21,21 +21,40 @@ with tempfile.TemporaryDirectory() as work:
         pos = 446 + idx * 16
         mbr[pos], mbr[pos + 4] = boot, kind
         struct.pack_into("<II", mbr, pos + 8, offset, sectors)
-    fat[12], fat[71:82], fat[82:90], fat[510:512] = 2, b"FLIPDATA   ", b"FAT32   ", b"\x55\xaa"
+    fat[12], fat[82:90], fat[510:512] = 2, b"FAT32   ", b"\x55\xaa"
     struct.pack_into("<I", fat, 32, length)
-    with image.open("wb") as file:
-        file.write(mbr)
-        file.seek(start * 512)
-        file.write(fat)
-        file.truncate(total * 512)
-
     env = {**os.environ, "FLIP_TEST_IMAGE": str(image)}
-    for action, state in (("probe", "formatted"), ("finish", "ready")):
-        result = subprocess.check_output([allocator, action], env=env, text=True)
-        assert result.strip() == f"{state} {start} {length}", (action, result)
-    with image.open("rb") as file:
-        mbr[482] = 0x0c
-        assert file.read(512) == mbr
-        file.seek(start * 512)
-        assert file.read(512) == fat
-    print("PASS: stale disk cache does not block post-format verification or finalization")
+
+    def seed(partition_type, label):
+        mbr[482], fat[71:82] = partition_type, label
+        with image.open("wb") as file:
+            file.write(mbr)
+            file.seek(start * 512)
+            file.write(fat)
+            file.truncate(total * 512)
+
+    def verify_unchanged(expected_type):
+        with image.open("rb") as file:
+            mbr[482] = expected_type
+            assert file.read(512) == mbr
+            file.seek(start * 512)
+            assert file.read(512) == fat
+
+    for label in (b"DATA       ", b"FLIPDATA   "):
+        seed(0xda, label)
+        for action, state in (("probe", "formatted"), ("finish", "ready")):
+            result = subprocess.check_output([allocator, action], env=env, text=True)
+            assert result.strip() == f"{state} {start} {length}", (label, action, result)
+        verify_unchanged(0x0c)
+        for action in ("probe", "prepare", "finish"):
+            result = subprocess.check_output([allocator, action], env=env, text=True)
+            assert result.strip() == f"ready {start} {length}", (label, action, result)
+        verify_unchanged(0x0c)
+
+    for partition_type in (0xDA, 0x0C):
+        seed(partition_type, b"MYDATA     ")
+        for action in ("probe", "prepare", "finish"):
+            result = subprocess.run([allocator, action], env=env, capture_output=True)
+            assert result.returncode == 1, (partition_type, action, result)
+        verify_unchanged(partition_type)
+    print("PASS: DATA and legacy FLIPDATA survive finalization; other labels are untouched")

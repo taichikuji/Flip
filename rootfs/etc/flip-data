@@ -107,12 +107,12 @@ fi
 
 if [ "$1" = blank ]; then
     if "$cycle_after_setup"; then
-        show_setup finalize "Formatting FLIPDATA. Keep the V90 switched on."
+        show_setup finalize "Formatting DATA. Keep the V90 switched on."
     else
-        show_setup format "Formatting FLIPDATA. Keep the V90 switched on."
+        show_setup format "Formatting DATA. Keep the V90 switched on."
     fi
     report "formatting new FLIPDATA; do not switch off"
-    /sbin/mkfs.fat -F 32 -n FLIPDATA "$disk" >/dev/null || {
+    /sbin/mkfs.fat -F 32 -n DATA "$disk" >/dev/null || {
         report "format failed; stopped"
         cycle_power retry
     }

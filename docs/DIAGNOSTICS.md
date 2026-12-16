@@ -2,7 +2,7 @@
 
 ## First-boot checkpoints
 
-Read `FLIPBOOT.TXT` and `FLIPDMESG.TXT` on FLIPBOOT before booting again.
+Read `FLIPBOOT.TXT` and `FLIPDMESG.TXT` on **BOOT** (older cards: **FLIPBOOT**) before booting again.
 The next boot starts a fresh log. Setup failures that reach the safe power-cycle
 screen also save `FLIPFAIL.TXT` and `FLIPFAIL-DMESG.TXT`, which survive a
 successful retry. Each checkpoint uses a synchronous FAT mount. A missing line
@@ -71,7 +71,7 @@ Whether the bad environment file caused the stall is unconfirmed. The Linux root
    Mac for a new serial port if convenient. If you have the USB shell, run
    `poweroff` there and wait for Linux to halt. Otherwise, switch OFF once the
    test has settled. Use the physical OFF switch before removing the card.
-3. On the Mac, open the FAT volume named `FLIPBOOT` and look for these files:
+3. On the Mac, open the FAT volume named `BOOT` (or `FLIPBOOT` on older cards) and look for these files:
 
    - `FLIPBOOT.TXT`: last startup checkpoint. If present, Linux mounted the
      root filesystem and ran Flip's startup code.

@@ -1,4 +1,4 @@
-/* FLIPDATA stays noexec; a selected script is read by an unprivileged shell. */
+/* DATA stays noexec; a selected script is read by an unprivileged shell. */
 #include "apps.h"
 
 #include <dirent.h>
@@ -235,7 +235,7 @@ void app_manual(int folder, const struct app_entry *app, char out[APP_DETAIL])
 {
     strcpy(out, app->description);
     if (!app->filename[0]) {
-        strcpy(out, "Copy MP3s to FLIPDATA/Music. The shoulder buttons control playback. Open Music settings to remap them.");
+        strcpy(out, "Copy MP3s to DATA/Music. The shoulder buttons control playback. Open Music settings to remap them.");
         return;
     }
     int fd;

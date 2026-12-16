@@ -1,4 +1,4 @@
-# Dev7 USB bring-up
+# USB on Flip
 
 Original Powkiddy V90 only. USB starts off. Use a known data cable and keep the
 same Mac port and cable while comparing modes. The on-screen message means the
@@ -11,14 +11,16 @@ gadget started on Flip, not that it connected to the Mac.
    `screen /dev/cu.usbmodem… 115200`, press Return, and try `uname -a`.
    Exit screen with Ctrl-A, then K. If you reconnect the cable, select Serial
    Console again if the initial shell does not return.
-3. On Flip select **Temporary files**. The serial port should disconnect; a new
-   USB device should appear. This is **MTP**, not a Finder drive. If you already
-   have an MTP client, copy out `FLIPTEST.TXT` and copy a small file back.
-   The 4 MiB test volume is in RAM; it is erased on reboot and is never the SD
-   card. Switch back to **Serial Console** to list `/run/flip-transfer` if desired.
+3. On Flip select **File Transfer**. The serial port disconnects. Open the
+   device in an MTP client and browse **DATA**, the actual SD card data volume.
+   This is MTP, not a Finder drive. Copy files to **Music**, **ROMs** or **Apps**;
+   they remain on the card when USB is turned off or Flip restarts.
+   File Transfer grants read/write access to DATA to the connected computer.
+   Use a trusted host, and finish your transfers before choosing **USB Off**
+   or shutting down.
 4. Choose **USB Off** to close access. If either mode fails to appear on the
    Mac, choose **Save USB Log** while the cable is still connected and before
-   changing modes. After a clean shutdown, `FLIPUSB.TXT` is on **FLIPBOOT**.
+   changing modes. After a clean shutdown, `FLIPUSB.TXT` is on **BOOT** (older cards: **FLIPBOOT**).
    It records the MUSB role, UDC state and whether a gadget-side tty exists.
    A gadget-side tty is not proof of host enumeration.
 

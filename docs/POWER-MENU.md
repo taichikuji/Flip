@@ -20,8 +20,8 @@ The original MiyooCFW system and applications are not copied.
 5. On builds with the shutdown completion signal, select **Shut down** and
    confirm. Wait for the screen to go dark (or say **Safe to switch off**),
    then move the physical switch to **OFF**. Flip shows this only after
-   FLIPDATA is unmounted and disk writes are synced. If it reports that
-   FLIPDATA was not unmounted, don't treat that as a safe-to-remove signal.
+   DATA is unmounted and disk writes are synced. If it reports that
+   DATA was not unmounted, don't treat that as a safe-to-remove signal.
    On dev3 through dev13 the old menu used a fixed five-second prompt.
 
 If the graphical menu does not appear, tell us the last thing on the screen

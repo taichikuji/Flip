@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as work:
             f.truncate(n * sector)
         subprocess.run(
             [qemu, "-L", root, "-cpu", "arm926", root / "sbin/mkfs.fat",
-             "-I", "-F", "32", "-n", "FLIPDATA", "-h", str(data_start), fat], check=True,
+             "-I", "-F", "32", "-n", "DATA", "-h", str(data_start), fat], check=True,
         )
         sparse_copy(fat, disk, data_offset)
         fs = f"{disk}@@{data_offset}"

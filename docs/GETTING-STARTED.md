@@ -5,8 +5,9 @@
 Flash the image to a spare or backed-up microSD card: flashing erases it.
 Follow the setup on the V90. When the screen says it is safe, move the
 power switch **OFF**, then **ON**. Flip uses the card's free space for
-**FLIPDATA**, the volume you can open on your computer. Leave **FLIPBOOT**
-and the Linux system partition alone. See [storage setup](STORAGE.md).
+**DATA**, the volume you can open on your computer. Leave **BOOT**
+and **SYSTEM** alone. Existing cards keep their original names
+(**FLIPDATA**, **FLIPBOOT**, **FLIPROOT**). See [storage setup](STORAGE.md).
 
 ## 2. Find your way
 
@@ -25,7 +26,7 @@ the screen off and back on; it doesn't shut down Flip.
 
 First use **Settings → Shut down**. When the display turns off after the
 shutdown, move the physical switch to **OFF**. Put the microSD card in
-your computer and open **FLIPDATA**:
+your computer and open **DATA** (or **FLIPDATA** on an existing card):
 
 - Put MP3s in **Music**. On the V90, open **Apps → Music** to play them.
 - Put a trusted `.sh` shortcut or an entire folder with a `launch.sh` in **Apps**.

@@ -30,10 +30,10 @@ Open **Settings → Theme**. **Up/Down** previews a palette immediately,
 is the default; the other 27 palettes are Flip takes on the supplied swatches,
 adjusted for the handheld display.
 
-A selection is saved as a theme ID in `FLIPDATA/.flip-theme` and applies
+A selection is saved as a theme ID in `DATA/.flip-theme` and applies
 to Home, Display, Apps, Settings, USB, and power screens. Missing or
 unrecognized settings use Flip Original. The first-boot welcome still uses
-Flip Original before FLIPDATA is available. Flashing erases the card.
+Flip Original before DATA is available. Flashing erases the card.
 
 ## Apps
 
@@ -47,7 +47,7 @@ grouping consecutive digits. Favorites and built-in Music stay separate.
 
 Press **Select** for **Help**, to pin an app as a **Favorite**, or to revisit
 **Last Output** for the most recent run. Favorites appear first; Flip remembers
-your selection by filename in `FLIPDATA/Apps/.flip-apps`, but still boots to Home.
+your selection by filename in `DATA/Apps/.flip-apps`, but still boots to Home.
 In Help and Last Output, **Up/Down** scroll through long text. Help opens
 at the beginning and output at the last visible lines of the captured log.
 **Settings → Help** has a quick guide to controls and moving files.
@@ -55,8 +55,8 @@ at the beginning and output at the last visible lines of the captured log.
 ### Add an app
 
 1. Shut down Flip, wait for the display to go dark and switch the V90 off.
-   Use a card reader to open **FLIPDATA → Apps** on your computer.
-   **USB tools → Temporary files** only shares a RAM disk.
+   Use a card reader to open **DATA → Apps** on your computer.
+   Or use **USB Tools → File Transfer** and open **DATA → Apps** in an MTP client.
 2. Copy an original supported `.ipk` as downloaded, a single `.sh` file (try [Hello-Flip.sh](examples/Hello-Flip.sh))
    or an entire folder that contains `launch.sh` (try
    [Hello Folder](examples/Hello%20Folder)). Extract ZIP files on your computer
@@ -68,13 +68,13 @@ No installer, second file, or executable bit is needed for a plain `.sh`.
 Use a folder when the script needs other files:
 
 ```text
-FLIPDATA/Apps/Hello Folder/
+DATA/Apps/Hello Folder/
   launch.sh     # required, at the top level
   message.txt   # any private resources your app needs
   help.txt      # optional, read by Flip
 ```
 
-Folder apps start in their folder; loose scripts start in **FLIPDATA/Apps**.
+Folder apps start in their folder; loose scripts start in **DATA/Apps**.
 The menu lists up to 32 SD apps plus Music. To remove an app, delete its
 package, script or folder from **Apps** on your computer.
 
@@ -82,10 +82,10 @@ package, script or folder from **Apps** on your computer.
 
 Copy the original [GMU musl m1](https://github.com/Apaczer/gmu/releases/download/v0.10.2-rc1-m1/gmu-miyoo-m1_musl.ipk)
 or [Pixel Reader musl](https://github.com/Apaczer/pixel-reader/releases/download/rev1.1/reader_musl.ipk)
-to `FLIPDATA/Apps/`. Both were tested under ARM user-mode QEMU. The V90
+to `DATA/Apps/`. Both were tested under ARM user-mode QEMU. The V90
 runs the ARM program natively. Choose the filename in Apps and press **A**.
 Put music in **Music**. If you use Pixel Reader, you can create **Books** on
-FLIPDATA for text files and EPUBs; Flip does not create it automatically. In
+DATA for text files and EPUBs; Flip does not create it automatically. In
 GMU, dismiss the initial help with **A**. Press the center button to leave
 either app.
 Settings, playlists and reading positions in the temporary workspace disappear
@@ -102,7 +102,7 @@ simple literal arguments. For a `.sh` target it can read a matching
 hooks. Shell syntax, selector substitutions, static binaries, uClibc and
 direct physical memory access are unsupported.
 
-Flip leaves FLIPDATA mounted noexec. A fresh workspace holds the extracted
+Flip leaves DATA mounted noexec. A fresh workspace holds the extracted
 files. The importer and app run as UID/GID 1002 with no supplementary groups
 and no new privileges. Screen, keyboard, keypad and playback access lasts
 for the session. If the app fails to open the framebuffer within 12 seconds
@@ -132,13 +132,13 @@ as display labels, not as commands; unknown comments do nothing. Add a short
 
 ### If the app doesn't show or run
 
-- Check **FLIPDATA/Apps** and check the extension. Use `.ipk` or `.sh` for
+- Check **DATA/Apps** and check the extension. Use `.ipk` or `.sh` for
   loose files. A ZIP must be extracted first. Return to Home and reopen Apps
   after changing the folder, or press **Y** to refresh.
 - If an app fails, Flip shows its exit code or signal and a short tail of its
   output. Output is held in RAM only. Use POSIX `sh`, not Bash-only commands.
   The script itself is stdin, not an interactive console. Apps don't run as
-  root and can't write to FLIPDATA. Use `/tmp` for temporary output.
+  root and can't write to DATA. Use `/tmp` for temporary output.
 - Flip runs only regular files you explicitly select. It does not interpret
   `root=true` or `debug=true` and does not run arbitrary binaries from the card.
   This is not a full sandbox: only run shortcuts you trust.
@@ -153,7 +153,7 @@ logic. Actual panel backlight, charging status, and SD boot require a V90.
 
 ## Privileged debugging
 
-Shell shortcuts under FLIPDATA run as UID/GID 1000. Editable SD card
+Shell shortcuts under DATA run as UID/GID 1000. Editable SD card
 files cannot request root, including with `debug=true` or `root=true`.
 Music drops to UID/GID 1001 before opening the media library; it aborts
 if it cannot drop privileges. Use the explicitly enabled [USB serial

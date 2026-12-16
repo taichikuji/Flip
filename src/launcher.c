@@ -388,7 +388,7 @@ int main(int argc, char **argv)
                     apps.view = APPS_ADD;
                 } else if (key == KEY_SPACE) { // Physical Y refreshes even the empty list.
                     refresh_apps(&apps, app_path, music_available);
-                    apps.notice = apps.folder < 0 ? "FLIPDATA/APPS UNAVAILABLE" : "LIST REFRESHED";
+                    apps.notice = apps.folder < 0 ? "DATA/APPS UNAVAILABLE" : "LIST REFRESHED";
                     if (preview)
                         puts("apps refreshed");
                 } else if (apps.count && key == KEY_ESC) { // Physical Select.

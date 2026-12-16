@@ -66,8 +66,8 @@ static void draw_guide(unsigned page, bool preview)
         printf("guide %u\n", page + 1);
     else if (!screen_guide(page)) {
         printf("\033[2J\033[H\n  Quick guide (%u/2)\n", page + 1);
-        puts(page ? "  Copy MP3s to FLIPDATA/Music and scripts or app folders to FLIPDATA/Apps.\n"
-                    "  Shut down, switch off and use a card reader. USB only shares temporary files."
+        puts(page ? "  Copy MP3s to DATA/Music and scripts or app folders to DATA/Apps.\n"
+                    "  Shut down, switch off and use a card reader. Or use USB File Transfer (MTP)."
                   : "  D-pad moves, A opens, B goes back.\n"
                     "  Select opens app options. X shows how to add apps.");
         puts("  Left/Right Page   B Back");
@@ -82,7 +82,7 @@ static void draw_usb(unsigned selected, const char *status)
     if (screen_usb(selected, status))
         return;
     printf("\033[2J\033[H\n  FLIP\n  USB tools\n  %s\n", status);
-    static const char *const labels[] = {"Serial console", "Temporary files", "USB off", "Save USB log"};
+    static const char *const labels[] = {"Serial console", "File transfer", "USB off", "Save USB log"};
     for (unsigned i = 0; i < USB_COUNT; ++i)
         printf("  %s %s\n", i == selected ? ">" : " ", labels[i]);
     puts("  A Select   B Back   Up/Down Move");
@@ -95,7 +95,7 @@ static void draw_theme(unsigned candidate, unsigned saved, bool failed, bool pre
         printf("theme preview %s\n", themes[candidate].id);
     } else if (!screen_theme(candidate, saved, failed)) {
         printf("\033[2J\033[H\n  FLIP\n  Theme: %s\n%s\n  A Apply   B Back\n",
-               themes[candidate].label, failed ? "  Not saved. Check FLIPDATA." : "");
+               themes[candidate].label, failed ? "  Not saved. Check DATA." : "");
         fflush(stdout);
     }
 }
@@ -195,7 +195,7 @@ int main(int argc, char **argv)
     }
 
     if (argc == 2 && !strcmp(argv[1], "--init-audio")) {
-        // PID 1 calls this once, after FLIPDATA has been mounted if available.
+        // PID 1 calls this once, after DATA has been mounted if available.
         if (!sound_apply(sound_saved())) {
             int log = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
             if (log >= 0) {
@@ -349,7 +349,7 @@ int main(int argc, char **argv)
                             printf("volume %d\n", volume);
                         else
                             draw_sound(volume, sound_save(volume)
-                                ? "USE WHEEL FOR EVERYDAY VOLUME" : "NOT SAVED  CHECK FLIPDATA");
+                                ? "USE WHEEL FOR EVERYDAY VOLUME" : "NOT SAVED  CHECK DATA");
                     } else {
                         volume = sound_level();
                         draw_sound(volume, "MIXER CHANGE FAILED");
@@ -443,7 +443,7 @@ int main(int argc, char **argv)
                 };
                 static const char *const ready[] = {
                     "SERIAL ON. CHECK COMPUTER",
-                    "MTP 4 MB RAM ONLY. CHECK COMPUTER",
+                    "MTP ON. CHECK COMPUTER",
                     "USB OFF", "LOG SNAPSHOT TAKEN"
                 };
                 if (preview) {

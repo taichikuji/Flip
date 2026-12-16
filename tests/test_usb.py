@@ -5,10 +5,14 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-source = Path(__file__).resolve().parents[1].joinpath("rootfs", "etc/flip-usb").read_text()
+etc = Path(__file__).resolve().parents[1] / "rootfs/etc"
+source = (etc / "flip-usb").read_text()
+assert 'storage "/run/flip-data" "DATA" "rw"' in (etc / "umtprd/umtprd.conf").read_text()
+assert "transfer:x:1003:1001:" in (etc / "passwd").read_text()
+assert "data:x:1001:" in (etc / "group").read_text()
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
-    for name in ("run", "dev", "sys/module", "bin", "etc", "usr/sbin"):
+    for name in ("run", "run/flip-data", "dev", "proc", "sys/module", "bin", "etc", "usr/sbin"):
         (root / name).mkdir(parents=True, exist_ok=True)
     mode = root / "sys/devices/platform/soc/1c13000.usb/musb-hdrc.1.auto/mode"
     mode.parent.mkdir(parents=True)
@@ -36,22 +40,36 @@ fi
 ''')
     executable("bin/mount", '''
 echo "mount $2" >> "$FAKE/trace"
-if [ "$2" = functionfs ]; then touch "${4}/ep0"; fi
+if [ "$2" = functionfs ]; then
+    [ "$4" = uid=1003,gid=1001,rmode=0500,fmode=0600 ]
+    touch "${6}/ep0"
+fi
 ''')
     executable("bin/umount", '''
 echo "unmount" >> "$FAKE/trace"
 rm -f "$1"/ep*
 ''')
     executable("bin/busybox", 'exec "$@"\n')
+    executable("bin/start-stop-daemon", '''
+[ "$1" = -S ] && [ "$2" = -c ] && [ "$3" = transfer:data ]
+[ "$4" = -x ] && [ "$5" = "$FAKE/usr/sbin/umtprd" ] && [ "$6" = -a ]
+[ "$7" = /bin/busybox ] && [ "$8" = -- ] && [ "$9" = setpriv ]
+[ "${10}" = --nnp ]
+shift 10
+exec "$@"
+''')
+    executable("bin/sync", 'echo sync >> "$FAKE/trace"\n')
     executable("bin/getty", 'exec sleep 120\n')
     executable("usr/sbin/umtprd", '''
 [ ! -e "$FAKE/run/fail-mtp" ] || exit 1
+[ -f "$FAKE/run/flip-data/existing.txt" ]
+echo transfer > "$FAKE/run/flip-data/from-pc.txt"
 touch "$FAKE/dev/ffs-mtp/ep1"
 exec sleep 120
 ''')
     executable("etc/flip-checkpoint", 'echo "$1" >> "$FAKE/trace"\n')
 
-    for absolute in ("/run/", "/sys/", "/dev/", "/usr/sbin/umtprd", "/etc/flip-checkpoint"):
+    for absolute in ("/run/", "/sys/", "/dev/", "/proc/", "/usr/sbin/umtprd", "/etc/flip-checkpoint"):
         source = source.replace(absolute, temp + absolute)
     script = root / "switch"
     script.write_text(source)
@@ -72,19 +90,34 @@ exec sleep 120
         assert mode.read_text() == "peripheral\n"
         command("log")
         gadget("g_serial")
+        data = root / "run/flip-data"
+        mounts = root / "proc/mounts"
+        marker = root / "run/flip-data.mounted"
+        (data / "existing.txt").write_text("keep me")
+        command("files", 1)
+        gadget()
+        marker.touch()
+        for source, options in (("tmpfs", "rw"), (f"{temp}/dev/mmcblk0p3", "ro")):
+            mounts.write_text(f"{source} {data} vfat {options},nosuid 0 0\n")
+            command("files", 1)
+            gadget()
+        mounts.write_text(f"{temp}/dev/mmcblk0p3 {data} vfat rw,nosuid 0 0\n")
         command("files")
         gadget("g_ffs")
-        assert "disappear on reboot" in (root / "run/flip-transfer/FLIPTEST.TXT").read_text()
+        assert (data / "existing.txt").read_text() == "keep me"
+        assert not (root / "run/flip-transfer").exists()
         command("serial")
         gadget("g_serial")
         command("off")
         gadget()
+        assert (data / "from-pc.txt").read_text() == "transfer\n"
+        assert "sync" in (root / "trace").read_text().splitlines()
         (root / "run/fail-mtp").touch()
         command("files", 1)
         gadget()
         assert "requested=files result=1" in (root / "run/flip-usb.log").read_text()
         assert "requested=log result=0" in (root / "run/flip-usb.log").read_text()
         assert not (root / "run/flip-usb.pid").exists()
-        print("PASS: serial ↔ MTP, diagnostics, off, and cleanup after failed MTP")
+        print("PASS: SD-backed MTP refuses missing or read-only data, switches modes, and flushes writes")
     finally:
         command("off")
