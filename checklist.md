@@ -203,6 +203,14 @@ adopted on `main`.
 - [ ] Keep Apps and Games inside Flip Launcher. Games owns its catalog and
   launch flow; it may reuse browser code, but must not launch through
   `/etc/flip-explorer --games`.
+- [ ] Make Games a console-first ROM library, not a core picker. Show only
+  systems with at least one recognized ROM under `DATA/ROMs`. For example,
+  `DATA/ROMs/gba/pokemon emerald.gba` appears once as
+  **Games → GBA → Pokémon Emerald**, even when multiple cores support it.
+  Press **A** to launch with the saved/system-default core; do not ask for a
+  core on each launch. In **X → Game options**, show only installed cores
+  compatible with the selected game. If an all-cores view is added, make it
+  a separate opt-in action (e.g. **Select**), never the default Games view.
 - [ ] Show the last cached ROM catalog immediately when available. Build it on
   first use, refresh once DATA is available at launcher startup and after MTP
   releases DATA, and provide a manual **Rescan** action. Do not rescan on every
