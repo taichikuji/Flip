@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as work:
                     if (gbc if color else dmg):
                         bios = "cgb_boot.bin" if color else "dmg_boot.bin"
                         assert bios in run(path, 1)
-                        file = home / "system" / bios
+                        file = data / "BIOS" / bios
                         file.write_bytes(bytes(2304 if color else 256))
                         run(path)
                         file.unlink()

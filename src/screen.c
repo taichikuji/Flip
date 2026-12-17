@@ -725,12 +725,13 @@ void screen_files(const struct file_view *v)
             rect(16, y, 288, 19, i == v->selected ? CITRUS : MUTED);
             const struct file_row *item = &v->rows[i];
             file_text(22, y+6, item->name, 34, color);
+            if (v->systems) continue;
             char size[24] = "DIR";
             if (!item->folder) snprintf(size, sizeof size, "%llu B", (unsigned long long)item->size);
             file_text(298 - 6*strlen(size), y+6, size, 12, color);
         }
         if (!v->count) text(16, 97, v->more ? "RIGHT FOR MORE" :
-                            v->games ? "COPY GB OR GBC FILES TO DATA/ROMS" : "NO VISIBLE FILES", 1, WHITE);
+                            v->games ? "COPY MATCHING FILES TO DATA/ROMS" : "NO VISIBLE FILES", 1, WHITE);
         text(16, 191, v->notice ? v->notice :
              v->games ? "HOME MENU   R1 TWICE QUIT" : "X NEW FILE    Y NEW FOLDER    SELECT RENAME", 1, CITRUS);
         if (v->count) file_text(16, 205, v->rows[v->selected].name, 48, WHITE);

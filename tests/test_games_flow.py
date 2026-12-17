@@ -8,6 +8,11 @@ import tempfile
 root, headers = (Path(arg).resolve() for arg in sys.argv[1:])
 tests = Path(__file__).resolve().parent
 src = tests.parent / "src"
+catalog = root / "usr/share/libretro/systems"
+prefix = ""
+if catalog.exists():
+    ids = [row.split()[0] for row in catalog.read_text().splitlines()]
+    prefix = "D" * ids.index("gearboy") + "A"
 with tempfile.TemporaryDirectory() as work:
     tmp = Path(work)
     data = tmp / "flip-data"
@@ -25,6 +30,7 @@ with tempfile.TemporaryDirectory() as work:
     def build(name, dependencies):
         source = (src / (name+".c")).read_text().replace("/etc/flip-explorer", work+"/gate")
         source = source.replace("/run/flip-data", str(data))
+        source = source.replace("/usr/share/libretro/systems", str(catalog))
         # Already running as an ordinary host user.
         source = source.replace("setgroups(0, NULL) || setgid(1001) || setuid(1004)", "0")
         local = tmp / (name+".c")
@@ -48,7 +54,7 @@ with tempfile.TemporaryDirectory() as work:
     script("gate", gate)
     core = tmp / "gearboy_libretro.so"
     runner = (root / "etc/flip-game").read_text().replace("/run/flip-data", str(data))
-    runner = runner.replace("/usr/lib/libretro/gearboy_libretro.so", str(core))
+    runner = runner.replace("/usr/lib/libretro/", work+"/").replace("/usr/share/libretro/systems", str(catalog))
     runner = runner.replace("/bin/busybox ", "").replace("/etc/retroarch.cfg", work+"/defaults")
     script("runner", runner.replace("/bin/retroarch", work+"/frontend"))
     cfg = (root / "etc/retroarch.cfg").read_text().replace("/run/flip-data", str(data))
@@ -59,7 +65,7 @@ exec qemu-arm -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
 ''')
 
     def launch(error=None, pick="A"):
-        env = dict(os.environ, HOME=str(home), PICK=pick, FIRST_KEYS="LA", RETURN_KEYS="BL" if error else "L",
+        env = dict(os.environ, HOME=str(home), PICK=prefix+pick, FIRST_KEYS="LA", RETURN_KEYS="BL" if error else "L",
                    SDL_VIDEODRIVER="dummy", ALSA_CONFIG_PATH=str(tests / "alsa-null.conf"))
         run = sp.run([tmp / "launcher"], cwd=tmp, env=env, text=True, capture_output=True, timeout=40)
         # EOF on the last synthetic evdev queue terminates the real main loop.

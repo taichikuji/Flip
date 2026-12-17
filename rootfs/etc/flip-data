@@ -134,7 +134,7 @@ mount -t vfat -o rw,nosuid,nodev,noexec,gid=1001,dmask=0002,fmask=0113 "$disk" "
 }
 : > /run/flip-data.mounted
 if [ "$1" != ready ]; then
-    mkdir -p "$target/Music" "$target/ROMs" "$target/Apps" || {
+    mkdir -p "$target/Music" "$target/ROMs" "$target/BIOS" "$target/Apps" || {
         report "could not create DATA folders"
         cycle_power retry
     }
@@ -146,8 +146,8 @@ if [ "$1" != ready ]; then
     report "ready"
 else
     # The next boot can mount directly without formatting or syncing the disk.
-    [ -d "$target/Music" ] && [ -d "$target/ROMs" ] && [ -d "$target/Apps" ] ||
-        mkdir -p "$target/Music" "$target/ROMs" "$target/Apps"
+    [ -d "$target/Music" ] && [ -d "$target/ROMs" ] && [ -d "$target/BIOS" ] && [ -d "$target/Apps" ] ||
+        mkdir -p "$target/Music" "$target/ROMs" "$target/BIOS" "$target/Apps"
 fi
 
 if "$cycle_after_setup"; then

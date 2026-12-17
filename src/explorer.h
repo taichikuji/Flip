@@ -19,7 +19,7 @@ struct file_view {
     struct file_row rows[FILE_ROWS];
     unsigned count, selected;
     const char *folder, *notice;
-    bool more, previous, games;
+    bool more, previous, games, systems;
     const char (*keys)[KEY_COLS + 1];
     unsigned x, y;
     bool dirty, discard, moving;

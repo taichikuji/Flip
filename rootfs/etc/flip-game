@@ -6,20 +6,44 @@ fail() { echo "$1" >&2; exit 1; }
 case "/$1/" in
     *//*|*/.*|*'#'*) fail "Invalid ROM path. Avoid hidden names and #." ;;
 esac
-case "$1" in
-    *.[gG][bB]|*.[gG][bB][cC]) ;;
-    *) fail "Use a GB or GBC file in DATA/ROMs." ;;
-esac
+catalog=/usr/share/libretro/systems
+id=gearboy
+builtin=false
+if [ -f "$catalog" ]; then
+    id=${1%%/*}
+    case "$id" in ""|*[!a-z0-9_]*) fail "Invalid core name." ;; esac
+    formats=
+    while read -r key rest; do
+        if [ "$id" = "$key" ]; then
+            formats=${rest##*"	"}
+            break
+        fi
+    done < "$catalog"
+    [ -n "$formats" ] || fail "Unknown core. Check SYSTEM."
+    set -- "${1#*/}"
+    if [ "$formats" = - ]; then
+        [ "$1" = @ ] || fail "This core takes no ROM."
+        builtin=true
+    fi
+else
+    case "$1" in
+        *.[gG][bB]|*.[gG][bB][cC]) ;;
+        *) fail "Use a GB or GBC file in DATA/ROMs." ;;
+    esac
+fi
 rom=/run/flip-data/ROMs/$1
-core=/usr/lib/libretro/gearboy_libretro.so
-[ -f "$rom" ] && [ -s "$rom" ] || fail "Game missing or empty. Check DATA/ROMs."
-[ -s "$core" ] || fail "Gearboy core missing. Reflash Flip SYSTEM."
+core=/usr/lib/libretro/${id}_libretro.so
+$builtin || { [ -f "$rom" ] && [ -s "$rom" ]; } || fail "Game missing or empty. Check DATA/ROMs."
+[ -s "$core" ] || fail "$id core missing. Reflash Flip SYSTEM."
 [ -x /bin/retroarch ] || fail "RetroArch missing. Reflash Flip SYSTEM."
 
 # Keep the extension and the relative path so duplicate titles cannot share saves.
-saves=$HOME/saves/$1
-states=$HOME/states/$1
-mkdir -p "$saves" "$states" "$HOME/system" || fail "Cannot create RetroArch folders on DATA."
+slot=$1
+[ "$id" = gearboy ] || slot=.cores/$id/$1
+saves=$HOME/saves/$slot
+states=$HOME/states/$slot
+firmware=/run/flip-data/BIOS
+mkdir -p "$saves" "$states" "$firmware" || fail "Cannot create RetroArch folders on DATA."
 cfg=$HOME/retroarch.cfg
 if [ ! -e "$cfg" ]; then
     cat /etc/retroarch.cfg > "$cfg.new" && /bin/busybox mv "$cfg.new" "$cfg" ||
@@ -27,44 +51,54 @@ if [ ! -e "$cfg" ]; then
 fi
 [ -s "$cfg" ] || fail "Check DATA/RetroArch/retroarch.cfg."
 
-# Gearboy defaults to internal boot. Check only explicitly enabled boot ROMs.
-option() {
-    [ -f "$1" ] && /bin/busybox grep -Eq "^$2[[:space:]]*=[[:space:]]*\"$3\"" "$1"
-}
-
-# Match RetroArch 1.16 runloop.c precedence within Flip's config directories.
-dir=$HOME/.retroarch/config/Gearboy
-options=$HOME/retroarch-core-options.cfg
-if [ -f "$dir/Gearboy.opt" ] && ! option "$cfg" global_core_options true; then
-    options=$dir/Gearboy.opt
+# Update only the previous factory path, keeping the rest of the user's config.
+if /bin/busybox grep -q '^system_directory = "/run/flip-data/RetroArch/system"$' "$cfg"; then
+    /bin/busybox sed -i 's|^system_directory = "/run/flip-data/RetroArch/system"$|system_directory = "/run/flip-data/BIOS"|' "$cfg"
 fi
-if ! option "$cfg" game_specific_options false; then
-    parent=${rom%/*}
-    title=${rom##*/}
-    folder_opt=$dir/${parent##*/}.opt
-    game_opt=$dir/${title%.*}.opt
-    if [ -f "$game_opt" ]; then
-        options=$game_opt
-    elif [ -f "$folder_opt" ]; then
-        options=$folder_opt
+if $builtin; then
+    exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/"
+fi
+
+check_gearboy() {
+    # Gearboy defaults to internal boot. Check only explicitly enabled boot ROMs.
+    option() {
+        [ -f "$1" ] && /bin/busybox grep -Eq "^$2[[:space:]]*=[[:space:]]*\"$3\"" "$1"
+    }
+
+    # Match RetroArch 1.16 runloop.c precedence within Flip's config directories.
+    dir=$HOME/.retroarch/config/Gearboy
+    options=$HOME/retroarch-core-options.cfg
+    if [ -f "$dir/Gearboy.opt" ] && ! option "$cfg" global_core_options true; then
+        options=$dir/Gearboy.opt
     fi
-fi
+    if ! option "$cfg" game_specific_options false; then
+        parent=${rom%/*}
+        title=${rom##*/}
+        folder_opt=$dir/${parent##*/}.opt
+        game_opt=$dir/${title%.*}.opt
+        if [ -f "$game_opt" ]; then
+            options=$game_opt
+        elif [ -f "$folder_opt" ]; then
+            options=$folder_opt
+        fi
+    fi
 
-# Gearboy 3.4.1 Cartridge::IsCGB accepts exactly 0x80 and 0xc0.
-# The Advance option changes startup registers, not the cartridge's CGB flag.
-set -- $(od -An -tu1 -j323 -N1 "$rom")
-model=dmg
-bios=dmg_boot.bin
-case "${1:-}" in
-    128|192)
-        if ! option "$options" gearboy_model "Game Boy DMG"; then
-            model=gbc
-            bios=cgb_boot.bin
-        fi ;;
-    "") fail "Incomplete Game Boy header. Check the ROM." ;;
-esac
-if option "$options" "gearboy_bootrom_$model" Enabled && [ ! -s "$HOME/system/$bios" ]; then
-    fail "Missing BIOS. Add DATA/RetroArch/system/$bios or disable $model bootrom in ${options##*/}."
-fi
-
+    # Gearboy 3.4.1 Cartridge::IsCGB accepts exactly 0x80 and 0xc0.
+    # The Advance option changes startup registers, not the cartridge's CGB flag.
+    set -- $(od -An -tu1 -j323 -N1 "$rom")
+    model=dmg
+    bios=dmg_boot.bin
+    case "${1:-}" in
+        128|192)
+            if ! option "$options" gearboy_model "Game Boy DMG"; then
+                model=gbc
+                bios=cgb_boot.bin
+            fi ;;
+        "") fail "Incomplete Game Boy header. Check the ROM." ;;
+    esac
+    if option "$options" "gearboy_bootrom_$model" Enabled && [ ! -s "$firmware/$bios" ]; then
+        fail "Missing BIOS. Add DATA/BIOS/$bios or disable $model bootrom in ${options##*/}."
+    fi
+}
+if [ "$id" = gearboy ]; then check_gearboy; fi
 exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/" "$rom"
