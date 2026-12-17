@@ -90,7 +90,7 @@ static void reap(void)
     }
 }
 
-static int wait_app(pid_t pid, dev_t display)
+static int wait_app(pid_t pid, dev_t display, char *message, size_t cap)
 {
     int status = 0, ticks = 0;
     bool started = false, exited = false;
@@ -102,18 +102,29 @@ static int wait_app(pid_t pid, dev_t display)
             started = true;
         } else if (++ticks > 120) {
             fprintf(stderr, "No /dev/fb0 within 12s. Apps cannot use /dev/mem.\n");
+            if (message) snprintf(message, cap, "RETROARCH DID NOT OPEN DISPLAY");
             break;
         } else usleep(100000);
     }
     if (!exited) kill(pid, SIGKILL);
     reap();
     if (!exited) return 1;
-    if (WIFEXITED(status)) return WEXITSTATUS(status);
-    if (WIFSIGNALED(status)) fprintf(stderr, "App stopped by signal %d\n", WTERMSIG(status));
+    if (WIFEXITED(status)) {
+        int code = WEXITSTATUS(status);
+        if (code && message) snprintf(message, cap, "RETROARCH EXIT CODE %d", code);
+        return code;
+    }
+    if (WIFSIGNALED(status)) {
+        int sig = WTERMSIG(status);
+        fprintf(stderr, "App stopped by signal %d\n", sig);
+        // SIGKILL alone does not distinguish an OOM kill from other causes.
+        if (message) snprintf(message, cap, "RETROARCH STOPPED: SIGNAL %d", sig);
+    }
     return 1;
 }
 
-static int supervise(dev_t display, struct app_profile *console_app, char *const game[])
+static int supervise(dev_t display, struct app_profile *console_app, char *const game[],
+                     char *message, size_t cap)
 {
     int ready[2];
     if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) || pipe2(ready, O_CLOEXEC)) {
@@ -169,7 +180,7 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
     char byte;
     while (!interrupted && read(ready[0], &byte, 1) < 0 && errno == EINTR) {}
     close(ready[0]);
-    return wait_app(pid, display);
+    return wait_app(pid, display, message, cap);
 }
 
 static int devices(struct app_profile *console_app, char *const game[], char *message, size_t cap)
@@ -224,7 +235,7 @@ static int devices(struct app_profile *console_app, char *const game[], char *me
     // Don't hand the importer a privileged framebuffer descriptor.
     close(fb);
     fb = -1;
-    result = supervise(saved[0].st_rdev, console_app, game);
+    result = supervise(saved[0].st_rdev, console_app, game, message, cap);
     ioctl(0, VT_ACTIVATE, 1);
     ioctl(0, KDSKBMODE, keyboard);
     tcsetattr(0, TCSAFLUSH, &console);

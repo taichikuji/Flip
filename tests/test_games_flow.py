@@ -158,7 +158,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     assert (home / "saves" / name / "Probe (1).srm").read_bytes()[1] == 0x42
     assert (home / "states" / name / "Probe (1).state.auto").stat().st_size
     (tmp / "crash").touch()
-    launch("GAME COULD NOT START OR STOPPED")
+    launch("RETROARCH STOPPED: SIGNAL 11")
     (tmp / "crash").unlink()
     (tmp / "gearboy_libretro.so").unlink()
     launch("gearboy core missing")

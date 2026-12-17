@@ -191,11 +191,96 @@ static bool lock_data(void)
     return false;
 }
 
+// A CUE hides only its own BIN tracks, and only if all FILE entries resolve.
+enum { CUE_SIZE = 64 * 1024, TRACK_LIMIT = 256 };
+struct tracks { char *name[TRACK_LIMIT]; unsigned count; };
+
+static bool has_track(const struct tracks *tracks, const char *name)
+{
+    for (unsigned i = 0; i < tracks->count; ++i)
+        if (!strcasecmp(tracks->name[i], name)) return true;
+    return false;
+}
+
+static void cue_tracks(int dir, const char *cue, struct tracks *tracks)
+{
+    int fd = openat(dir, cue, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return;
+    struct stat st;
+    FILE *f = !fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_size <= CUE_SIZE ?
+              fdopen(fd, "r") : NULL;
+    if (!f) { close(fd); return; }
+
+    unsigned before = tracks->count;
+    char line[2 * NAME_SIZE];
+    bool complete = true, first = true, need_track = false, have_file = false;
+    size_t bytes = 0;
+    while (fgets(line, sizeof line, f)) {
+        bytes += strlen(line);
+        if (bytes > CUE_SIZE || (!strchr(line, '\n') && !feof(f))) {
+            complete = false;
+            break;
+        }
+        char *p = line;
+        if (first && !strncmp(p, "\xef\xbb\xbf", 3)) p += 3;
+        first = false;
+        p += strspn(p, " \t");
+        if (!strncasecmp(p, "TRACK", 5) && (p[5] == ' ' || p[5] == '\t')) {
+            if (!have_file) { complete = false; break; }
+            need_track = false;
+            continue;
+        }
+        if (strncasecmp(p, "FILE", 4) || (p[4] != ' ' && p[4] != '\t')) continue;
+        if (need_track) { complete = false; break; }
+        need_track = have_file = true;
+        p += 4;
+        p += strspn(p, " \t");
+        bool quoted = *p == '"';
+        char *end = quoted ? strchr(++p, '"') : p + strcspn(p, " \t\r\n");
+        if (!end || (end[quoted] != ' ' && end[quoted] != '\t')) {
+            complete = false;
+            break;
+        }
+        const char *type = end + quoted;
+        type += strspn(type, " \t");
+        if (!*type || *type == '\r' || *type == '\n') {
+            complete = false;
+            break;
+        }
+        *end = 0;
+        while (!strncmp(p, "./", 2) || !strncmp(p, ".\\", 2)) p += 2;
+        if (!component(p, strlen(p)) ||
+            fstatat(dir, p, &st, AT_SYMLINK_NOFOLLOW) || !S_ISREG(st.st_mode) ||
+            !st.st_size || !strcasecmp(p, cue)) {
+            complete = false;
+            break;
+        }
+        if (strcasecmp(ext(p), "bin") || has_track(tracks, p)) continue;
+        if (tracks->count == TRACK_LIMIT || !(tracks->name[tracks->count] = strdup(p))) {
+            complete = false;
+            break;
+        }
+        ++tracks->count;
+    }
+    if (!complete || need_track || ferror(f) || ftell(f) != (long)bytes)
+        while (tracks->count > before) free(tracks->name[--tracks->count]);
+    fclose(f);
+}
+
 static bool walk(const struct games *g, int fd, char path[PATH_CAP], size_t off,
                  unsigned depth, unsigned *count, FILE *out)
 {
     DIR *dir = fdopendir(fd);
     if (!dir) { close(fd); return false; }
+    struct tracks tracks = {0};
+    for (struct dirent *e; (e = readdir(dir));) {
+        size_t n = strlen(e->d_name);
+        if (strcasecmp(ext(e->d_name), "cue") || !component(e->d_name, n) ||
+            off + n + 2 >= PATH_CAP) continue;
+        memcpy(path + off, e->d_name, n + 1);
+        if (identify(g, path) >= 0) cue_tracks(fd, e->d_name, &tracks);
+    }
+    rewinddir(dir);
     bool ok = true;
     while (*count < ROM_LIMIT) {
         errno = 0;
@@ -214,7 +299,7 @@ static bool walk(const struct games *g, int fd, char path[PATH_CAP], size_t off,
                 ok = false;
                 break;
             }
-        } else if (S_ISREG(st.st_mode) && st.st_size > 0) {
+        } else if (S_ISREG(st.st_mode) && st.st_size > 0 && !has_track(&tracks, e->d_name)) {
             int s = identify(g, path);
             if (s >= 0) {
                 if (fprintf(out, "%s\t%s\n", systems[s].id, path) < 0) { ok = false; break; }
@@ -222,6 +307,7 @@ static bool walk(const struct games *g, int fd, char path[PATH_CAP], size_t off,
             }
         }
     }
+    while (tracks.count) free(tracks.name[--tracks.count]);
     closedir(dir);
     return ok;
 }
@@ -230,9 +316,13 @@ static bool scan(FILE *out, void *ctx)
 {
     int fd = open(DATA "/ROMs", DIR_FLAGS);
     if (fd < 0) return errno == ENOENT;
+    const struct games *g = ctx;
+    // The scan worker already holds the DATA/MTP lock. Leave existing paths alone.
+    for (int i = 0; i < system_count; ++i)
+        if (cores_for(g, i, NULL, NULL)) (void)mkdirat(fd, systems[i].id, 0775);
     unsigned count = 0;
     char path[PATH_CAP];
-    return walk(ctx, fd, path, 0, 0, &count, out);
+    return walk(g, fd, path, 0, 0, &count, out);
 }
 
 static int compare_rom(const void *p, const void *q)

@@ -57,12 +57,14 @@ int main(int argc, char **argv)
          "gbc\tGame Boy Color\tgambatte|gearboy|mgba\tgbc|cgb\tauto\n"
          "gba\tGBA\tgpsp|mgba\tgba|agb\tauto\n"
          "nes\tNES / Famicom\tfceumm\tnes\tauto\n"
-         "ps1\tPlayStation\tpcsx_rearmed\t-\tauto\n");
+         "ps1\tPlayStation\tpcsx_rearmed\t-\tauto\n"
+         "megadrive\tMega Drive\tpicodrive\tmd\tauto\n");
     file(OLD_PROFILES, "gb\tgearboy\t-\t-1\n");
     file("./systems", "gearboy\tGearboy\tgb|gbc\ngambatte\tGambatte\tgb|gbc\n"
          "gpsp\tgpSP\tgba|bin\nmgba\tmGBA\tgba|gb|gbc\n"
          "fceumm\tFCEUmm\tnes\npcsx_rearmed\tPS1\tbin|cue\n");
     file("./mgba_libretro.info", "firmware0_path = \"gba_bios.bin\"\n");
+    file(DATA "/ROMs/nes", "existing path");
     file(DATA "/ROMs/Sample.gb", "rom");
     file(DATA "/ROMs/gba/pokemon emerald.gba", "rom");
     file(DATA "/ROMs/ambiguous.bin", "rom");
@@ -81,6 +83,11 @@ int main(int argc, char **argv)
     assert(!strcmp(effective(g, 1, "Example.gbc", NULL, false).core, "gambatte"));
     settled(g);
     assert(g->nroms == 3 && !g->scanner);
+    struct stat created;
+    assert(!stat(DATA "/ROMs/ps1", &created) && S_ISDIR(created.st_mode));
+    assert(!stat(DATA "/ROMs/gb", &created) && S_ISDIR(created.st_mode));
+    assert(!stat(DATA "/ROMs/nes", &created) && S_ISREG(created.st_mode));
+    assert(access(DATA "/ROMs/megadrive", F_OK) == -1 && errno == ENOENT);
     games_show(g);
     assert(seen.count == 2 && !strcmp(seen.rows[1].name, "GBA"));
     press(g, KEY_DOWN);
@@ -124,6 +131,9 @@ int main(int argc, char **argv)
     games_resume(g, "gba/pokemon emerald.gba", "0");
     assert(!g->refresh && !strcmp(selected(g), "gba/pokemon emerald.gba"));
     file(MTP, "");
+    assert(!rmdir(DATA "/ROMs/ps1"));
+    press(g, KEY_SPACE);
+    assert(!games_update(g) && access(DATA "/ROMs/ps1", F_OK) == -1);
     press(g, KEY_LEFTALT);
     assert(launches == 3);
     file(DATA "/ROMs/new.gbc", "rom");
@@ -131,11 +141,39 @@ int main(int argc, char **argv)
     file(GENERATION, ""); // flip-usb writes this after sync and detach
     settled(g);
     assert(g->nroms == 5 && !strcmp(selected(g), "gba/pokemon emerald.gba"));
+    assert(!stat(DATA "/ROMs/ps1", &created) && S_ISDIR(created.st_mode));
     press(g, KEY_LEFTSHIFT);
     press(g, KEY_UP); // RESET
     press(g, KEY_LEFTALT);
     assert(!get_profile("gba/pokemon emerald.gba").bios[0]);
     assert(!strcmp(get_profile("gba").core, "mgba"));
     games_close(g);
+    file(DATA "/ROMs/ps1/Game.cue",
+         "\xef\xbb\xbf" "FILE \"./Game (Track 1).bin\" BINARY\r\n"
+         "  TRACK 01 MODE2/2352\r\n  TRACK 02 AUDIO\r\n"
+         "FILE Audio.BIN BINARY\r\n  TRACK 03 AUDIO\r\n"
+         "FILE Audio.BIN BINARY\r\n  TRACK 04 AUDIO\r\n");
+    file(DATA "/ROMs/ps1/Game (Track 1).bin", "track");
+    file(DATA "/ROMs/ps1/Audio.BIN", "track");
+    file(DATA "/ROMs/ps1/Standalone.bin", "rom");
+    file(DATA "/ROMs/ps1/Broken.cue",
+         "FILE Keep.bin BINARY\n TRACK 01 AUDIO\n"
+         "FILE Missing.bin BINARY\n TRACK 02 AUDIO\n");
+    file(DATA "/ROMs/ps1/Keep.bin", "rom");
+    file(DATA "/ROMs/ps1/Foreign.cue",
+         "FILE DoNotHide.bin BINARY\n TRACK 01 AUDIO\n"
+         "FILE ../gba/Foreign.bin BINARY\n TRACK 02 AUDIO\n");
+    file(DATA "/ROMs/ps1/DoNotHide.bin", "rom");
+    file(DATA "/ROMs/gba/Foreign.bin", "rom");
+    g = games_open();
+    g->refresh = true;
+    settled(g);
+    assert(g->nroms == 12); // Five previous entries, six PS1 entries, one unreferenced GBA BIN.
+    for (unsigned i = 0; i < g->nroms; ++i) {
+        assert(strcmp(g->roms[i].path, "ps1/Game (Track 1).bin"));
+        assert(strcmp(g->roms[i].path, "ps1/Audio.BIN"));
+    }
+    games_close(g);
+    puts("PASS: installed folders preserve existing paths; only complete CUEs hide their BIN tracks");
     puts("PASS: console-first cache, rescan, MTP, profiles, BIOS compatibility, restore and launch args");
 }

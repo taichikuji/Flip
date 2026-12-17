@@ -31,7 +31,9 @@ static void check_exit(bool crash)
         raise(SIGKILL);
     }
     close(writers[1]);
-    assert(wait_app(pid, display.st_rdev) == (int)crash);
+    char message[64] = "";
+    assert(wait_app(pid, display.st_rdev, message, sizeof message) == (int)crash);
+    assert(!strcmp(message, crash ? "RETROARCH STOPPED: SIGNAL 9" : ""));
     char byte;
     assert(read(writers[0], &byte, 1) == 0);
     close(writers[0]);
