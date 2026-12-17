@@ -198,6 +198,21 @@ adopted on `main`.
   image. A fresh install should launch a user-supplied ROM from Games
   without a separate RetroArch download. Do not bundle ROMs or proprietary BIOS files.
 
+### RetroArch launch options in Flip
+
+- [ ] In Games, press **X** with a ROM highlighted to open **Game options**
+  before launch. Press **A** to launch with the saved settings.
+- [ ] Set a default core per system and allow a saved per-game override.
+  Let users edit it later or reset it to the system default without
+  reselecting a core every time.
+- [ ] Select compatible user-supplied BIOS files from `DATA/BIOS` where the
+  chosen core supports it. Explain missing or incompatible required firmware.
+  Add one basic display setting (aspect ratio or scaling); audio drivers and
+  advanced RetroArch settings are out of scope for this pass.
+- [ ] Apply the effective settings to RetroArch on launch without changing
+  unrelated global settings. On the original V90, verify that an override
+  applies on the next launch, survives reboot, and leaves other games alone.
+
 ## Standalone emulators (separate from RetroArch)
 
 - [x] [Inventory the official MiyooCFW V90 images](docs/MIYOOCFW-EMULATORS.md)
