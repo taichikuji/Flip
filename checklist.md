@@ -198,6 +198,30 @@ adopted on `main`.
   image. A fresh install should launch a user-supplied ROM from Games
   without a separate RetroArch download. Do not bundle ROMs or proprietary BIOS files.
 
+## Editable app launch profiles
+
+- [ ] Keep shipped executables and factory launch profiles on SYSTEM. Expose
+  editable per-app overrides under `DATA/Config/Apps/`, including profiles
+  for bundled apps such as Terminal. Use stable app IDs and a simple format
+  with a title, target, arguments, working directory and supported launch
+  mode. Seed editable examples without overwriting user changes; use the
+  factory profile when an override is missing, invalid or reset.
+- [ ] Let users add app profiles for supported trusted scripts, folders and
+  IPKs under `DATA/Apps/`. Keep executable selection and settings separate;
+  editing a profile is not permission to replace a SYSTEM binary. Keep DATA
+  `noexec` and preserve the existing script/package validation boundaries.
+- [ ] Route bundled and user-added apps through the same profile resolver
+  where practical. The supervisor owns privilege drops and fixed device
+  capabilities; DATA profiles cannot grant root or inject a loader/preload
+  environment. Boot, recovery, USB and power are not user app targets.
+- [ ] Move Terminal-specific launch details out of the launcher/supervisor
+  into its shipped package profile or adapter. Keep the pinned `st-sdl`
+  binary, patch and PTY/device handling until the unpatched alternative
+  passes the same tests; editable profiles are not a reason to drop the patch.
+- [ ] Test editing and resetting a bundled profile, adding an app via DATA,
+  invalid profiles and privilege refusal, and Terminal keyboard, shell and
+  clean return on ARM926 and the original V90.
+
 ### Launcher catalog and process handoff
 
 - [ ] Keep Apps and Games inside Flip Launcher. Games owns its catalog and
