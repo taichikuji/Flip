@@ -10,7 +10,19 @@ root, headers = (Path(arg).resolve() for arg in sys.argv[1:])
 tests = Path(__file__).resolve().parent
 frontend = root / "bin/retroarch"
 core = root / "usr/lib/libretro/gearboy_libretro.so"
-assert list(core.parent.iterdir()) == [core]
+meta = root / "usr/share/libretro"
+if (meta / "systems").exists():
+    records = (tests.parent / "scripts/beta2.tsv").read_text().splitlines()
+    assert len(records) == len(list(core.parent.iterdir())) == 70
+    catalog = []
+    for line in records:
+        key, title, formats, digest, _, info_digest, *_ = line.split("\t")
+        catalog.append("\t".join((key, title, formats)))
+        for folder, suffix, expected in ((core.parent, "so", digest), (meta, "info", info_digest)):
+            assert hashlib.sha256((folder / f"{key}_libretro.{suffix}").read_bytes()).hexdigest() == expected
+    assert (meta / "systems").read_text().splitlines() == catalog
+else:
+    assert list(core.parent.iterdir()) == [core]
 assert hashlib.sha256(frontend.read_bytes()).hexdigest() == "f85e067ea06738159f8e81827ca34c8326dd13c09422a2e2a91bf31a6a7efdb1"
 assert hashlib.sha256(core.read_bytes()).hexdigest() == "42a0c1f4af3c7bcf149c31fac0ffececd3f08df500914816d29c4afd3f2c3679"
 with tempfile.TemporaryDirectory() as work:

@@ -10,11 +10,13 @@ import tempfile
 
 image, allocator, qemu, root, mtools = map(Path, sys.argv[1:])
 sector = 512
-data_start = 280576
-data_offset = data_start * sector
 boot_region = 18432 * sector
 with image.open("rb") as f:
     mbr = f.read(512)
+start, length = struct.unpack_from("<II", mbr, 470)
+assert start == 18432 and length in (128*2048, 320*2048)
+data_start = start + length
+data_offset = data_start * sector
 
 def cmd(path, action, expected=None, rc=0):
     p = subprocess.run(

@@ -2,6 +2,7 @@
 """Build a test-only raw SD image using the pinned MiyooCFW release hardware files."""
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import re
 import shutil
@@ -94,6 +95,41 @@ def configure_backlight(dtc, dtb):
     updated = source.replace(old, new).replace(default, "default-brightness-level = <0x0a>;")
     subprocess.run([dtc, "-q", "-I", "dts", "-O", "dtb", "-o", dtb, "-"],
                    input=updated, text=True, check=True)
+
+
+def install_games(main, root, work, parity):
+    games = work / "games"
+    games.mkdir()
+    files = (r"/cores(|/.*_libretro[.]so)|/core_info(|/.*[.]info)" if parity else
+             r"/cores(|/gearboy_libretro[.]so)")
+    run("btrfs", "restore", "--path-regex",
+        rf"^/(|emus(|/retroarch(|/retroarch))|[.]retroarch(|{files}))$", main, games)
+    main.unlink()
+    frontend = games / "emus/retroarch/retroarch"
+    check_hash(frontend, "f85e067ea06738159f8e81827ca34c8326dd13c09422a2e2a91bf31a6a7efdb1")
+    frontend.rename(root / "bin/retroarch")
+    source = games / ".retroarch"
+    target = root / "usr/lib/libretro"
+    target.mkdir()
+    metadata = root / "usr/share/libretro"
+    metadata.mkdir()
+    catalog = []
+    for line in (SCRIPTS / "beta2.tsv").read_text().splitlines():
+        key, title, formats, digest, info, info_digest, *_ = line.split("\t")
+        if not parity and key != "gearboy":
+            continue
+        core = source / "cores" / (key + "_libretro.so")
+        check_hash(core, digest)
+        core.rename(target / core.name)
+        if parity:
+            record = source / "core_info" / (info + "_libretro.info")
+            check_hash(record, info_digest)
+            record.rename(metadata / core.with_suffix(".info").name)
+            catalog.append(f"{key}\t{title}\t{formats}\n")
+    if any((source / "cores").iterdir()) or len(list(target.iterdir())) != (70 if parity else 1):
+        raise ValueError("Beta 2 core set changed")
+    if parity:
+        (metadata / "systems").write_text("".join(catalog))
 
 
 def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, kernel, tools, work):
@@ -189,19 +225,11 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
             raise ValueError(f"audio dependency missing: {required}")
     for name in ("bin", "sbin", "dev", "proc", "sys", "run", "tmp", "root"):
         (root / name).mkdir(exist_ok=True)
-    games = work / "games"
-    games.mkdir()
-    run("btrfs", "restore", "--path-regex",
-        r"^/(|emus(|/retroarch(|/retroarch))|[.]retroarch(|/cores(|/gearboy_libretro[.]so)))$",
-        main, games)
-    main.unlink()
-    frontend = games / "emus/retroarch/retroarch"
-    core = games / ".retroarch/cores/gearboy_libretro.so"
-    check_hash(frontend, "f85e067ea06738159f8e81827ca34c8326dd13c09422a2e2a91bf31a6a7efdb1")
-    check_hash(core, "42a0c1f4af3c7bcf149c31fac0ffececd3f08df500914816d29c4afd3f2c3679")
-    shutil.copyfile(frontend, root / "bin/retroarch")
-    (root / "usr/lib/libretro").mkdir()
-    shutil.copyfile(core, root / "usr/lib/libretro" / core.name)
+    stock_root.unlink()
+    system_mib = int(os.environ.get("FLIP_SYSTEM_MIB", "128"))
+    if system_mib not in (128, 320):
+        raise ValueError("unexpected SYSTEM size")
+    install_games(main, root, work, system_mib == 320)
     notices = root / "usr/share/licenses/retroarch"
     notices.mkdir(parents=True)
     for name in ("RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt", "RetroArch.md"):
@@ -248,7 +276,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     set_runtime_permissions(root)
     data = work / "root.btrfs"
     with data.open("wb") as stream:
-        stream.truncate(128 * 1024 * 1024)
+        stream.truncate(system_mib * 1024 * 1024)
     # Only mkfs sees the builder as 0:0. --rootdir copies those IDs into
     # every inode without chowning the staging tree or changing DATA.
     run("unshare", "--map-root-user", "mkfs.btrfs", "-q", "-K", "-O",

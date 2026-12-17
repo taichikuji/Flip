@@ -99,12 +99,18 @@ fetch 'https://cdn.kernel.org/pub/tools/crosstool/files/bin/x86_64/14.2.0/x86_64
     11db633415164c2b99b1616b67cdc2ebdbe7a57e19f88734e2104dc8449c2642 "$work/gcc.tar.xz"
 bash "$kit/kernel/build.sh" "$work/miyoo-kernel.tar.gz" "$work/gcc.tar.xz" "$work/kernel"
 
+# Private stock comparison image. Keep the allocator tied to its exact MBR.
+case ${FLIP_PARITY:-0} in
+    0) export FLIP_SYSTEM_MIB=128 ;;
+    1) export FLIP_SYSTEM_MIB=320 ;;
+    *) echo "FLIP_PARITY must be 0 or 1" >&2; exit 2 ;;
+esac
 export ZIG_GLOBAL_CACHE_DIR="$work/zig-cache" ZIG_LOCAL_CACHE_DIR="$work/zig-local"
 "$work/tools/zig-x86_64-linux-0.15.2/zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s \
     -Os -static -s -Wall -Wextra -Werror "$kit/src/menu.c" "$kit/src/sound.c" "$kit/src/keypad.c" "$kit/src/battery.c" "$kit/src/theme.c" "$kit/src/screen.c" -o "$work/flip-menu"
 
 "$work/tools/zig-x86_64-linux-0.15.2/zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s \
-    -Os -static -s -Wall -Wextra -Werror "$kit/src/storage.c" -o "$work/flip-storage"
+    -Os -static -s -Wall -Wextra -Werror -DFLIP_SYSTEM_MIB="$FLIP_SYSTEM_MIB" "$kit/src/storage.c" -o "$work/flip-storage"
 "$work/tools/zig-x86_64-linux-0.15.2/zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s \
     -Os -static -s -Wall -Wextra -Werror "$kit/src/launcher.c" "$kit/src/apps.c" "$kit/src/keypad.c" "$kit/src/battery.c" "$kit/src/theme.c" "$kit/src/screen.c" -o "$work/flip-launcher"
 

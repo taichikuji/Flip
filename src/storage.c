@@ -12,8 +12,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifndef FLIP_SYSTEM_MIB
+#define FLIP_SYSTEM_MIB 128
+#endif
+
 enum { SECTOR = 512, TABLE = 446, BOOT_LEN = 16384, ROOT_START = 18432,
-       ROOT_LEN = 262144, DATA_START = ROOT_START + ROOT_LEN,
+       ROOT_LEN = FLIP_SYSTEM_MIB * 2048, DATA_START = ROOT_START + ROOT_LEN,
        MIN_DATA = 131072, PENDING = 0xda, FAT32_LBA = 0x0c };
 // Coupled to build.py’s MBR signature; a previous Flip release is not a blank installer.
 static const char marker[] = "FLP8";
