@@ -40,6 +40,8 @@ example](docs/LAUNCHER.md#apps) to set a title, description or icon.
 
 Run `./build.sh` from the repository root. Images go to `dist/` unless you pass a path. See the [architecture map](docs/ARCHITECTURE.md) for what runs at boot.
 
+Run a released disk image without a handheld using the [32 MiB ARM926 virtual V90](docs/V90-VM.md).
+
 ## First milestones
 
 - [x] **Boot:** Flip’s own microSD image reached its Linux userspace marker on the original V90 display.
