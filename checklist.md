@@ -198,6 +198,33 @@ adopted on `main`.
   image. A fresh install should launch a user-supplied ROM from Games
   without a separate RetroArch download. Do not bundle ROMs or proprietary BIOS files.
 
+### Launcher catalog and process handoff
+
+- [ ] Keep Apps and Games inside Flip Launcher. Games owns its catalog and
+  launch flow; it may reuse browser code, but must not launch through
+  `/etc/flip-explorer --games`.
+- [ ] Show the last cached ROM catalog immediately when available. Build it on
+  first use, refresh once DATA is available at launcher startup and after MTP
+  releases DATA, and provide a manual **Rescan** action. Do not rescan on every
+  menu entry or game launch; avoid a blocking full scan on the UI hot path.
+  Keep the index rebuildable and separate from saved system/game profiles on
+  DATA. Use a simple format; do not add SQLite without a measured need.
+- [ ] At launch, resolve the saved profile and save the current selection so
+  Flip can restore it. Replace the Flip Launcher process with a shared
+  `flip-helper` using `exec`, so the launcher does not remain resident while
+  RetroArch runs. Reuse the existing supervisor where practical. The helper
+  owns device access, process cleanup and the return to Flip; keep
+  RetroArch-specific launch logic separate in code, not in another launcher.
+- [ ] Preserve the USB/MTP exclusion through game exit, run RetroArch without
+  root, and restore display, input and audio on normal exit, failed launch
+  and emulator crash. Reopen Flip to the same selection. Do not regress Apps,
+  Terminal, Music, saves or savestates.
+- [ ] Verify on host and ARM926 that a cached catalog opens without a full
+  scan, rescanning does not overwrite profiles, and no launcher process stays
+  resident during play. On the original V90, measure cold/warm catalog open
+  times and RAM during play; test returning to the same selection after exit
+  and failure. Report hardware checks as pending until actually run.
+
 ### RetroArch launch options in Flip
 
 - [ ] In Games, press **X** with a ROM highlighted to open **Game options**
