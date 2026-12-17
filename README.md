@@ -46,8 +46,9 @@ Run `./build.sh` from the repository root. Images go to `dist/` unless you pass 
 - [x] **Power controls:** dev2’s D-pad, Restart and Shut down worked on the original V90.
 - [x] **Graphic menu:** dev3’s framebuffer screen, Restart and Shut down worked on the musl-based image.
 - [x] **Debug:** USB serial console verified on a Mac with a USB-A-to-C data connection. USB is optional for boot.
-- [ ] **Audio:** play a WAV through the headphone jack, then try local MP3 playback with the backlight off. Check whether listening works with the lid closed, and measure battery life on hardware.
-- [ ] **Player:** verify album browsing and playback on hardware; add resume across sessions separately. Keep music and saved state separate from the system. Automatic lid detection is not assumed.
+- [x] **Audio:** the audio test is audible on the original V90, and local MP3 playback and software volume were confirmed on dev13.
+- [x] **Player:** Flip Music played local MP3 files on the original V90 running dev13.
+- [ ] **Playback follow-ups:** record physical results for album browsing, headphone output during MP3 playback, backlight-off and closed-lid playback, and battery life. Resume across sessions is separate; keep music and saved state separate from the system. Automatic lid detection is not assumed.
 
 ## What we learned from MiyooCFW
 
