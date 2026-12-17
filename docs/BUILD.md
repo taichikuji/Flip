@@ -8,12 +8,8 @@ Run this on an x86-64 Linux host (tested on Debian 13). The host needs Bash, Pyt
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y ca-certificates curl python3 dpkg coreutils tar xz-utils bzip2 make gcc flex bison m4 bc kmod patch util-linux
+sudo apt-get install -y ca-certificates curl python3 dpkg coreutils tar xz-utils bzip2 make gcc flex bison m4 bc kmod patch
 ```
-
-The host must allow unprivileged user namespaces. Only `mkfs.btrfs` runs
-under `unshare --map-root-user` so SYSTEM records UID and GID 0 without
-changing ownership on the host. DATA is still created at first boot.
 
 From a fresh checkout:
 
@@ -33,9 +29,9 @@ Without `--keep-work`, the downloaded packages and build workspace are removed o
 
 ## What the build does
 
-1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses SPL/U-Boot and the board DTB, changing only the backlight levels to add 5% steps. [The kernel builder](../kernel/build.sh) builds Linux and matching modules with MULTIUSER enabled so apps can drop privileges. Flip packages its own boot script from `scripts/boot.cmd`.
+1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses SPL/U-Boot and the board DTB, changing only the backlight levels to add 5% steps. [The kernel builder](../kernel/build.sh) builds Linux and matching modules with MULTIUSER enabled so apps can drop privileges. Flip packages its own boot script from `scripts/boot.cmd`, which retains the V90-specific arguments from U-Boot and sets `rootfstype=squashfs`.
 2. Assembles a new 8 MiB boot FAT with the V90 profile. Extracts the hash-checked RetroArch, Gambatte and Gearboy files from MAIN for the standard image. Builds Flip's own read-only root filesystem from `rootfs/`, using a pinned ARMv5-compatible Debian BusyBox. Builds [Flip Music](MUSIC.md) with the pinned fixed-point mpg123 decoder and the existing ALSA runtime.
-3. Checks Btrfs and assembles the image with the loader at `0x2000`, BOOT at LBA 2048 and the 128 MiB SYSTEM root at LBA 18432. The flashed image has no swap or data partition; [first boot creates DATA](STORAGE.md). The raw image is 143,654,912 bytes.
+3. Packs SYSTEM as SquashFS with LZ4 and 64 KiB blocks, recording all files as root-owned without changing host ownership. Btrfs tools are only used to read the upstream Miyoo image; the Flip kernel has no Btrfs support. The loader stays at `0x2000`, BOOT at LBA 2048, and SYSTEM at LBA 18432, padded to the same 128 MiB (320 MiB with `FLIP_PARITY=1`). The flashed image has no swap or data partition; [first boot creates DATA](STORAGE.md). The standard raw image is 143,654,912 bytes.
 
 The build starts from a clean checkout and needs no copy of an earlier Flip image. U-Boot and BusyBox come from pinned binaries. UUIDs and timestamps vary between builds. [Corresponding upstream sources and package versions](UPSTREAM.md).
 
@@ -60,8 +56,9 @@ See [first-boot storage setup](STORAGE.md) for the manual power cycle and file-c
 ## Image ownership check
 
 Run `python3 tests/test_rootfs_image.py dist/Flip-v90-dev.img` with
-`btrfs-progs` on PATH. It reads the second partition without mounting it,
-checks every inode owner and verifies the modes needed by Flip Music.
+`mtools` and `unsquashfs` on PATH (both in the retained build tools). It
+checks the MBR, the packed boot script, SquashFS settings, every inode owner
+and the modes needed by apps, without mounting the image.
 
 ## Linux host checks
 
@@ -81,9 +78,8 @@ development package in build.sh, and an empty test directory. From the
 repository run the following with the paths adjusted to your downloads.
 
 ```sh
-dd if=dist/Flip-v90-dev.img of=root.btrfs bs=1M skip=9
-mkdir root
-unshare -r btrfs restore -mS root.btrfs root
+dd if=dist/Flip-v90-dev.img of=root.squashfs bs=1M skip=9
+unsquashfs -d root root.squashfs
 bash tests/homebrew/target.sh root zlib/usr/include gmu-miyoo-m1_musl.ipk reader_musl.ipk
 ```
 

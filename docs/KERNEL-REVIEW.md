@@ -1,5 +1,7 @@
 # Linux on the original V90 · 16 December 2026
 
+This review records the earlier Btrfs-based builds. For current SquashFS images and extraction instructions, see [Build Flip](BUILD.md).
+
 **Keep the current kernel for users today. Port 6.18.y directly in isolation.**
 5.15 has reached end of life. Staying indefinitely would make Flip responsible
 for finding and backporting applicable fixes, including for filesystems and USB.

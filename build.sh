@@ -20,7 +20,7 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
-for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison m4 bc depmod patch unshare; do
+for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison m4 bc depmod patch; do
     command -v "$cmd" >/dev/null || { printf 'Missing host command: %s\n' "$cmd" >&2; exit 2; }
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
@@ -35,12 +35,6 @@ if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" 
     printf 'Output must be a new .img file in an existing directory: %s\n' "$output" >&2
     exit 2
 fi
-
-# Fail before downloading or compiling if the host blocks user namespaces.
-unshare --map-root-user true || {
-    echo 'SYSTEM requires unprivileged user namespaces for mkfs.btrfs.' >&2
-    exit 2
-}
 
 kit=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/flip-build.XXXXXXXX")
@@ -80,6 +74,8 @@ tool 'z/zlib/zlib1g-dev_1.3.dfsg+really1.3.1-1+deb13u1_armel.deb' 7a3e39e2acce09
 tool 'm/mtools/mtools_4.0.26-1_amd64.deb' 8a487e11fbd60daf9513cdc6c8035c5c67c62dc2b2d19af16b83ac6b134b8231
 tool 'b/btrfs-progs/btrfs-progs_6.14-1_amd64.deb' ae3ab86d467b8b765ea1ea3e264c11a07a6f8a73e6b3df665c787d45b9b3491f
 tool 'l/lzo2/liblzo2-2_2.10-2_amd64.deb' 4f08e092c76e425295a498cd547dc9b8f6a595473f3020ab8c96309b29872636
+tool 's/squashfs-tools/squashfs-tools_4.6.1-1_amd64.deb' 0e185122f5858132bbc709e26228ba28cf7f0c41f6ed26e3f55f518f2a53b59d
+tool 'l/lz4/liblz4-1_1.10.0-4_amd64.deb' c31ec4c7c82755a38b2f3fe066fc0c5518cc91a601a268fbcd19bdacb1f22e1e
 fetch "$pool/b/busybox/busybox-static_1.37.0-6+b9_armel.deb" \
     f1fe993c6f6e36bef6e8bee505d04681661635c4c917e9d33b56984ebd9f9d31 "$work/busybox.deb"
 fetch 'https://github.com/TriForceX/MiyooCFW/releases/download/2.0.0-beta-2/MiyooCFW.2.0.0-beta-2-67298a0.zip' \

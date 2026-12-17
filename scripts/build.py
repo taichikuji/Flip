@@ -67,7 +67,7 @@ def boot_script(commands):
 
 
 def set_runtime_permissions(root):
-    # mkfs.btrfs copies host modes verbatim. After dropping privileges,
+    # mksquashfs copies host modes verbatim. After dropping privileges,
     # Music must still traverse / and read the ALSA configuration as UID 1001.
     root.chmod(0o755)
     for path in root.rglob("*"):
@@ -140,6 +140,8 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     config = (kernel / "obj/.config").read_text().splitlines()
     if "CONFIG_MULTIUSER=y" not in config:
         raise ValueError("the kernel needs CONFIG_MULTIUSER=y for unprivileged apps")
+    if not {"CONFIG_SQUASHFS=y", "CONFIG_SQUASHFS_LZ4=y"}.issubset(config):
+        raise ValueError("the kernel needs built-in SquashFS LZ4 to mount SYSTEM")
     if (kernel / "obj/include/config/kernel.release").read_text().strip() != KERNEL_RELEASE:
         raise ValueError("unexpected kernel release")
     with ZipFile(release) as archive, archive.open(IMG) as original:
@@ -283,17 +285,17 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         raise ValueError("the USB serial module was not extracted")
 
     set_runtime_permissions(root)
-    data = work / "root.btrfs"
-    with data.open("wb") as stream:
-        stream.truncate(system_mib * 1024 * 1024)
-    # Only mkfs sees the builder as 0:0. --rootdir copies those IDs into
-    # every inode without chowning the staging tree or changing DATA.
-    run("unshare", "--map-root-user", "mkfs.btrfs", "-q", "-K", "-O",
-        "^block-group-tree", "--rootdir", root,
-        "-L", "SYSTEM", data)
-    run("btrfs", "check", "--readonly", data)
+    data = work / "root.squashfs"
+    system_size = system_mib * 1024 * 1024
+    run("mksquashfs", root, data, "-comp", "lz4", "-b", "65536",
+        "-all-root", "-noappend", "-no-progress")
+    if data.stat().st_size > system_size:
+        raise ValueError(f"SquashFS exceeds the {system_mib} MiB SYSTEM partition")
+    run("unsquashfs", "-s", data)
+    with data.open("r+b") as stream:
+        stream.truncate(system_size)
 
-    sectors = data.stat().st_size // SECTOR
+    sectors = system_size // SECTOR
     new_mbr = bytearray(mbr)
     new_mbr[440:444] = b"FLP8"  # provenance marker checked by the first-boot allocator
     new_mbr[446:510] = (entry(BOOT_LBA, BOOT_SECTORS, 0x0B, True)
@@ -325,7 +327,7 @@ def main():
     check_hash(args.miyoo_zip, RELEASE_SHA)
     check_hash(args.busybox_deb, BUSYBOX_DEB_SHA)
     with tempfile.TemporaryDirectory(prefix="flip-", dir=args.output.parent) as tmp:
-        # A setgid output directory could pass an unmapped group to staging.
+        # Keep the temporary contents accessible only to the builder.
         Path(tmp).chmod(0o700)
         build(args.miyoo_zip, args.busybox_deb, args.output, args.menu, args.storage,
               args.launcher, args.music_source, args.alsa_headers, args.zig, args.kernel.resolve(),

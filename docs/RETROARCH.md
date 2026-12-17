@@ -131,9 +131,8 @@ img=$PWD/dist/games.img
 scratch=$(mktemp -d)
 root=$scratch/system
 python3 tests/test_rootfs_image.py "$img"
-dd if="$img" of="$scratch/root.btrfs" bs=1M skip=9
-mkdir "$root"
-unshare -r btrfs restore -mS "$scratch/root.btrfs" "$root"
+dd if="$img" of="$scratch/root.squashfs" bs=1M skip=9
+unsquashfs -d "$root" "$scratch/root.squashfs"
 python3 tests/test_games_arm.py "$root" "$work/tools/usr/include"
 python3 tests/test_games_flow.py "$root" "$work/tools/usr/include"
 python3 tests/test_games_flow.py "$root" "$work/tools/usr/include" --arm-launcher

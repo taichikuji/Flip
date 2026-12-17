@@ -8,7 +8,7 @@ root=$work/root
 cp -a "$1" "$root"
 cp "$(command -v qemu-arm)" "$root/qemu-arm"
 cc=(zig cc -target arm-linux-musleabi -mcpu=arm926ej_s -Os)
-"${cc[@]}" -dynamic -I"$2" -Isrc tests/homebrew/target.c src/{ipk,apps}.c \
+"${cc[@]}" -dynamic -I"$2" -Isrc tests/homebrew/target.c src/{ipk,apps,app-profile}.c \
     "$root/usr/lib/flip-miyoo/libz.so.1" -Dexecve=__wrap_execve -o "$root/test"
 "${cc[@]}" -shared -fPIC tests/homebrew/input.c -o "$root/input.so"
 mkdir -p "$root/run/flip-data/"{Apps,Music,Books}
