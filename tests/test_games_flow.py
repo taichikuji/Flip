@@ -9,10 +9,10 @@ root, headers = (Path(arg).resolve() for arg in sys.argv[1:])
 tests = Path(__file__).resolve().parent
 src = tests.parent / "src"
 catalog = root / "usr/share/libretro/systems"
-prefix = ""
+ids = []
 if catalog.exists():
     ids = [row.split()[0] for row in catalog.read_text().splitlines()]
-    prefix = "D" * ids.index("gearboy") + "A"
+
 with tempfile.TemporaryDirectory() as work:
     tmp = Path(work)
     data = tmp / "flip-data"
@@ -64,7 +64,8 @@ exec qemu-arm -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     -E LD_PRELOAD={tmp}/keys.so "{root}/bin/retroarch" -v "$@" >"{tmp}/log" 2>&1
 ''')
 
-    def launch(error=None, pick="A"):
+    def launch(error=None, pick="A", system="gearboy"):
+        prefix = "D" * ids.index(system) + "A" if ids else ""
         env = dict(os.environ, HOME=str(home), PICK=prefix+pick, FIRST_KEYS="LA", RETURN_KEYS="BL" if error else "L",
                    SDL_VIDEODRIVER="dummy", ALSA_CONFIG_PATH=str(tests / "alsa-null.conf"))
         run = sp.run([tmp / "launcher"], cwd=tmp, env=env, text=True, capture_output=True, timeout=40)
@@ -75,7 +76,10 @@ exec qemu-arm -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
             assert error in run.stdout, run
         else:
             assert "error " not in run.stdout, run
-            assert "Saved successfully" in (tmp / "log").read_text()
+            log = (tmp / "log").read_text()
+            assert "Content ran for" in log and "Initialized PLAYBACK" in log, log
+            if system == "gearboy":
+                assert "Saved successfully" in log
 
     content = rom.read_bytes()
     rom.write_bytes(b"")
@@ -106,4 +110,24 @@ exec qemu-arm -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     assert second.read_bytes()[0] == 1 and original.read_bytes()[0] == 0
     for folder in ("", "Second"):
         assert (home / "states" / folder / rom.name / "Mono (1).state.auto").stat().st_size
+    if ids:
+        # Switch systems, reject a GB file for NES, and start without a file.
+        sys.path.insert(0, str(tests / "cores"))
+        from fixtures import media
+        for key in ("fceumm", "gong"):
+            file = key + "_libretro.so"
+            (tmp / file).symlink_to(root / "usr/lib/libretro" / file)
+        (games / "Second").rename(tmp / "backup")
+        old = Path.cwd()
+        try:
+            os.chdir(tmp)
+            nes = next(data for _, name, data in media() if name == "probe.nes")
+        finally:
+            os.chdir(old)
+        (games / "other.gb").write_bytes(content)
+        (games / "test.NES").write_bytes(nes)
+        launch(system="fceumm")
+        assert (home / "states/.cores/fceumm/test.NES/test.state.auto").stat().st_size
+        launch(system="gong", pick="")
+        print("PASS: system selection, NES filter, separate state, no-content Gong")
     print("PASS: launcher, picker, core/BIOS recovery, ARM saves, state reload, R1, Home navigation")

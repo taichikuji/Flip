@@ -12,7 +12,17 @@ fi
 if [ "$1" = --games ]; then
     game=$(/bin/flip-explorer --games) || exit 1
     [ -n "$game" ] || exit 0
-    /bin/flip-homebrew --game "$game"
+    /bin/flip-homebrew --game "$game" || {
+        status=$?
+        # Keep the original diagnostic and add context even after a signal.
+        case "$game" in
+            o2em/*) echo "Check DATA/BIOS/o2rom.bin or the selected model BIOS." ;;
+            bk/*) echo "Check DATA/BIOS/bk for the selected machine ROMs." ;;
+            ecwolf/*) echo "Check DATA/BIOS/ecwolf.pk3 and game files." ;;
+            *) echo "Check ROM and DATA/BIOS. B returns to Games." ;;
+        esac
+        exit "$status"
+    }
 else
     /bin/flip-explorer
 fi
