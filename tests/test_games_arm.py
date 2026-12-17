@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-root, headers = (Path(arg).resolve() for arg in sys.argv[1:])
+root, headers = (Path(arg).resolve() for arg in sys.argv[1:3])
 tests = Path(__file__).resolve().parent
 frontend = root / "bin/retroarch"
 core = root / "usr/lib/libretro/gearboy_libretro.so"
@@ -35,10 +35,15 @@ with tempfile.TemporaryDirectory() as work:
     keys = data / "keys.so"
     subprocess.run(["zig", "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s",
                     "-shared", "-fPIC", "-Os", f"-I{headers}", tests / "game_keys.c", "-o", keys], check=True)
-    (home / "system").mkdir(parents=True)
+    home.mkdir()
+    (data / "BIOS").mkdir()
     cfg = home / "retroarch.cfg"
     defaults = (root / "etc/retroarch.cfg").read_text().replace("/run/flip-data", str(data))
     cfg.write_text(defaults + 'audio_device = "null"\n')
+    # Optional A/B test. The installed frontend above must still match stock.
+    if len(sys.argv) == 5:
+        frontend = Path(sys.argv[3]).resolve()
+    version = sys.argv[4] if len(sys.argv) == 5 else "1.16.0"
     for launch in range(4):
         if launch == 3:
             game = game.with_suffix(".gbc")
@@ -56,7 +61,7 @@ with tempfile.TemporaryDirectory() as work:
                      ALSA_CONFIG_PATH=str(alsa)),
             cwd=home, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
         log = run.stdout
-        assert run.returncode == 0 and "Version: 1.16.0" in log, log
+        assert run.returncode == 0 and f"Version: {version}" in log, log
         assert 'Found input driver: "sdl"' in log and 'Initialized PLAYBACK device "null"' in log, log
         assert "Auto save state to" in log and "Saved successfully" in log, log
         sram = (saves / "Probe (1).srm").read_bytes()

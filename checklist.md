@@ -183,6 +183,7 @@ adopted on `main`.
   CPS2 and both Neo Geo modes stopped at missing files. C64 ran on host only.
 - [x] Stage pinned sources with `scripts/games-sources.sh`. Verified hashes,
   five frontend patches and the matching GPL texts.
+- [x] [Compare RetroArch 1.19.1, FreeChaF and Lutro separately](docs/RETROARCH-AB.md). Keep the stock baseline.
 - [ ] Review [distribution notices and corresponding source](licenses/RetroArch.md)
   with Mimitchi before publication. Verify matching source archives and dependencies.
 - [ ] Run RetroArch with one lightweight core on the original V90. Verify ROM
