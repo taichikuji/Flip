@@ -89,7 +89,12 @@ curl -fLsS https://deb.debian.org/debian/pool/main/f/freedoom/freedoom_0.13.0-2_
 echo "2671a19ec2b917e81031ccb067e317d46ea4f3d4591fd8b533248bed7facc4c6  $scratch/doom.deb" | sha256sum -c -
 dpkg-deb -x "$scratch/doom.deb" "$scratch/doom"
 export FREEDOOM="$scratch/doom/usr/share/games/doom/freedoom1.wad"
-mkdir "$scratch/logs"
+# Dinothawr assets by Themaister and Agnes Heyer, CC BY-NC-SA 3.0. Local tests only.
+curl -fLsS https://codeload.github.com/libretro/Dinothawr/tar.gz/33fb82a8df4e440f96d19bba38668beaa1b414fc -o "$scratch/dino.tgz"
+echo "092c5c97b73605747baa4cfb3156c7ff80ba2128618ee1cc4d8f12900a0d374b  $scratch/dino.tgz" | sha256sum -c -
+mkdir "$scratch/dino" "$scratch/logs"
+tar xzf "$scratch/dino.tgz" --strip-components=1 -C "$scratch/dino"
+export DINOTHAWR="$scratch/dino/dinothawr"
 python3 tests/cores/catalog.py "$root" "$headers" >"$scratch/probe"
 TEST_FRONTEND=1 LOG_DIR="$scratch/logs" python3 tests/cores/catalog.py "$root" "$headers" >"$scratch/frontend"
 python3 tests/cores/report.py "$root" "$scratch/probe" "$scratch/frontend"
@@ -112,7 +117,7 @@ Music playback passed. No device performance data.
 
 ## Results
 
-86 attempts across 70 libraries. The tiny loader reached retro_init on 69,
+87 cases across 70 libraries. The tiny loader reached retro_init on 69,
 66 also deinitialized cleanly without a game. FreeChaF failed relocation
 (string_to_lower) in isolation but ran under RetroArch. Each probe requested
 120 calls. Numbers are non-null frames / sampled changes / stereo samples.
@@ -122,19 +127,22 @@ and --max-frames 120. **end** requires status zero, PCM initialization and
 the content runtime log. It can include silence or a firmware screen.
 Timeout is 25 seconds. The runner continues after failures.
 
-50 cores reached end at least once. The other 20 had ten rejections,
+53 cores reached end at least once. The other 17 had seven rejections,
 eight SIGSEGVs, one timeout and one early exit. Invalid media can trigger
 these results. An input rejection alone does not establish a core defect.
 TIC-80 and ScummVM change counts varied between runs.
 
-Of the 50, 36 accepted synthetic programs
-or board loops, three ran integrated games and eleven only handled empty
+Of the 53, 38 accepted synthetic programs, media or board loops. Dinothawr
+ran its own data, three ran integrated games and eleven only handled empty
 media, headers or menus (81, cap32, handy, minivmac, pokemini, quasi88,
 scummvm, theodore, vecx, vemulator and x1). For stronger execution evidence
 look for the Gearboy SRAM and PS1 RAM markers, or repeated changes matching
 a generated pattern (gpSP, mGBA, FCEUmm, both Snes9x, WonderSwan, Stella,
 Fuse, Retro8, JAXE, LowRes NX and TIC-80). Static callbacks alone cannot
 confirm execution. PrBoom ran Freedoom before failing at shutdown.
+A bare CDG failed before adding an ffmpeg-generated MP3. Lutro looks for
+main.lua and needs the load/update callbacks. The final rows use the
+corrected fixtures. Dinothawr without data remains a negative control.
 No physical V90 validation. Firmware paths include optional and alternative
 files listed by upstream. A dash means no path listed.
 
@@ -153,11 +161,11 @@ files listed by upstream. A dash means no path listed.
 |`handy` Handy 0.97 fc489c06|yes|test.lnx 120/43/96157 → end|header only|lynxboot.img|Zlib|
 |`cannonball` Cannonball git|yes|test.game – (3) → reject|no OutRun chips|–|Non-commercial|
 |`nxengine` NXEngine 1.0.0.6|yes|Doukutsu.exe – (3) → reject|no Cave Story assets|–|GPLv3|
-|`chailove` ChaiLove 1.2.1 fc489c06|yes|test.chai 120/0/0 → SIGSEGV|script crashes in frontend|–|MIT|
+|`chailove` ChaiLove 1.2.1 fc489c06|yes|test.chai 120/0/0 → SIGSEGV|SDL initialization fails in frontend|–|MIT|
 |`freechaf` unresolved|link error|test.chf – (127) → end|stock frontend provides symbols, experimental HLE|sl31253.bin, sl31254.bin, sl90025.bin|GPLv3|
 |`jaxe` JAXE 1.0 fc489c06|yes|test.ch8 120/52/90909 → end|–|–|MIT|
 |`gearcoleco` Gearcoleco 1.0.1|yes|probe.col 120/0/88073 → end|no firmware, boot uncertain|colecovision.rom|GPLv3|
-|`dinothawr` Dinothawr v1.0 fc489c06|yes|--builtin – (3) → reject|needs game assets|–|Non-commercial|
+|`dinothawr` Dinothawr v1.0 fc489c06|yes|dinothawr.game 120/0/88200 → end<br>--builtin – (3) → reject|works with upstream data only|–|Non-commercial|
 |`prboom` PrBoom v2.5.0 fc489c06|exit crash|doom1.wad 123/0/88200 (-11) → SIGSEGV|Freedoom, crash in DoomDeinit|–|GPLv2|
 |`vemulator` VeMUlator 0.1|yes|test.vms 120/0/120 → end|blank VMU|–|GPL v3|
 |`bk` bk v1.0 fc489c06|yes|test.bin – (3) → reject|missing bk/MONIT10.ROM|bk/B11M_BOS.ROM, bk/B11M_EXT.ROM, bk/BAS11M_0.ROM, bk/BAS11M_1.ROM, bk/DISK_327.ROM, bk/BASIC10.ROM, bk/FOCAL10.ROM, bk/MONIT10.ROM|BSD|
@@ -171,7 +179,7 @@ files listed by upstream. A dash means no path listed.
 |`freeintv` FreeIntv 1.2|yes|test.int – (-11) → SIGSEGV|blank cart, no firmware|exec.bin, grom.bin|GPLv3|
 |`jumpnbump` Jump 'n Bump 0.1|yes|test.dat – (-11) → SIGSEGV|no real level data|–|GPLv2|
 |`lowresnx` LowRes NX 1.2|yes|test.nx 120/23/88200 → end|–|–|zlib|
-|`lutro` lutro 0.0.1 fc489c06|yes|test.lua – (3) → reject|Lua rejected, probe lacks perf interface|–|MIT|
+|`lutro` lutro 0.0.1 fc489c06|yes|main.lua – (3) → end|main.lua works in RetroArch, probe lacks perf interface|–|MIT|
 |`minivmac` Mini vMac b36|yes|test.dsk 119/0/0 → end|empty disk|MacII.ROM|GPLv2|
 |`uw8` uw8 0.2.2|yes|test.wasm 120/0/88200 → end|–|–|The Unlicense|
 |`mrboom` Mr.Boom 5.3 fc489c06|yes|--builtin 120/15/96000 → end|–|–|MIT|
@@ -185,7 +193,7 @@ files listed by upstream. A dash means no path listed.
 |`mednafen_pce_fast` Beetle PCE Fast v1.31.0.0 fc489c06|yes|probe.pce 120/0/88117 → end|–|syscard3.pce, syscard2.pce, syscard1.pce, gexpress.pce|GPLv2|
 |`quasi88` QUASI88 0.6.4 fc489c06|yes|test.d88 120/5/70844 → end|empty D88, N88 ROMs missing|quasi88/n88.rom, quasi88/n88_0.rom, quasi88/n88_1.rom, quasi88/n88_2.rom, quasi88/n88_3.rom, quasi88/n88n.rom, quasi88/disk.rom, quasi88/n88knj1.rom, quasi88/n88knj2.rom, quasi88/n88jisho.rom|BSD 3-Clause and MAME non-commercial|
 |`retro8` retro-8 (alpha) 0.1b|yes|probe.p8 120/59/88200 → end|third-party Lua palette test|–|GPLv3|
-|`pocketcdg` pocketcdg git fc489c06|yes|test.cdg – (3) → reject|single CDG command rejected|–|MIT|
+|`pocketcdg` pocketcdg git fc489c06|yes|test.cdg 120/14/105840 → end|generated 440 Hz MP3 alongside CDG|–|MIT|
 |`pokemini` PokeMini v0.60|yes|test.min 120/0/88200 → end|header only|bios.min|GPLv3|
 |`pcsx_rearmed` PCSX-ReARMed r23l fc489c06|yes|probe.exe 1/0/88136 → end|MIPS RAM marker 0x4242|scph5500.bin, scph5501.bin, scph5502.bin|GPLv2|
 |`tyrquake` TyrQuake v0.62 fc489c06|exit crash|pak0.pak – (3) → SIGSEGV|empty PAK, missing gfx.wad|–|GPLv2|

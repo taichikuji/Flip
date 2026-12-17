@@ -1,6 +1,7 @@
 """CC0 small programs and explicitly incomplete format probes."""
 from pathlib import Path
 import os
+import subprocess
 from fixtures import put
 
 
@@ -11,8 +12,8 @@ def extra():
     yield "arduous", "test.hex", b":02000000FFCF30\n:00000001FF\n"
     yield "jaxe", "test.ch8", bytes.fromhex("00e0 6000 6100 a20c d015 1200 f0909090f0")
     yield "lowresnx", "test.nx", b'DO\nPRINT "FLIP"\nWAIT 10\nCLS\nLOOP\n'
-    yield "lutro", "test.lua", b'function lutro.draw() lutro.graphics.print("FLIP", 8, 8) end\n'
-    yield "chailove", "test.chai", b'def draw() { love.graphics.print("FLIP", 8, 8); }\n'
+    yield "lutro", "main.lua", b'function lutro.load() i=0 end function lutro.update(dt) i=(i+1)%255 end function lutro.draw() lutro.graphics.clear(i,0,0) end\n'
+    yield "chailove", "test.chai", b'def load() {} def update(dt) {} def draw() { love.graphics.print("FLIP", 8, 8); }\n'
     lua = b'function TIC() cls(time()//30%16) end\n'
     yield "tic80", "test.tic", bytes([5, len(lua), 0, 0])+lua
     yield "gme", "test.nsf", put(129, (0, "4e45534d1a 01 01 01 0080 0080 0080"), (110, "ff40"), (128, "60"))
@@ -26,6 +27,8 @@ def extra():
     yield "pokemini", "test.min", put(32768, (0x2100, b"MN"))
     yield "vecx", "test.vec", put(8192, (0, b"g GCE 1982\x80"), (10, "0000 00 20 fe"))
     yield "vemulator", "test.vms", bytes(65536)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i",
+                    "sine=frequency=440:duration=4", "-ac", "2", "test.mp3"], check=True)
     yield "pocketcdg", "test.cdg", bytes([9, 1, 0, 0, 4])+bytes(24*600-5)
     yield "vaporspec", "test.vaporbin", bytes(4096)
     yield "81", "test.p", bytes(1024)
@@ -40,5 +43,9 @@ def extra():
     yield "nxengine", "Doukutsu.exe", bytes(1024)
     yield "cannonball", "test.game", b""
     yield "xrick", "test.zip", bytes.fromhex("504b0506")+bytes(18)
+    if os.getenv("DINOTHAWR"):
+        folder = Path(os.environ["DINOTHAWR"])
+        Path("dino").symlink_to(folder, target_is_directory=True)
+        yield "dinothawr", "dino/dinothawr.game", None
     if os.getenv("FREEDOOM"):
         yield "prboom", "doom1.wad", Path(os.environ["FREEDOOM"]).read_bytes()

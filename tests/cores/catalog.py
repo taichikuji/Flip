@@ -98,4 +98,4 @@ with tempfile.TemporaryDirectory() as work:
             lib.symlink_to(cores/(core+"_libretro.so"))
             if data is not None:
                 Path(name).write_bytes(data)
-            run(core, Path(name).resolve() if data is not None else name)
+            run(core, Path(name).resolve() if name != "--builtin" else name)
