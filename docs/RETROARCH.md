@@ -1,7 +1,8 @@
 # Games on the original Powkiddy V90
 
 The [private comparison build](BETA2.md) includes the complete musl Beta 2
-catalog. The default build keeps Gearboy for GB/GBC. Both target the
+catalog. The standard image defaults to Gambatte for GB/GBC and keeps
+Gearboy as an alternative. Both target the
 original V90 and share the same launcher, USB gate and DATA layout.
 The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
 
@@ -23,23 +24,12 @@ The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
 
 The first run seeds DATA/RetroArch/retroarch.cfg. To reset controls, rename
 that file with the system off using a card reader. SRAM and states mirror
-the full filename, e.g. for ROMs/GB/Test.gb look in
-`RetroArch/saves/GB/Test.gb/Test.srm` and `RetroArch/states/GB/Test.gb/`.
+the full filename, e.g. for Gambatte and ROMs/GB/Test.gb look under
+`RetroArch/{saves,states}/.cores/gambatte/GB/Test.gb/`. Gearboy retains
+its existing layout without a `.cores` directory.
 Moving or renaming a ROM changes its save location. An automatic state is
 written on clean exit. Automatic reload is off so SRAM progress takes effect.
 Use Games to switch titles because each launch selects those two directories.
-
-Gearboy starts without a BIOS. When boot ROMs are enabled, only the
-selected model needs a file in DATA/BIOS. The file extension
-filters the picker. [Cartridge.cpp](https://github.com/drhelius/Gearboy/blob/49438e4f90de9203615aeba2a0ef6362fe8144d9/src/Cartridge.cpp#L579)
-tests byte 0x143 for exactly 0x80 or 0xc0 (cgb_boot.bin). Other values
-select dmg_boot.bin. [Forced DMG](https://github.com/drhelius/Gearboy/blob/49438e4f90de9203615aeba2a0ef6362fe8144d9/src/GearboyCore.cpp#L189)
-always uses monochrome. The Advance option retains the header decision.
-Within Flip's default paths, game and folder .opt files take precedence
-over Gearboy.opt in RetroArch/.retroarch/config/Gearboy. The fallback is
-RetroArch/retroarch-core-options.cfg. To recover, supply the requested file
-or set the relevant bootrom option to Disabled in the indicated file.
-Custom paths and hand-written config includes are outside this preflight.
 
 ## Catalog and per-game profiles
 
@@ -48,7 +38,8 @@ regardless of how many compatible cores are installed. For ambiguous formats
 use a system folder, e.g. `DATA/ROMs/ps1` for CUE files, `DATA/ROMs/arcade` for
 ZIP sets and `DATA/ROMs/segacd` for Sega CD discs. A folder or extension
 identifies a candidate, not a verified ROM. Cores that run without content
-aren't listed. The standard image still installs only Gearboy.
+aren't listed. Factory console mappings and core preferences are packaged
+from [consoles.tsv](../scripts/consoles.tsv); they are not launcher code.
 
 Flip reads a rebuildable cache on DATA and refreshes it in a worker at
 startup, after switching out of MTP, and with Y. The cache and profile
@@ -59,17 +50,38 @@ recognized entries, 12 levels of subfolders and 767-byte relative paths.
 By default, BIOS files use their normal core filenames in `DATA/BIOS`.
 To choose an alternative, put the same filenames in a named subfolder
 inside it (e.g. `DATA/BIOS/Personal/dmg_boot.bin`). The picker lists packs
-with recognized firmware files for the selected core, up to 24 choices.
-This is a filename check, not a guarantee of valid firmware. For Gearboy,
-selecting a pack enables the appropriate boot ROM for that session and
-checks the required file and size. Other cores retain their own BIOS
-rules. Flip supplies no BIOS files.
+with firmware filenames matching core metadata when available. Without
+metadata it offers the folders without claiming compatibility. Selecting a
+folder does not enable any core-specific BIOS option. RetroArch and the
+core decide what to load. Flip supplies no BIOS files.
 
 Display options are RetroArch default, keep aspect, and fill screen.
 If Flip adds a BIOS or display override, the frontend uses a disposable
 config copy. Existing native RetroArch overrides can still take precedence
-if they set the same keys. Keep using the same core if you need access to
-its saves and savestates; changing core does not migrate them.
+if they set the same keys.
+
+**Edit on the SD card:** `DATA/Config/Games.ini` is the same file the X menu
+writes. Use a system ID (e.g. `[gb]`) or a ROM path relative to
+`DATA/ROMs` as a section. A ROM inherits its system profile, which inherits
+the system's installed factory default. For example:
+
+```ini
+[gb]
+core=gambatte
+aspect=keep
+
+[GB/Test.gb]
+core=gearboy
+bios=@
+```
+
+`bios=@` selects `DATA/BIOS`; a folder name selects a pack beneath it.
+`aspect` accepts `default`, `keep` or `fill`. Delete an option or use
+**Reset to defaults** to inherit again. Stop USB file transfer before
+playing or changing profiles from Flip. Switching cores does not migrate
+saves: choose Gearboy again to continue an existing Gearboy save or state.
+The normal first boot needs no configuration edits.
+
 
 ## Why this build
 
@@ -134,8 +146,8 @@ bash tests/terminal.sh "$root" "$work/tools/usr/include"
 ```
 
 [Music ARM procedure](KERNEL-REVIEW.md#reproduce-outside-the-checkout).
-The host suite covers 96 header/extension/model/BIOS combinations plus
-option overrides and missing paths. ALSA tests use tests/alsa-null.conf.
+The host suite covers metadata validation, the legacy save layout, isolated
+firmware/display overrides, and edit/save/reset of SD profiles. ALSA tests use tests/alsa-null.conf.
 
 **Direct QEMU** runs the restored ARM frontend and core four times with
 SDL dummy and isolated ALSA null. A writes 0x42 into the probe's second
@@ -150,6 +162,41 @@ the USB lock is held during play, the selected ROM appears again
 after exit/error, and the per-game display config does not overwrite the
 global config. It also checks SRAM, savestate reload and core failure.
 Physical screen, input, audio and power behavior still need a V90.
+
+## Comparing defaults on hardware
+
+Use the same original V90, flashed image, ROM hash, regional video mode,
+scene and volume for both launches. Start each run from the same in-game
+point; don't share savestates across cores or BIOS modes. Test both a
+representative game and a demanding scene (e.g. a Super FX title for SNES).
+Report what runs acceptably; a synthetic pattern in QEMU is not a speed ranking.
+
+- Record the governor and actual frequency exposed under
+  `/sys/devices/system/cpu/cpu0/cpufreq/` when available. If absent, record
+  the image/boot clock configuration and say the live clock is unverified.
+  Keep the same stock profile for each run; don't compare guessed MHz or
+  change the PLL.
+- Keep ALSA, nearest resampling, no filters or smoothing, and disable
+  rewind, run-ahead and thumbnails for the comparison. Record the core's
+  reported pixel format and framebuffer bpp; 16-bpp output alone does not
+  rule out a software conversion. The pinned RetroArch 1.16
+  [nearest driver](https://github.com/libretro/RetroArch/blob/35e140ae0840b702a166ab5f1e35be32d065d6b5/libretro-common/audio/resampler/drivers/nearest_resampler.c)
+  uses float; do not assume fixed-point from the driver name.
+- The Beta 2 PicoDrive ELF contains Cyclone and DrZ80. PCSX reports
+  `gpu=unai_old` and includes the ARM dynarec. The pinned
+  [gpSP](https://github.com/libretro/gpsp/blob/092c5144827ee3ac07a6af9276244221c303ca41/libretro/libretro.c#L989-L1025)
+  requests RGB565 and, in Auto BIOS mode, tries `gba_bios.bin` from the
+  frontend's system directory before falling back to its built-in BIOS.
+  Record whether Auto used user-supplied firmware or the built-in BIOS.
+  Flip doesn't override that core option.
+- Record FPS, audio gaps, exit status, peak `VmHWM`, current `VmRSS` and
+  system `MemAvailable`. On failures, check kernel logs for OOM evidence
+  rather than inferring it from a crash. Verify matching arcade ROM sets
+  and required assets first. Verify that only the helper and emulator
+  (not the Flip Launcher process) are present during play.
+- Verify SRAM after a clean software shutdown. Evaluate periodic SRAM
+  flushing separately per core; support and write behavior vary. Do not
+  test by cutting power to a card with important data.
 
 ## Hardware gate for Iván and Mimitchi
 

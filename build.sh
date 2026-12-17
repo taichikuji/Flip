@@ -112,7 +112,7 @@ export ZIG_GLOBAL_CACHE_DIR="$work/zig-cache" ZIG_LOCAL_CACHE_DIR="$work/zig-loc
 "$work/tools/zig-x86_64-linux-0.15.2/zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s \
     -Os -static -s -Wall -Wextra -Werror -DFLIP_SYSTEM_MIB="$FLIP_SYSTEM_MIB" "$kit/src/storage.c" -o "$work/flip-storage"
 "$work/tools/zig-x86_64-linux-0.15.2/zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s \
-    -Os -static -s -Wall -Wextra -Werror "$kit/src/launcher.c" "$kit/src/games.c" "$kit/src/apps.c" "$kit/src/keypad.c" "$kit/src/battery.c" "$kit/src/theme.c" "$kit/src/screen.c" -o "$work/flip-launcher"
+    -Os -static -s -Wall -Wextra -Werror "$kit/src/launcher.c" "$kit/src/games.c" "$kit/src/apps.c" "$kit/src/app-profile.c" "$kit/src/keypad.c" "$kit/src/battery.c" "$kit/src/theme.c" "$kit/src/screen.c" -o "$work/flip-launcher"
 
 export PATH="$work/tools/usr/bin:$work/tools/usr/sbin:$PATH"
 export LD_LIBRARY_PATH="$work/tools/lib/x86_64-linux-gnu:$work/tools/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"

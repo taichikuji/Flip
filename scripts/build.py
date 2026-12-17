@@ -100,8 +100,14 @@ def configure_backlight(dtc, dtb):
 def install_games(main, root, work, parity):
     games = work / "games"
     games.mkdir()
-    files = (r"/cores(|/.*_libretro[.]so)|/core_info(|/.*[.]info)" if parity else
-             r"/cores(|/gearboy_libretro[.]so)")
+    records = [line.split("\t") for line in (SCRIPTS / "beta2.tsv").read_text().splitlines()]
+    standard = set((SCRIPTS / "standard-cores.txt").read_text().split())
+    selected = [row for row in records if parity or row[0] in standard]
+    if not parity and {row[0] for row in selected} != standard:
+        raise ValueError("unknown standard core")
+    core_names = "|".join(re.escape(row[0]) for row in selected)
+    info_names = "|".join(re.escape(row[4]) for row in selected)
+    files = rf"/cores(|/({core_names})_libretro[.]so)|/core_info(|/({info_names})_libretro[.]info)"
     run("btrfs", "restore", "--path-regex",
         rf"^/(|emus(|/retroarch(|/retroarch))|[.]retroarch(|{files}))$", main, games)
     main.unlink()
@@ -114,21 +120,20 @@ def install_games(main, root, work, parity):
     metadata = root / "usr/share/libretro"
     metadata.mkdir()
     catalog = []
-    for line in (SCRIPTS / "beta2.tsv").read_text().splitlines():
-        key, title, formats, digest, info, info_digest, *_ = line.split("\t")
-        if not parity and key != "gearboy":
-            continue
+    for key, title, formats, digest, info, info_digest, *_ in selected:
         core = source / "cores" / (key + "_libretro.so")
         check_hash(core, digest)
         core.rename(target / core.name)
-        if parity:
-            record = source / "core_info" / (info + "_libretro.info")
-            check_hash(record, info_digest)
-            record.rename(metadata / core.with_suffix(".info").name)
+        record = source / "core_info" / (info + "_libretro.info")
+        check_hash(record, info_digest)
+        shutil.copyfile(record, metadata / core.with_suffix(".info").name)
         catalog.append(f"{key}\t{title}\t{formats}\n")
-    if any((source / "cores").iterdir()) or len(list(target.iterdir())) != (70 if parity else 1):
+    if any((source / "cores").iterdir()) or len(list(target.iterdir())) != len(selected):
         raise ValueError("Beta 2 core set changed")
     (metadata / "systems").write_text("".join(catalog))
+    shutil.copyfile(SCRIPTS / "consoles.tsv", metadata / "consoles")
+    shutil.copyfile(SCRIPTS / "legacy-save-core.txt", metadata / "legacy-save-core")
+
 
 
 def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, kernel, tools, work):
@@ -233,14 +238,15 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     notices.mkdir(parents=True)
     documents = ["RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt",
                  "RetroArch.md", "RetroArch-components.txt"]
+    documents += ["libretro-core-info-MIT.txt", "Gambatte-COPYING.txt"]
     if system_mib == 320:
-        documents += ["libretro-core-info-MIT.txt", "Beta2.md"]
+        documents.append("Beta2.md")
     for name in documents:
         shutil.copyfile(KIT / "licenses" / name, notices / name)
 
     run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
         "-dynamic", "-s", "-Wall", "-Wextra", "-Werror", "-I", tools / "usr/include",
-        KIT / "src/homebrew.c", KIT / "src/ipk.c", KIT / "src/keypad.c", compat / "libz.so.1",
+        KIT / "src/homebrew.c", KIT / "src/app-profile.c", KIT / "src/ipk.c", KIT / "src/keypad.c", compat / "libz.so.1",
         "-o", root / "bin/flip-helper")
     run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
         "-static", "-s", "-Wall", "-Wextra", "-Werror",

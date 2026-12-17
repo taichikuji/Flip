@@ -53,7 +53,13 @@ int main(int argc, char **argv)
     assert(!mkdir(DATA, 0755) && !mkdir(DATA "/ROMs", 0755));
     assert(!mkdir(DATA "/ROMs/gba", 0755) && !mkdir(DATA "/BIOS", 0755));
     file(MOUNTED, "");
-    file("./systems", "gearboy\tGearboy\tgb|gbc\n"
+    file("./consoles", "gb\tGame Boy\tgambatte|gearboy|mgba\tgb|dmg\tauto\n"
+         "gbc\tGame Boy Color\tgambatte|gearboy|mgba\tgbc|cgb\tauto\n"
+         "gba\tGBA\tgpsp|mgba\tgba|agb\tauto\n"
+         "nes\tNES / Famicom\tfceumm\tnes\tauto\n"
+         "ps1\tPlayStation\tpcsx_rearmed\t-\tauto\n");
+    file(OLD_PROFILES, "gb\tgearboy\t-\t-1\n");
+    file("./systems", "gearboy\tGearboy\tgb|gbc\ngambatte\tGambatte\tgb|gbc\n"
          "gpsp\tgpSP\tgba|bin\nmgba\tmGBA\tgba|gb|gbc\n"
          "fceumm\tFCEUmm\tnes\npcsx_rearmed\tPS1\tbin|cue\n");
     file("./mgba_libretro.info", "firmware0_path = \"gba_bios.bin\"\n");
@@ -71,6 +77,8 @@ int main(int argc, char **argv)
 
     struct games *g = games_open();
     assert(g && !g->nroms);
+    assert(!strcmp(get_profile("gb").core, "gearboy"));
+    assert(!strcmp(effective(g, 1, "Example.gbc", NULL, false).core, "gambatte"));
     settled(g);
     assert(g->nroms == 3 && !g->scanner);
     games_show(g);
@@ -81,6 +89,7 @@ int main(int argc, char **argv)
     press(g, KEY_RIGHT); // mGBA
     press(g, KEY_ENTER);
     assert(!strcmp(get_profile("gba").core, "mgba"));
+    assert(!strcmp(get_profile("gb").core, "gearboy")); // migrated without changing the prior choice
     press(g, KEY_LEFTALT);
     assert(seen.count == 2 && !strcmp(seen.rows[1].name, "pokemon emerald"));
     press(g, KEY_DOWN);
@@ -106,8 +115,12 @@ int main(int argc, char **argv)
     settled(g);
     assert(g->nroms == 4 && !strcmp(get_profile("gba/pokemon emerald.gba").bios, "Pack A"));
     games_close(g);
+    struct profile unsupported = {.core = "fceumm", .bios = "Missing", .aspect = -1};
+    assert(save_profile("gba/Other.GBA", unsupported));
     g = games_open(); // fresh process / cached index before scanning
     assert(g && g->nroms == 4);
+    struct profile fallback = effective(g, 2, "gba/Other.GBA", NULL, false);
+    assert(!strcmp(fallback.core, "mgba") && !strcmp(fallback.bios, "@"));
     games_resume(g, "gba/pokemon emerald.gba", "0");
     assert(!g->refresh && !strcmp(selected(g), "gba/pokemon emerald.gba"));
     file(MTP, "");

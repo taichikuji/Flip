@@ -24,9 +24,21 @@ with tempfile.TemporaryDirectory() as work:
     name = "Probe (1).gb"
     rom = games / name
     sp.run([sys.executable, tests / "gb_probe.py", rom], check=True)
-    (tmp / "systems").write_text("gearboy\tGearboy\tgb|gbc\n")
+    (tmp / "systems").write_text("gearboy\tGearboy\tgb|gbc\ngambatte\tGambatte\tgb|gbc\n")
+    (tmp / "consoles").write_text("gb\tGame Boy\tgambatte|gearboy\tgb\tauto\n")
+    (tmp / "legacy-save-core").write_text("gearboy\n")
+    (data / "Config").mkdir()
+    factory_apps = tmp / "factory-apps"
+    user_apps = data / "Config/Apps"
+    factory_apps.mkdir()
+    user_apps.mkdir()
+    (factory_apps / "terminal.conf").write_text("mode=supervised\ntarget=/bin/echo\n")
+    (factory_apps / "explorer.conf").write_text("mode=system\ntarget=/etc/flip-explorer\n")
+    (user_apps / "terminal.conf").write_text("arg=literal $(false)\n")
+    profiles = data / "Config/Games.ini"
     (data / ".flip-games-v1").write_text(f"gb\t{name}\n")
-    (tmp / "gearboy_libretro.so").symlink_to(root / "usr/lib/libretro/gearboy_libretro.so")
+    for core in ("gearboy", "gambatte"):
+        (tmp / f"{core}_libretro.so").symlink_to(root / f"usr/lib/libretro/{core}_libretro.so")
     sp.run(["zig", "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
             "-shared", "-fPIC", f"-I{headers}", tests / "game_keys.c", "-o", tmp / "keys.so"], check=True)
 
@@ -45,7 +57,8 @@ with tempfile.TemporaryDirectory() as work:
             compiler += [f"-I{headers}"]
             flags = [str(root / "usr/lib/flip-miyoo/libz.so.1") if x == "-lz" else x for x in flags]
         defines = ["-D_GNU_SOURCE", "-Wall", "-Wextra", "-Werror", f"-I{src}",
-                   f'-DFLIP_RUN="{tmp}"', f'-DFLIP_LIBRETRO="{tmp}"', f'-DFLIP_BIN="{bin_dir}"']
+                   f'-DFLIP_RUN="{tmp}"', f'-DFLIP_LIBRETRO="{tmp}"', f'-DFLIP_BIN="{bin_dir}"',
+                   f'-DFLIP_FACTORY_APPS="{factory_apps}"', f'-DFLIP_USER_APPS="{user_apps}"']
         if not arm:
             sp.run([*compiler, *defines, *files, *flags, "-o", elf], check=True)
         else:
@@ -70,17 +83,24 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
 ''')
 
     build("flip-launcher", [*(src / f"{n}.c" for n in
-                              ("launcher", "games", "apps", "screen", "theme", "battery")),
+                              ("launcher", "games", "apps", "app-profile", "screen", "theme", "battery")),
                             tests / "games_flow.c"],
           ["-Wl,--wrap=screen_open,--wrap=screen_close,--wrap=screen_files,--wrap=screen_launcher"])
-    build("flip-helper", [src / "homebrew.c", src / "ipk.c", tests / "games_helper_devices.c"],
+    build("flip-helper", [src / "homebrew.c", src / "ipk.c", src / "app-profile.c", tests / "games_helper_devices.c"],
           [f'-DGAME_SCRIPT="{tmp}/runner"', "-lz",
            "-Wl," + ",".join("--wrap=" + f for f in (
                "getuid", "getgid", "setuid", "setgid", "setgroups", "tcgetattr", "tcsetattr",
                "ioctl", "mount", "umount2", "chmod", "chown", "open", "stat"))])
 
+    helper = bin_dir / "flip-helper"
+    console = sp.run([helper, "--app=terminal"], text=True, capture_output=True, timeout=15)
+    assert console.returncode == 0 and console.stdout == "literal $(false)\n", console
+    forbidden = sp.run([helper, "--app=explorer"], timeout=15)
+    assert forbidden.returncode == 1
+    print("PASS: helper uses the SYSTEM target and passes user arguments literally without gaining privileges")
+
     runner = (etc / "flip-game").read_text().replace("/run/flip-data", str(data))
-    runner = runner.replace("/usr/lib/libretro/", work+"/").replace("/usr/share/libretro/systems", work+"/systems")
+    runner = runner.replace("/usr/lib/libretro/", work+"/").replace("/usr/share/libretro", work)
     runner = runner.replace("/bin/busybox ", "").replace("/etc/retroarch.cfg", work+"/defaults")
     script(tmp / "runner", runner.replace("/bin/retroarch", work+"/frontend"))
     cfg = (etc / "retroarch.cfg").read_text().replace("/run/flip-data", str(data))
@@ -123,10 +143,14 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
             assert "Content ran for" in log and "Initialized PLAYBACK" in log, log
 
     launch("Game Boy: Probe (1) (-)")
+    assert "gambatte_libretro.so" in (tmp / "log").read_text()
+    assert (home / "states/.cores/gambatte" / name / "Probe (1).state.auto").stat().st_size
+    profiles.write_text(f"[{name}]\ncore=gearboy\n")
+    launch("Game Boy: Probe (1) (-)")
     config = home / "retroarch.cfg"
     config.write_text(config.read_text().replace('savestate_auto_load = "false"', 'savestate_auto_load = "true"'))
     before = config.read_bytes()
-    (data / ".flip-game-profiles-v1").write_text(f"{name}\tgearboy\t-\t2\n")
+    profiles.write_text(f"[{name}]\ncore=gearboy\naspect=fill\n")
     launch("Game Boy: Probe (1) (-)")
     assert config.read_bytes() == before
     assert "Auto-loading save state" in (tmp / "log").read_text()

@@ -79,6 +79,34 @@ Folder apps start in their folder; loose scripts start in **DATA/Apps**.
 The menu lists up to 32 SD apps plus the three built-ins. To remove an app, delete its
 package, script or folder from **Apps** on your computer.
 
+### Editable launch profiles
+
+Bundled apps work without any setup. Flip reads their executables and
+launch modes from SYSTEM; the SD card only overrides approved settings.
+In `DATA/Config/Apps/terminal.conf`, for example:
+
+```ini
+title=My Terminal
+cwd=data
+```
+
+`cwd=base` (the default) starts Terminal in its temporary home; `data` and
+`apps` start it in the corresponding DATA folder. Add one `arg=` line per
+literal argument if needed. No quotes, shell evaluation or environment
+injection is required or supported. Keep the existing patched terminal and
+its non-root, console-only permissions. Remove an override to restore its
+factory profile. Music and Explorer allow title and description overrides;
+their privileged launch parameters are fixed.
+
+New apps still go in `DATA/Apps` as a trusted script, folder with
+`launch.sh` or compatible IPK. Create
+`DATA/Config/Apps/SD/<exact filename or folder name>.conf` to configure the
+entry, e.g. `Hello.sh.conf`. Scripts accept `cwd` and literal `arg` lines;
+IPKs retain their own validated launch metadata and accept only display
+overrides. Press Y to reload names in Apps. Invalid profiles fall back to
+defaults, and DATA stays `noexec`. No profile can choose a privileged target,
+set a loader environment or change who an app runs as.
+
 ### MiyooCFW homebrew
 
 Copy the original [GMU musl m1](https://github.com/Apaczer/gmu/releases/download/v0.10.2-rc1-m1/gmu-miyoo-m1_musl.ipk)

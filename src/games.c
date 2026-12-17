@@ -3,6 +3,7 @@
 #include "explorer.h"
 #include "keypad.h"
 #include "screen.h"
+#include "launch-config.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -22,52 +23,20 @@
 #define MTP FLIP_RUN "/flip-usb.ffs"
 #define GENERATION FLIP_RUN "/flip-games.rescan"
 #define CACHE DATA "/.flip-games-v1"
-#define PROFILES DATA "/.flip-game-profiles-v1"
+#define CONFIG DATA "/Config"
+#define PROFILES CONFIG "/Games.ini"
+#define OLD_PROFILES DATA "/.flip-game-profiles-v1"
 #define DIR_FLAGS (O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
 enum { PATH_CAP = 768, ROM_LIMIT = 4096, PACK_LIMIT = 24, DEPTH = 12 };
 
-static const struct system {
-    const char *id, *title, *cores;
-} systems[] = {
-    {"gb", "Game Boy", "gearboy|gambatte|mgba"},
-    {"gbc", "Game Boy Color", "gearboy|gambatte|mgba"},
-    {"gba", "GBA", "gpsp|mgba"},
-    {"nes", "NES / Famicom", "fceumm|quicknes"},
-    {"snes", "SNES", "snes9x2005|snes9x2002"},
-    {"megadrive", "Mega Drive", "genesisplusgx|picodrive|genesisplusgxwide"},
-    {"segacd", "Sega CD", "genesisplusgx|picodrive|genesisplusgxwide"},
-    {"sega32x", "Sega 32X", "picodrive"},
-    {"sms", "Master System", "gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide"},
-    {"gg", "Game Gear", "gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide"},
-    {"sg1000", "SG-1000", "gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide"},
-    {"ps1", "PlayStation", "pcsx_rearmed"},
-    {"pce", "PC Engine", "mednafen_pce_fast"},
-    {"arcade", "Arcade", "mame2003_plus|mame2003|mame2000"},
-    {"ngp", "Neo Geo Pocket", "race"}, {"ws", "WonderSwan", "mednafen_wswan"},
-    {"atari2600", "Atari 2600", "stella2014"}, {"atari5200", "Atari 5200", "a5200|atari800"},
-    {"atari7800", "Atari 7800", "prosystem"}, {"atari8bit", "Atari 8-bit", "atari800"},
-    {"lynx", "Atari Lynx", "handy"}, {"coleco", "ColecoVision", "gearcoleco"},
-    {"msx", "MSX", "bluemsx|fmsx"}, {"cpc", "Amstrad CPC", "cap32"},
-    {"zxspectrum", "ZX Spectrum", "fuse"}, {"zx81", "ZX81", "81"},
-    {"intellivision", "Intellivision", "freeintv"}, {"odyssey2", "Odyssey 2", "o2em"},
-    {"vectrex", "Vectrex", "vecx"}, {"channelf", "Channel F", "freechaf"},
-    {"supervision", "Supervision", "potator"}, {"arduboy", "Arduboy", "arduous"},
-    {"pokemini", "Pokemon Mini", "pokemini"}, {"gameandwatch", "Game & Watch", "gw"},
-    {"pico8", "PICO-8", "retro8"}, {"chip8", "CHIP-8", "jaxe"}, {"tic80", "TIC-80", "tic80"},
-    {"bk", "Elektronika BK", "bk"}, {"thomson", "Thomson", "theodore"},
-    {"pc88", "PC-88", "quasi88"}, {"x1", "Sharp X1", "x1"},
-    {"mac", "Macintosh", "minivmac"}, {"vmu", "Dreamcast VMU", "vemulator"},
-    {"ti", "TI Calculator", "numero"}, {"doom", "Doom", "prboom"},
-    {"quake", "Quake", "tyrquake"}, {"wolfenstein", "Wolfenstein", "ecwolf"},
-    {"scummvm", "ScummVM", "scummvm"}, {"cavestory", "Cave Story", "nxengine"},
-    {"cannonball", "Cannonball", "cannonball"}, {"dinothawr", "Dinothawr", "dinothawr"},
-    {"flashback", "Flashback", "reminiscence"}, {"jumpnbump", "Jump 'n Bump", "jumpnbump"},
-    {"lutro", "Lutro", "lutro"}, {"chailove", "ChaiLove", "chailove"},
-    {"lowresnx", "LowRes NX", "lowresnx"}, {"microw8", "MicroW8", "uw8"},
-    {"wasm4", "WASM-4", "wasm4"}, {"vaporspec", "VaporSpec", "vaporspec"},
-    {"xrick", "XRick", "xrick"}, {"cdg", "PocketCDG", "pocketcdg"}, {"gme", "Game Music", "gme"},
-};
-enum { SYSTEM_COUNT = sizeof systems / sizeof *systems };
+enum { SYSTEM_COUNT = 72 };
+static struct system {
+    const char *id, *title, *cores, *unique;
+    bool folder_only;
+} systems[SYSTEM_COUNT];
+static char console_data[8192];
+static int system_count;
+
 struct core { char id[32], title[64], formats[192]; };
 struct rom { char *path; int sys; };
 struct profile { char core[32], bios[NAME_SIZE]; int aspect; }; // -1: inherit
@@ -163,33 +132,23 @@ static int identify(const struct games *g, const char *path)
 {
     const char *suffix = ext(path);
     if (!*suffix) return -1;
-    // Distinct cartridge formats win over folder names. In particular a GBA
-    // core that also accepts GB must not cause a second listing for one ROM.
-    const char *preferred =
-        token("gb|dmg", suffix) ? "gb" : token("gbc|cgb", suffix) ? "gbc" :
-        token("gba|agb|gbz|u1", suffix) ? "gba" : token("nes|fds|unf|unif", suffix) ? "nes" :
-        token("sfc|smc|fig|bsx|swc", suffix) ? "snes" :
-        token("md|smd|gen|mdx", suffix) ? "megadrive" : token("32x|pco", suffix) ? "sega32x" :
-        token("sms", suffix) ? "sms" : token("gg", suffix) ? "gg" : token("sg", suffix) ? "sg1000" :
-        token("ngp|ngc|ngpc|npc", suffix) ? "ngp" : token("ws|wsc", suffix) ? "ws" :
-        token("pce", suffix) ? "pce" : NULL;
-    if (preferred)
-        for (int s = 0; s < SYSTEM_COUNT; ++s)
-            if (!strcmp(preferred, systems[s].id))
-                return cores_for(g, s, path, NULL) ? s : -1;
+    // Declared unique formats win over folder names and cross-core extensions.
+    for (int i = 0; i < system_count; ++i)
+        if (token(systems[i].unique, suffix))
+            return cores_for(g, i, path, NULL) ? i : -1;
     // Explicit system folders disambiguate .bin, .zip and disc images.
     const char *slash = strchr(path, '/');
     if (slash) {
         char top[NAME_SIZE];
         snprintf(top, sizeof top, "%.*s", (int)(slash - path), path);
-        for (int s = 0; s < SYSTEM_COUNT; ++s)
+        for (int s = 0; s < system_count; ++s)
             if (!strcasecmp(top, systems[s].id))
                 return cores_for(g, s, path, NULL) ? s : -1;
     }
     if (token("bin|rom|zip|cue|chd|iso|img|m3u|dsk|exe|png|game|sgb", suffix)) return -1;
     int match = -1;
-    for (int s = 0; s < SYSTEM_COUNT; ++s) {
-        if (!strcmp(systems[s].id, "xrick") || !cores_for(g, s, path, NULL)) continue;
+    for (int s = 0; s < system_count; ++s) {
+        if (systems[s].folder_only || !cores_for(g, s, path, NULL)) continue;
         if (match >= 0) return -1;
         match = s;
     }
@@ -317,8 +276,8 @@ static void load_cache(struct games *g)
         *end = *path++ = 0;
         if (!relative(path)) continue;
         int s = 0;
-        while (s < SYSTEM_COUNT && strcmp(line, systems[s].id)) ++s;
-        if (s == SYSTEM_COUNT || !cores_for(g, s, path, NULL)) continue;
+        while (s < system_count && strcmp(line, systems[s].id)) ++s;
+        if (s == system_count || !cores_for(g, s, path, NULL)) continue;
         char *copy = strdup(path);
         if (!copy) break;
         g->roms[g->nroms++] = (struct rom){copy, s};
@@ -336,7 +295,29 @@ struct games *games_open(void)
     if (!g->roms) { free(g); return NULL; }
     g->sys = -1;
     g->refresh = true;
-    FILE *f = read_file(FLIP_LIBRETRO "/systems");
+    system_count = 0;
+    FILE *f = read_file(FLIP_LIBRETRO "/consoles");
+    if (f) {
+        size_t n = fread(console_data, 1, sizeof console_data - 1, f);
+        bool read_all = !ferror(f) && fgetc(f) == EOF;
+        fclose(f);
+        console_data[n] = 0;
+        char *lines;
+        for (char *line = read_all ? strtok_r(console_data, "\r\n", &lines) : NULL;
+             line && system_count < SYSTEM_COUNT; line = strtok_r(NULL, "\r\n", &lines)) {
+            if (*line == '#') continue;
+            char *fields;
+            char *id = strtok_r(line, "\t", &fields);
+            char *title = strtok_r(NULL, "\t", &fields);
+            char *cores = strtok_r(NULL, "\t", &fields);
+            char *unique = strtok_r(NULL, "\t", &fields);
+            char *mode = strtok_r(NULL, "\t", &fields);
+            if (!id || !title || !cores || !unique || !mode ||
+                (strcmp(mode, "auto") && strcmp(mode, "folder"))) continue;
+            systems[system_count++] = (struct system){id, title, cores, unique, !strcmp(mode, "folder")};
+        }
+    }
+    f = read_file(FLIP_LIBRETRO "/systems");
     if (f) {
         while (g->ncores < sizeof g->cores / sizeof *g->cores) {
             struct core *c = &g->cores[g->ncores];
@@ -455,50 +436,114 @@ static bool parse_profile(const char *line, struct profile *out)
     return true;
 }
 
+static bool in_section(const char *line)
+{
+    size_t n = strlen(line);
+    return n >= 3 && *line == '[' && line[n - 1] == ']';
+}
+
+static bool section_matches(const char *line, const char *key)
+{
+    return in_section(line) && strlen(line) == strlen(key) + 2 &&
+           !strncasecmp(line + 1, key, strlen(key));
+}
+
 static struct profile get_profile(const char *key)
 {
-    FILE *f = read_file(PROFILES);
     struct profile result = inherited;
+    FILE *f = read_file(PROFILES);
+    bool old = !f && errno == ENOENT;
+    if (old) f = read_file(OLD_PROFILES);
     if (!f) return result;
     char line[PATH_CAP + 320];
+    bool section = false;
     while (fgets(line, sizeof line, f)) {
-        char *value = strchr(line, '\t');
-        if (value && (size_t)(value - line) == strlen(key) && !memcmp(line, key, strlen(key)) &&
-            parse_profile(value + 1, &result)) break;
+        char *p = config_trim(line);
+        if (old) {
+            char *value = strchr(p, '\t');
+            if (value && (size_t)(value - p) == strlen(key) &&
+                !strncasecmp(p, key, strlen(key)) && parse_profile(value + 1, &result)) break;
+            continue;
+        }
+        if (in_section(p)) {
+            section = section_matches(p, key);
+            continue;
+        }
+        if (!section) continue;
+        char *v = strchr(p, '=');
+        if (!v) continue;
+        *v++ = 0;
+        p = config_trim(p);
+        v = config_trim(v);
+        size_t n = strlen(v);
+        if (!strcmp(p, "core") && n < sizeof result.core &&
+            strspn(v, "abcdefghijklmnopqrstuvwxyz0123456789_") == n) strcpy(result.core, v);
+        if (!strcmp(p, "bios") && (!n || !strcmp(v, "@") || component(v, n))) strcpy(result.bios, v);
+        if (!strcmp(p, "aspect")) {
+            if (!*v || !strcmp(v, "inherit")) result.aspect = -1;
+            else if (!strcmp(v, "default")) result.aspect = 0;
+            else if (!strcmp(v, "keep")) result.aspect = 1;
+            else if (!strcmp(v, "fill")) result.aspect = 2;
+        }
     }
     fclose(f);
     return result;
 }
 
 struct save_profile { const char *key; struct profile value; };
+
+static bool emit_profile(FILE *out, const char *key, struct profile p)
+{
+    static const char *const aspect[] = {"default", "keep", "fill"};
+    if (!p.core[0] && !p.bios[0] && p.aspect < 0) return true;
+    return fprintf(out, "\n[%s]\n", key) >= 0 &&
+           (!p.core[0] || fprintf(out, "core=%s\n", p.core) >= 0) &&
+           (!p.bios[0] || fprintf(out, "bios=%s\n", p.bios) >= 0) &&
+           (p.aspect < 0 || fprintf(out, "aspect=%s\n", aspect[p.aspect]) >= 0);
+}
+
 static bool write_profile(FILE *out, void *ctx)
 {
     const struct save_profile *save = ctx;
     FILE *f = read_file(PROFILES);
+    bool old = !f && errno == ENOENT;
+    if (old) f = read_file(OLD_PROFILES);
     if (!f && errno != ENOENT) return false;
+    if (old && fputs("# [system ID] or [ROM path relative to DATA/ROMs]\n", out) == EOF) {
+        if (f) fclose(f);
+        return false;
+    }
     if (f) {
-        char line[PATH_CAP + 320];
+        char line[PATH_CAP + 320], scanline[sizeof line];
+        bool skip = false, ok = true;
         while (fgets(line, sizeof line, f)) {
-            const char *sep = strchr(line, '\t');
-            if (sep && (size_t)(sep - line) == strlen(save->key) &&
-                !memcmp(line, save->key, strlen(save->key))) continue;
-            if (fputs(line, out) == EOF) { fclose(f); return false; }
+            strcpy(scanline, line);
+            char *p = config_trim(scanline);
+            if (old) {
+                char *value = strchr(p, '\t');
+                if (!value) continue;
+                *value++ = 0;
+                struct profile prior;
+                if (relative(p) && strcasecmp(p, save->key) && parse_profile(value, &prior) &&
+                    !emit_profile(out, p, prior)) { ok = false; break; }
+            } else {
+                if (in_section(p)) skip = section_matches(p, save->key);
+                if (!skip && fputs(line, out) == EOF) { ok = false; break; }
+            }
         }
-        bool ok = !ferror(f);
+        if (ferror(f)) ok = false;
         fclose(f);
         if (!ok) return false;
     }
-    const struct profile *p = &save->value;
-    if (!p->core[0] && !p->bios[0] && p->aspect < 0) return true;
-    return fprintf(out, "%s\t%s\t%s\t%d\n", save->key, p->core[0] ? p->core : "-",
-                   p->bios[0] ? p->bios : "-", p->aspect) > 0;
+    return emit_profile(out, save->key, save->value);
 }
 
 static bool save_profile(const char *key, struct profile p)
 {
     if (!lock_data()) return false;
     struct save_profile save = {key, p};
-    bool ok = atomic_save(PROFILES, write_profile, &save);
+    bool ok = (!mkdir(CONFIG, 0755) || errno == EEXIST) &&
+              atomic_save(PROFILES, write_profile, &save);
     rmdir(USB_LOCK);
     return ok;
 }
@@ -511,17 +556,24 @@ static struct profile effective(const struct games *g, int sys, const char *path
     unsigned candidates[72], n = cores_for(g, sys, path, candidates);
     if (!n) return inherited;
     const char *id = g->cores[candidates[0]].id;
+    bool base_ok = !base.core[0], game_ok = !game.core[0];
     for (unsigned i = 0; i < n; ++i)
-        if (!strcmp(base.core, g->cores[candidates[i]].id)) id = g->cores[candidates[i]].id;
+        if (!strcmp(base.core, g->cores[candidates[i]].id)) {
+            base_ok = true;
+            id = g->cores[candidates[i]].id;
+        }
     const char *base_core = id;
     for (unsigned i = 0; i < n; ++i)
-        if (!strcmp(game.core, g->cores[candidates[i]].id)) id = g->cores[candidates[i]].id;
+        if (!strcmp(game.core, g->cores[candidates[i]].id)) {
+            game_ok = true;
+            id = g->cores[candidates[i]].id;
+        }
 
     struct profile result = inherited;
     strcpy(result.core, id);
-    // A BIOS pack follows its core, not a later override to a different core.
-    if (game.bios[0]) strcpy(result.bios, game.bios);
-    else if (!strcmp(id, base_core)) strcpy(result.bios, base.bios);
+    // A BIOS pack follows a valid core choice, not a fallback or override.
+    if (game_ok && game.bios[0]) strcpy(result.bios, game.bios);
+    else if (base_ok && !strcmp(id, base_core)) strcpy(result.bios, base.bios);
     if (!result.bios[0]) strcpy(result.bios, "@");
     result.aspect = game.aspect >= 0 ? game.aspect : base.aspect >= 0 ? base.aspect : 0;
     return result;
@@ -530,17 +582,11 @@ static struct profile effective(const struct games *g, int sys, const char *path
 static bool contains_firmware(int dir, const char *core)
 {
     struct stat st;
-    if (!strcmp(core, "gearboy")) {
-        return (!fstatat(dir, "dmg_boot.bin", &st, AT_SYMLINK_NOFOLLOW) &&
-                S_ISREG(st.st_mode) && st.st_size == 256) ||
-               (!fstatat(dir, "cgb_boot.bin", &st, AT_SYMLINK_NOFOLLOW) &&
-                S_ISREG(st.st_mode) && st.st_size == 2304);
-    }
     char info[PATH_CAP], line[PATH_CAP];
     snprintf(info, sizeof info, FLIP_LIBRETRO "/%s_libretro.info", core);
     FILE *f = read_file(info);
-    if (!f) return false;
-    bool ok = false;
+    if (!f) return true; // No metadata: let the user point RetroArch at a pack.
+    bool ok = false, declared = false;
     while (fgets(line, sizeof line, f)) {
         if (strncmp(line, "firmware", 8)) continue;
         char *p = line + 8;
@@ -550,6 +596,7 @@ static bool contains_firmware(int dir, const char *core)
         if (!name) continue;
         char *end = strchr(++name, '"');
         if (!end || !component(name, end - name)) continue;
+        declared = true;
         *end = 0;
         if (!fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) && S_ISREG(st.st_mode) && st.st_size > 0) {
             ok = true;
@@ -557,7 +604,7 @@ static bool contains_firmware(int dir, const char *core)
         }
     }
     fclose(f);
-    return ok;
+    return ok || !declared;
 }
 
 static bool pack_valid(const char *core, const char *pack)

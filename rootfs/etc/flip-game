@@ -7,64 +7,44 @@ fail() {
     exit 1
 }
 
+[ "$#" -eq 4 ] || fail "Invalid game request."
 case "/$1/" in
     *//*|*/.*|*'#'*) fail "Invalid ROM path. Avoid hidden names and #." ;;
 esac
-catalog=/usr/share/libretro/systems
-pack=@
-aspect=0
-explicit=false
-id=gearboy
-builtin=false
-if [ "$#" -eq 4 ]; then
-    explicit=true
-    id=$2
-    pack=$3
-    aspect=$4
-    case "$pack" in ""|.*|*/*|*'"'*|*'\'*|*'#'*) fail "Invalid BIOS pack." ;; esac
-    case "$aspect" in 0|1|2) ;; *) fail "Invalid display setting." ;; esac
-elif [ "$#" -ne 1 ]; then
-    fail "Invalid game request."
-fi
-if [ -f "$catalog" ]; then
-    $explicit || id=${1%%/*}
-    case "$id" in ""|*[!a-z0-9_]*) fail "Invalid core name." ;; esac
-    formats=
-    while read -r key rest; do
-        if [ "$id" = "$key" ]; then
-            formats=${rest##*"	"}
-            break
-        fi
-    done < "$catalog"
-    [ -n "$formats" ] || fail "Unknown core. Check SYSTEM."
-    $explicit || set -- "${1#*/}"
-    if $explicit; then
-        suffix=${1##*.}
-        suffix=$(printf '%s' "$suffix" | /bin/busybox tr A-Z a-z)
-        case "|$formats|" in
-            *"|$suffix|"*|*'|*|'*) ;;
-            *) fail "ROM extension is incompatible with the selected core." ;;
-        esac
+metadata=/usr/share/libretro
+catalog=$metadata/systems
+id=$2
+pack=$3
+aspect=$4
+case "$id" in ""|*[!a-z0-9_]*) fail "Invalid core name." ;; esac
+case "$pack" in ""|.*|*/*|*'"'*|*'\'*|*'#'*) fail "Invalid BIOS pack." ;; esac
+case "$aspect" in 0|1|2) ;; *) fail "Invalid display setting." ;; esac
+formats=
+while read -r key rest; do
+    if [ "$id" = "$key" ]; then
+        formats=${rest##*"	"}
+        break
     fi
-    if [ "$formats" = - ]; then
-        [ "$1" = @ ] || fail "This core takes no ROM."
-        builtin=true
-    fi
-else
-    case "$1" in
-        *.[gG][bB]|*.[gG][bB][cC]) ;;
-        *) fail "Use a GB or GBC file in DATA/ROMs." ;;
-    esac
-fi
+done < "$catalog"
+[ -n "$formats" ] || fail "Unknown core. Check SYSTEM."
+[ "$formats" != - ] || fail "This core takes no ROM."
+suffix=${1##*.}
+suffix=$(printf '%s' "$suffix" | /bin/busybox tr A-Z a-z)
+case "|$formats|" in
+    *"|$suffix|"*|*'|*|'*) ;;
+    *) fail "ROM extension is incompatible with the selected core." ;;
+esac
 rom=/run/flip-data/ROMs/$1
 core=/usr/lib/libretro/${id}_libretro.so
-$builtin || { [ -f "$rom" ] && [ -s "$rom" ]; } || fail "Game missing or empty. Check DATA/ROMs."
+{ [ -f "$rom" ] && [ -s "$rom" ]; } || fail "Game missing or empty. Check DATA/ROMs."
 [ -s "$core" ] || fail "$id core missing. Reflash Flip SYSTEM."
 [ -x /bin/retroarch ] || fail "RetroArch missing. Reflash Flip SYSTEM."
 
 # Keep the extension and the relative path so duplicate titles cannot share saves.
 slot=$1
-[ "$id" = gearboy ] || slot=.cores/$id/$1
+legacy=
+if [ -r "$metadata/legacy-save-core" ]; then read -r legacy < "$metadata/legacy-save-core" || true; fi
+[ "$id" = "$legacy" ] || slot=.cores/$id/$1
 saves=$HOME/saves/$slot
 states=$HOME/states/$slot
 firmware=/run/flip-data/BIOS
@@ -94,9 +74,7 @@ launch() {
     cat "$cfg" > "$work/global.cfg" || fail "Cannot prepare game configuration."
     {
         if [ "$pack" != @ ]; then printf 'system_directory = "%s"\n' "$firmware"; fi
-        if [ "${gearboy_pack:-0}" = 1 ]; then
-            printf 'core_options_path = "%s"\ngame_specific_options = "false"\nglobal_core_options = "true"\n' "$work/gearboy.opt"
-        elif ! /bin/busybox grep -Eq '^core_options_path[[:space:]]*=[[:space:]]*"[^"]+"' "$cfg"; then
+        if ! /bin/busybox grep -Eq '^core_options_path[[:space:]]*=[[:space:]]*"[^"]+"' "$cfg"; then
             # A different --config parent would otherwise redirect this default.
             printf 'core_options_path = "%s/retroarch-core-options.cfg"\n' "$HOME"
         fi
@@ -108,65 +86,4 @@ launch() {
     exec /bin/retroarch --config "$work/global.cfg" --appendconfig "$work/game.cfg" \
         -L "$core" -s "$saves/" -S "$states/" "$@"
 }
-if $builtin; then launch; fi
-
-check_gearboy() {
-    # Gearboy defaults to internal boot. Check only explicitly enabled boot ROMs.
-    option() {
-        [ -f "$1" ] && /bin/busybox grep -Eq "^$2[[:space:]]*=[[:space:]]*\"$3\"" "$1"
-    }
-
-    # Match RetroArch 1.16 runloop.c precedence within Flip's config directories.
-    dir=$HOME/.retroarch/config/Gearboy
-    options=$HOME/retroarch-core-options.cfg
-    if [ -f "$dir/Gearboy.opt" ] && ! option "$cfg" global_core_options true; then
-        options=$dir/Gearboy.opt
-    fi
-    if ! option "$cfg" game_specific_options false; then
-        parent=${rom%/*}
-        title=${rom##*/}
-        folder_opt=$dir/${parent##*/}.opt
-        game_opt=$dir/${title%.*}.opt
-        if [ -f "$game_opt" ]; then
-            options=$game_opt
-        elif [ -f "$folder_opt" ]; then
-            options=$folder_opt
-        fi
-    fi
-
-    # Gearboy 3.4.1 Cartridge::IsCGB accepts exactly 0x80 and 0xc0.
-    # The Advance option changes startup registers, not the cartridge's CGB flag.
-    set -- $(od -An -tu1 -j323 -N1 "$rom")
-    model=dmg
-    bios=dmg_boot.bin
-    case "${1:-}" in
-        128|192)
-            if ! option "$options" gearboy_model "Game Boy DMG"; then
-                model=gbc
-                bios=cgb_boot.bin
-            fi ;;
-        "") fail "Incomplete Game Boy header. Check the ROM." ;;
-    esac
-    if [ "$pack" != @ ] || option "$options" "gearboy_bootrom_$model" Enabled; then
-        [ -s "$firmware/$bios" ] ||
-            fail "Missing BIOS: $bios. Check the BIOS pack or ${options##*/}."
-    fi
-    if [ "$pack" != @ ]; then
-        work=${FLIP_GAME_WORK:?}
-        expected=256
-        [ "$model" != gbc ] || expected=2304
-        size=$(/bin/busybox wc -c < "$firmware/$bios")
-        [ "$size" -eq "$expected" ] || fail "Incompatible BIOS size: $bios."
-        # Enable only the selected boot ROM for this process. Preserve the
-        # effective game/folder/core options and leave their files untouched.
-        {
-            if [ -f "$options" ]; then
-                /bin/busybox sed "/^gearboy_bootrom_$model[[:space:]]*=/d" "$options"
-            fi
-            printf 'gearboy_bootrom_%s = "Enabled"\n' "$model"
-        } > "$work/gearboy.opt" || fail "Cannot prepare Gearboy options."
-        gearboy_pack=1
-    fi
-}
-if [ "$id" = gearboy ]; then check_gearboy; fi
 launch "$rom"

@@ -13,7 +13,7 @@ uid_t __wrap_getuid(void) { return dropped ? 1002 : 0; }
 gid_t __wrap_getgid(void) { return dropped ? 1002 : 0; }
 int __wrap_setuid(uid_t id) { dropped = id == 1002; return dropped ? 0 : -1; }
 int __wrap_setgid(gid_t id) { return id == 1002 ? 0 : -1; }
-int __wrap_setgroups(size_t n, const gid_t *ids) { return n == 1 && *ids == 1001 ? 0 : -1; }
+int __wrap_setgroups(size_t n, const gid_t *ids) { return n == 0 || (n == 1 && *ids == 1001) ? 0 : -1; }
 int keypad_open(void) { return open("/dev/zero", O_RDONLY | O_CLOEXEC); }
 int __wrap_tcgetattr(int fd, struct termios *x) { (void)fd; memset(x, 0, sizeof *x); return 0; }
 int __wrap_tcsetattr(int fd, int action, const struct termios *x)

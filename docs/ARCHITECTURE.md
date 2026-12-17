@@ -36,6 +36,8 @@ UID 1004 and the DATA group before opening the volume. [Editing](../src/editor.c
 uses an exclusive temporary sibling and a checked rename. [Terminal](../src/homebrew.c)
 uses the existing SDL supervisor, with no audio grants. Its shell runs
 as UID/GID 1002 on a devpts slave. Neither program is part of the launcher.
+The terminal command is a SYSTEM app profile; DATA settings may change
+arguments or the working directory but never the target or privilege level.
 
 [Games](../src/games.c) is part of Flip Launcher, not a mode of Explorer.
 Its background worker rebuilds the ROM index; saved profiles live separately

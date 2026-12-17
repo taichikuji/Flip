@@ -22,7 +22,7 @@ compile storage-cache src/storage.c tests/test_storage_cache.c \
 python3 tests/test_storage_cache.py "$work/storage-cache"
 
 shared=(src/{screen,theme,battery,keypad}.c)
-compile launcher -D_GNU_SOURCE src/{launcher,games,apps}.c "${shared[@]}"
+compile launcher -D_GNU_SOURCE src/{launcher,games,apps,app-profile}.c "${shared[@]}"
 python3 tests/test_launcher.py "$work/launcher"
 compile games-catalog tests/test_games_catalog.c
 mkdir "$work/games"
@@ -35,10 +35,13 @@ mkdir "$work/files"
 "$work/explorer" "$work/files"
 compile menu src/{menu,sound}.c "${shared[@]}"
 python3 tests/test_menu.py "$work/menu"
-compile homebrew -D_GNU_SOURCE tests/test_homebrew.c src/{ipk,keypad}.c -lz
+compile homebrew -D_GNU_SOURCE tests/test_homebrew.c src/{ipk,keypad,app-profile}.c -lz
 python3 tests/test_homebrew.py "$work/homebrew"
-compile apps -D_GNU_SOURCE tests/test_apps.c src/{apps,battery}.c
+compile apps -D_GNU_SOURCE tests/test_apps.c src/{apps,battery,app-profile}.c
 python3 tests/test_apps.py "$work/apps"
+compile app-profile tests/test_app_profile.c
+mkdir "$work/profiles"
+"$work/app-profile" "$work/profiles"
 compile menu.o -Dmain=menu_main -c src/menu.c
 compile screen tests/test_screen.c "$work/menu.o" src/{screen,theme,battery,sound}.c \
     -Wl,--wrap={open,close,ioctl,mmap,munmap,system,read}

@@ -1,0 +1,63 @@
+# system	title	core priority	unique extensions	detection
+gb	Game Boy	gambatte|gearboy|mgba	gb|dmg	auto
+gbc	Game Boy Color	gambatte|gearboy|mgba	gbc|cgb	auto
+gba	GBA	gpsp|mgba	gba|agb|gbz|u1	auto
+nes	NES / Famicom	fceumm|quicknes	nes|fds|unf|unif	auto
+snes	SNES	snes9x2005|snes9x2002	sfc|smc|fig|bsx|swc	auto
+megadrive	Mega Drive	genesisplusgx|picodrive|genesisplusgxwide	md|smd|gen|mdx	auto
+segacd	Sega CD	genesisplusgx|picodrive|genesisplusgxwide	-	auto
+sega32x	Sega 32X	picodrive	32x|pco	auto
+sms	Master System	gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide	sms	auto
+gg	Game Gear	gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide	gg	auto
+sg1000	SG-1000	gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide	sg	auto
+ps1	PlayStation	pcsx_rearmed	-	auto
+pce	PC Engine	mednafen_pce_fast	pce	auto
+arcade	Arcade	mame2003_plus|mame2003|mame2000	-	auto
+ngp	Neo Geo Pocket	race	ngp|ngc|ngpc|npc	auto
+ws	WonderSwan	mednafen_wswan	ws|wsc	auto
+atari2600	Atari 2600	stella2014	-	auto
+atari5200	Atari 5200	a5200|atari800	-	auto
+atari7800	Atari 7800	prosystem	-	auto
+atari8bit	Atari 8-bit	atari800	-	auto
+lynx	Atari Lynx	handy	-	auto
+coleco	ColecoVision	gearcoleco	-	auto
+msx	MSX	bluemsx|fmsx	-	auto
+cpc	Amstrad CPC	cap32	-	auto
+zxspectrum	ZX Spectrum	fuse	-	auto
+zx81	ZX81	81	-	auto
+intellivision	Intellivision	freeintv	-	auto
+odyssey2	Odyssey 2	o2em	-	auto
+vectrex	Vectrex	vecx	-	auto
+channelf	Channel F	freechaf	-	auto
+supervision	Supervision	potator	-	auto
+arduboy	Arduboy	arduous	-	auto
+pokemini	Pokemon Mini	pokemini	-	auto
+gameandwatch	Game & Watch	gw	-	auto
+pico8	PICO-8	retro8	-	auto
+chip8	CHIP-8	jaxe	-	auto
+tic80	TIC-80	tic80	-	auto
+bk	Elektronika BK	bk	-	auto
+thomson	Thomson	theodore	-	auto
+pc88	PC-88	quasi88	-	auto
+x1	Sharp X1	x1	-	auto
+mac	Macintosh	minivmac	-	auto
+vmu	Dreamcast VMU	vemulator	-	auto
+ti	TI Calculator	numero	-	auto
+doom	Doom	prboom	-	auto
+quake	Quake	tyrquake	-	auto
+wolfenstein	Wolfenstein	ecwolf	-	auto
+scummvm	ScummVM	scummvm	-	auto
+cavestory	Cave Story	nxengine	-	auto
+cannonball	Cannonball	cannonball	-	auto
+dinothawr	Dinothawr	dinothawr	-	auto
+flashback	Flashback	reminiscence	-	auto
+jumpnbump	Jump 'n Bump	jumpnbump	-	auto
+lutro	Lutro	lutro	-	auto
+chailove	ChaiLove	chailove	-	auto
+lowresnx	LowRes NX	lowresnx	-	auto
+microw8	MicroW8	uw8	-	auto
+wasm4	WASM-4	wasm4	-	auto
+vaporspec	VaporSpec	vaporspec	-	auto
+xrick	XRick	xrick	-	folder
+cdg	PocketCDG	pocketcdg	-	auto
+gme	Game Music	gme	-	auto

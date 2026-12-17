@@ -1,5 +1,6 @@
 /* Replaceable V90 home screen. System and recovery actions stay in flip-menu. */
 #include "apps.h"
+#include "app-profile.h"
 #include "battery.h"
 #include "games.h"
 #include "keypad.h"
@@ -115,6 +116,11 @@ static void show_apps(bool preview, const struct apps_page *p, int charge, bool 
         fflush(stdout);
 }
 
+static const char *builtin_id(const struct app_entry *entry)
+{
+    return !entry->filename[0] ? "music" : entry->filename[0] == '/' ? entry->filename + 1 : NULL;
+}
+
 static void refresh_apps(struct apps_page *p, const char *path, bool music)
 {
     if (p->folder >= 0)
@@ -131,6 +137,12 @@ static void refresh_apps(struct apps_page *p, const char *path, bool music)
     p->entries[p->count++] = (struct app_entry){
         .filename = TERMINAL_ID, .title = "Terminal", .description = "Linux shell", .icon = APP_TERMINAL,
     };
+    for (size_t i = 0; i < p->count; ++i) {
+        struct app_profile profile;
+        if (!app_profile_builtin(builtin_id(&p->entries[i]), &profile)) continue;
+        if (profile.title[0]) strcpy(p->entries[i].title, profile.title);
+        if (profile.description[0]) strcpy(p->entries[i].description, profile.description);
+    }
     if (p->folder >= 0) {
         p->count += apps_scan(p->folder, p->entries + p->count);
         char disk[APP_FILENAME];
@@ -431,24 +443,22 @@ int main(int argc, char **argv)
                     apps.notice = NULL;
                 } else if (apps.count && key == KEY_LEFTALT) {
                     const struct app_entry *entry = &apps.entries[apps.index];
-                    const bool music = !entry->filename[0];
-                    const bool explorer = !strcmp(entry->filename, EXPLORER_ID);
-                    const bool terminal = !strcmp(entry->filename, TERMINAL_ID);
+                    const char *id = builtin_id(entry);
                     if (preview) {
-                        printf("run %s\n", music || explorer || terminal ? entry->title : entry->filename);
+                        printf("run %s\n", id ? entry->title : entry->filename);
                     } else {
                         close(fd);
                         fd = -1;
-                        int code;
-                        if (explorer) {
-                            if (!run_system_app("/etc/flip-explorer", NULL, &code, apps.output))
-                                break;
-                        } else if (terminal) {
-                            if (!run_system_app("/bin/flip-helper", "--terminal", &code, apps.output))
-                                break;
-                        } else if (music) {
-                            if (!run_system_app("/bin/flip-music", NULL, &code, apps.output))
-                                break;
+                        int code = APP_UNREADABLE;
+                        if (id) {
+                            struct app_profile profile;
+                            if (!app_profile_builtin(id, &profile)) {
+                                strcpy(apps.output, "Missing factory app profile.");
+                            } else if (profile.supervised) {
+                                char arg[40];
+                                snprintf(arg, sizeof arg, "--app=%s", id);
+                                if (!run_system_app("/bin/flip-helper", arg, &code, apps.output)) break;
+                            } else if (!run_system_app(profile.target, NULL, &code, apps.output)) break;
                         } else {
                             if (entry->ipk) screen_close();
                             code = app_run(apps.folder, entry, apps.output);
@@ -457,7 +467,7 @@ int main(int argc, char **argv)
                         if ((fd = keypad_open()) < 0)
                             break;
                         dropped = false;
-                        record_output(&apps, code, music || explorer || terminal || entry->ipk);
+                        record_output(&apps, code, id || entry->ipk);
                     }
                 } else {
                     continue;

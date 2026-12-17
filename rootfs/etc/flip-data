@@ -133,6 +133,25 @@ mount -t vfat -o rw,nosuid,nodev,noexec,gid=1001,dmask=0002,fmask=0113 "$disk" "
     exit 1
 }
 : > /run/flip-data.mounted
+# Seed editable examples after mounting; missing or invalid settings never
+# block boot. Noclobber leaves existing config and old profiles intact.
+if mkdir -p "$target/Config/Apps/SD"; then
+    examples=/etc/flip-profiles/examples
+    if [ -f "$examples/ids" ]; then
+        while IFS= read -r id; do
+            case "$id" in ""|*[!a-z0-9_-]*) continue ;; esac
+            template="$examples/$id.conf"
+            [ -f "$template" ] || continue
+            file="$target/Config/Apps/$id.conf"
+            [ -e "$file" ] || (set -C; cat "$template" > "$file") 2>/dev/null || true
+        done < "$examples/ids"
+    fi
+    if [ ! -e "$target/.flip-game-profiles-v1" ] && [ ! -e "$target/Config/Games.ini" ] &&
+       [ -f /etc/flip-profiles/Games.ini ]; then
+        (set -C; cat /etc/flip-profiles/Games.ini > "$target/Config/Games.ini") 2>/dev/null || true
+    fi
+fi
+
 if [ "$1" != ready ]; then
     mkdir -p "$target/Music" "$target/ROMs" "$target/BIOS" "$target/Apps" || {
         report "could not create DATA folders"

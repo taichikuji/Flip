@@ -48,6 +48,7 @@ case "$1" in
 esac
 '''),
         "/run/flip-data.mounted": root / "mounted",
+        "/etc/flip-profiles": ROOT / "rootfs/etc/flip-profiles",
         "/bin/reboot": executable("reboot", 'echo unexpected-reboot >> actions\n'),
         "/sbin/mkfs.fat": executable("mkfs", '[ "$*" = "-F 32 -n DATA $PWD/disk" ] || exit 1; echo mkfs >> actions; [ "$FAIL_FORMAT" != 1 ] && touch formatted\n'),
     }
@@ -95,7 +96,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     assert logs[:5] == ["FLIPDATA: probe start", "FLIPDATA: probe new",
                         "FLIPDATA: welcome enter", "FLIPDATA: welcome exit=0",
                         "FLIPDATA: preparing data volume"], logs
-    assert {p.name for p in (root / "data").iterdir()} == {"Music", "ROMs", "BIOS", "Apps"}
+    assert {p.name for p in (root / "data").iterdir()} == {"Music", "ROMs", "BIOS", "Apps", "Config"}
     print("PASS: fresh setup finishes and unmounts before asking to flip the switch")
 
     marker = root / ".flip-welcomed"
@@ -133,9 +134,13 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
 
     data = root / "data"
     assert not (data / "Books").exists()
+    profile = data / "Config/Apps/terminal.conf"
+    assert profile.is_file() and (data / "Config/Games.ini").is_file()
+    profile.write_text("title=My terminal\n")
     (data / "Apps").rmdir()
     result, events = run("ready")
     assert result.returncode == 0 and events == ["mount"] and (data / "Apps").is_dir()
+    assert profile.read_text() == "title=My terminal\n"
     assert not (data / "Books").exists()
     (data / "Books").mkdir()
     book = data / "Books" / "keep.txt"

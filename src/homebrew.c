@@ -1,6 +1,7 @@
 #include "ipk.h"
 #include "keypad.h"
 #include "games.h"
+#include "app-profile.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -112,7 +113,7 @@ static int wait_app(pid_t pid, dev_t display)
     return 1;
 }
 
-static int supervise(dev_t display, bool terminal, char *const game[])
+static int supervise(dev_t display, struct app_profile *console_app, char *const game[])
 {
     int ready[2];
     if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) || pipe2(ready, O_CLOEXEC)) {
@@ -142,19 +143,22 @@ static int supervise(dev_t display, bool terminal, char *const game[])
             perror("Games");
             _exit(1);
         }
-        if (terminal) {
-            char *args[] = {"st-sdl", NULL};
+        if (console_app) {
+            char *args[APP_PROFILE_ARGS + 2] = {console_app->target};
+            for (unsigned i = 0; i < console_app->nargs; ++i) args[i + 1] = console_app->arg[i];
+            const char *cwd = app_profile_cwd(console_app);
+            if (cwd && chdir(cwd)) { perror("App working directory"); _exit(1); }
             char *env[] = {"PATH=/bin:/usr/bin", "HOME=" WORK, "SHELL=/bin/sh",
                            "SDL_VIDEODRIVER=fbcon", "SDL_FBDEV=/dev/fb0", "SDL_NOMOUSE=1",
                            "LD_LIBRARY_PATH=/usr/lib/flip-miyoo", NULL};
-            execve("/bin/st-sdl", args, env);
-            perror("Terminal");
+            execve(args[0], args, env);
+            perror("Console app");
             _exit(1);
         }
         ipk_run(ARCHIVE);
     }
     close(ready[1]);
-    if (!terminal && !game) close(ARCHIVE);
+    if (!console_app && !game) close(ARCHIVE);
     if (pid < 0) {
         perror("Cannot start app");
         close(ready[0]);
@@ -168,7 +172,7 @@ static int supervise(dev_t display, bool terminal, char *const game[])
     return wait_app(pid, display);
 }
 
-static int devices(bool terminal, char *const game[], char *message, size_t cap)
+static int devices(struct app_profile *console_app, char *const game[], char *message, size_t cap)
 {
     char keypad[64];
     const char *nodes[] = {"/dev/fb0", keypad, "/dev/tty0",
@@ -203,8 +207,8 @@ static int devices(bool terminal, char *const game[], char *message, size_t cap)
         perror("/dev/tty1");
         goto done;
     }
-    // Terminal needs the console but no playback devices.
-    for (int i = 0; i < (terminal ? 4 : COUNT); i++) {
+    // Console-only packages do not get playback devices.
+    for (int i = 0; i < (console_app ? 4 : COUNT); i++) {
         struct stat st;
         if (stat(nodes[i], &st) || !S_ISCHR(st.st_mode)) {
             if (i == COUNT - 1) continue; // Optional ALSA timer.
@@ -220,7 +224,7 @@ static int devices(bool terminal, char *const game[], char *message, size_t cap)
     // Don't hand the importer a privileged framebuffer descriptor.
     close(fb);
     fb = -1;
-    result = supervise(saved[0].st_rdev, terminal, game);
+    result = supervise(saved[0].st_rdev, console_app, game);
     ioctl(0, VT_ACTIVATE, 1);
     ioctl(0, KDSKBMODE, keyboard);
     tcsetattr(0, TCSAFLUSH, &console);
@@ -263,11 +267,15 @@ done:
 
 int main(int argc, char **argv)
 {
-    bool terminal = argc == 2 && !strcmp(argv[1], "--terminal");
+    if (getuid()) return 1;
+    struct app_profile profile;
+    if (argc == 2 && !strncmp(argv[1], "--app=", 6)) {
+        if (!app_profile_builtin(argv[1] + 6, &profile) || !profile.supervised) return 1;
+        return devices(&profile, NULL, NULL, 0);
+    }
     bool game = argc == 6 && !strcmp(argv[1], "--game");
-    if (getuid() || (argc != 1 && !terminal && !game) ||
-        (argc == 1 && fcntl(ARCHIVE, F_GETFD) < 0)) return 1;
-    if (!game) return devices(terminal, NULL, NULL, 0);
+    if (argc == 1 && fcntl(ARCHIVE, F_GETFD) >= 0) return devices(NULL, NULL, NULL, 0);
+    if (!game) return 1;
 
     // Check DATA after acquiring the same lock as USB mode changes.
     char message[128] = "GAME COULD NOT START OR STOPPED";
@@ -278,7 +286,7 @@ int main(int argc, char **argv)
             strcpy(message, "TURN USB FILE TRANSFER OFF");
         else if (access(FLIP_RUN "/flip-data.mounted", F_OK))
             strcpy(message, "DATA IS NOT MOUNTED");
-        else if (!devices(false, &argv[2], message, sizeof message))
+        else if (!devices(NULL, &argv[2], message, sizeof message))
             strcpy(message, "0");
         rmdir(USB_LOCK);
     }

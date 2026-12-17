@@ -12,23 +12,28 @@ frontend = root / "bin/retroarch"
 core = root / "usr/lib/libretro/gearboy_libretro.so"
 notices = root / "usr/share/licenses/retroarch"
 meta = root / "usr/share/libretro"
-required = ["RetroArch.md", "RetroArch-components.txt", "RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt"]
-if len(list(core.parent.iterdir())) > 1:
-    required += ["Beta2.md", "libretro-core-info-MIT.txt"]
+required = ["RetroArch.md", "RetroArch-components.txt", "RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt",
+            "libretro-core-info-MIT.txt", "Gambatte-COPYING.txt"]
+records = (tests.parent / "scripts/beta2.tsv").read_text().splitlines()
+if len(list(core.parent.iterdir())) == len(records):
+    required += ["Beta2.md"]
+    selected = None
+else:
+    selected = set((tests.parent / "scripts/standard-cores.txt").read_text().split())
+    assert {p.name for p in core.parent.iterdir()} == {f"{key}_libretro.so" for key in selected}
 for name in required:
     assert (notices / name).read_bytes() == (tests.parent / "licenses" / name).read_bytes(), name
-if len(list(core.parent.iterdir())) > 1:
-    records = (tests.parent / "scripts/beta2.tsv").read_text().splitlines()
-    assert len(records) == len(list(core.parent.iterdir())) == 70
-    catalog = []
-    for line in records:
-        key, title, formats, digest, _, info_digest, *_ = line.split("\t")
-        catalog.append("\t".join((key, title, formats)))
-        for folder, suffix, expected in ((core.parent, "so", digest), (meta, "info", info_digest)):
-            assert hashlib.sha256((folder / f"{key}_libretro.{suffix}").read_bytes()).hexdigest() == expected
-    assert (meta / "systems").read_text().splitlines() == catalog
-else:
-    assert list(core.parent.iterdir()) == [core]
+catalog = []
+for line in records:
+    key, title, formats, digest, _, info_digest, *_ = line.split("\t")
+    if selected is not None and key not in selected:
+        continue
+    catalog.append("\t".join((key, title, formats)))
+    for folder, suffix, expected in ((core.parent, "so", digest), (meta, "info", info_digest)):
+        assert hashlib.sha256((folder / f"{key}_libretro.{suffix}").read_bytes()).hexdigest() == expected
+assert (meta / "systems").read_text().splitlines() == catalog
+assert (meta / "consoles").read_bytes() == (tests.parent / "scripts/consoles.tsv").read_bytes()
+assert (meta / "legacy-save-core").read_bytes() == (tests.parent / "scripts/legacy-save-core.txt").read_bytes()
 assert hashlib.sha256(frontend.read_bytes()).hexdigest() == "f85e067ea06738159f8e81827ca34c8326dd13c09422a2e2a91bf31a6a7efdb1"
 assert hashlib.sha256(core.read_bytes()).hexdigest() == "42a0c1f4af3c7bcf149c31fac0ffececd3f08df500914816d29c4afd3f2c3679"
 with tempfile.TemporaryDirectory() as work:

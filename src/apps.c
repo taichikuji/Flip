@@ -1,5 +1,6 @@
 /* DATA stays noexec; a selected script is read by an unprivileged shell. */
 #include "apps.h"
+#include "app-profile.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -147,8 +148,13 @@ size_t apps_scan(int folder, struct app_entry entries[APP_LIMIT])
         if (bundle >= 0)
             close(bundle);
         if (script >= 0) {
-            read_entry(script, name, bundle >= 0, &entries[n++]);
+            struct app_entry *app = &entries[n++];
+            read_entry(script, name, bundle >= 0, app);
             close(script);
+            struct app_profile profile;
+            app_profile_sd(name, !app->ipk, &profile);
+            if (profile.title[0]) strcpy(app->title, profile.title);
+            if (profile.description[0]) strcpy(app->description, profile.description);
         }
     }
     closedir(dir);
@@ -351,6 +357,8 @@ int app_run(int folder, const struct app_entry *app, char out[APP_DETAIL])
     if (pipe2(io, O_CLOEXEC) < 0 || fcntl(io[0], F_SETFL, O_NONBLOCK) < 0)
         goto done;
 
+    struct app_profile profile;
+    app_profile_sd(app->filename, !app->ipk, &profile);
     pid_t pid = fork();
     if (!pid) {
         // Pin both the directory and script; a refresh/name change cannot redirect execution.
@@ -373,7 +381,10 @@ int app_run(int folder, const struct app_entry *app, char out[APP_DETAIL])
             prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) || dup2(script, STDIN_FILENO) < 0 ||
             fcntl(STDIN_FILENO, F_SETFD, 0) < 0)
             _exit(126);
-        char *const argv[] = {"sh", "-s", NULL};
+        const char *cwd = app_profile_cwd(&profile);
+        if (cwd && chdir(cwd)) _exit(126);
+        char *argv[APP_PROFILE_ARGS + 4] = {"sh", "-s", "--"};
+        for (unsigned i = 0; i < profile.nargs; ++i) argv[i + 3] = profile.arg[i];
         char *const env[] = {"PATH=/bin:/usr/bin", "HOME=/tmp", NULL};
         execve("/bin/sh", argv, env);
         _exit(127);
