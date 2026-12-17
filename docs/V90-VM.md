@@ -131,3 +131,32 @@ cycle accuracy](https://www.qemu.org/docs/master/system/invocation.html).
 Do not use the reported SDL cadence as V90 FPS, or nonzero PCM to claim
 there were no audible dropouts. Physical SD/U-Boot boot, USB enumeration,
 LCD behavior, power cutoff, sound and performance are final hardware checks.
+
+## GBA correctness regression reference
+
+The [jsmolka GBA tests](https://github.com/jsmolka/gba-tests/tree/a7113b67e63f83a9b321696ddd7042ccfad6c881)
+were run separately from the whole-image lab. On 2026-12-17, QEMU ARM926
+**user mode** ran Flip's pinned RetroArch 1.16.0 with the Beta 2 gpSP and
+mGBA cores, plus the temporary 4 MiB gpSP variant. Each of the 12 ROMs
+outside `unsafe/` got 120 frames with SDL dummy video, ALSA null and no
+external GBA BIOS. This is a correctness comparison, not a V90 memory or
+performance measurement.
+
+| ROM | Stock gpSP and 4 MiB gpSP | Beta 2 mGBA |
+| --- | --- | --- |
+| ARM | First failure 225 | First failure 235 |
+| THUMB | First failure 225 | First failure 230 |
+| Memory | All tests passed | All tests passed |
+| BIOS | First failure 001 (no external BIOS supplied) | First failure 001 (same setup) |
+| Save: none | All tests passed | All tests passed |
+| Save: SRAM, Flash64, Flash128 | First failure 006 in each ROM | Same |
+| PPU: hello, shades, stripes | Text, gradient and stripes rendered | Same checks rendered |
+| NES (execution from VRAM) | SIGSEGV before the final screenshot in both gpSP builds | All tests passed |
+
+All 11 gpSP screenshots that were produced were pixel-identical between
+the two builds, including the failure screens. A matching failure is not
+a passing test. The save ROMs exercise low-level storage access rules;
+they are separate from the [in-game save and reload](V90-HARDWARE-VALIDATION.md)
+verified with Emerald. The capture checks do not prove wide compatibility
+or hardware-equivalent timing. Do not select mGBA as the V90 default
+solely because it passed the VRAM case.

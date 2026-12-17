@@ -392,6 +392,9 @@ Evidence: [dev22/dev23 hardware runs](docs/V90-HARDWARE-VALIDATION.md).
   and reloads SRAM and a savestate in an isolated test slot, with no swap.
 - [ ] Compare sustained gameplay and audio in the same walking/running route;
   retain FPS dips and audio issues even when the average is near 60.
-- [ ] Diagnose the serial session going silent after game exit.
+- [ ] Fix USB serial going silent on normal RetroArch exit, including
+  automatic exit after 120 frames with no R1 press. The USB device remains
+  enumerated and Flip returns to Games. Verify three consecutive exits and
+  a cable reconnect without re-enabling Serial.
 - [ ] Validate PCSX ReARMed with real PS1 content on the V90, including
   streaming, audio, exit and memory-card persistence.

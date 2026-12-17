@@ -44,12 +44,26 @@ guarantee under every workload.
   to 46 FPS and heard slowdowns. These are short samples, not a sustained
   frame-rate or audio-underrun result. One additional window with no\n  controlled movement route and no intermediate captures produced 1,440\n  frames in 24.20 s (59.5 FPS mean). It cannot characterize movement\n  dips, frame pacing, or audio underruns.
 
+## GBA correctness checks on the physical V90
+
+Ran ARM and Memory from the [same jsmolka test revision](V90-VM.md#gba-correctness-regression-reference)
+with the stock dev23 gpSP. A temporary runner limited each launch to 120
+frames and captured its result before quitting. ARM reported **first
+failure 225** and Memory reported **all tests passed**, matching the ARM926
+user-mode baseline. Flip resumed the selected ROM normally. THUMB was
+launched, but its result was not retrieved. No `unsafe/` ROM was run.
+
 ## Open regressions and next measurements
 
-- Serial went silent after exiting RetroArch more than once even though
-  Flip had returned to Games. Re-enabling USB serial recovered access;
-  the cause is not confirmed. Distinguish the USB gadget, the guest getty,
-  and the host serial client with a persistent session during reproduction.
+- USB serial went silent after RetroArch exited, even with no key press:
+  launch the ARM or Memory test with the 120-frame limit, watch Flip return
+  to Games, then try a command on the still-enumerated CDC ACM port. The
+  same symptom occurred after the R1 shortcut, so it is not specific to R1.
+  Re-selecting USB Serial restored access without rebooting. The cause is
+  not confirmed. Record gadget state, getty/shell PID and host USB events
+  before, during and after a run. Keep one serial client open throughout.
+  Regression gate: commands and responses across three consecutive game
+  exits and after a cable reconnect, without re-selecting Serial.
 - The forced cut set the FAT unclean-unmount flag. This is not proof of
   file corruption. Check DATA offline before a large write; do not repair
   a mounted filesystem.
