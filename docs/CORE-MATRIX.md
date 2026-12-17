@@ -1,9 +1,31 @@
 # Original V90 · candidate runs
 
-**Keep Gearboy alone in the test image.** Its input, SRAM, state and return
-path have additional [Flip coverage](RETROARCH.md). Next evaluate Gearsystem
-and the two Atari cores on hardware. No platform has physical performance
-data yet. Neither host timing nor a boot screen establishes playability.
+See the [70-core Beta 2 matrix and repeatable commands](BETA2.md) for
+the current private image. All 70 are included for comparison. No V90
+performance or physical stability result is available.
+
+## First comparisons on hardware
+
+* GB/GBC starts with Gearboy because input, state and SRAM have been
+  exercised. Try Gambatte next. mGBA rejected these synthetic GB headers.
+* FCEUmm produced the intended NES colour changes while QuickNES was
+  static. gpSP and mGBA both changed GBA pixels. Start with gpSP and
+  compare audio continuity. The change count does not measure speed.
+* Both Snes9x probes changed 119 times. Try 2002 first on the limited CPU,
+  then 2005 for accuracy. Test enhancement chips separately.
+* Try Gearsystem for SMS/GG, PicoDrive for Mega Drive and Genesis Plus GX
+  for discs with a legally supplied BIOS. Static results cannot rank
+  rendering. Wide has no demonstrated advantage on a 320×240 screen.
+* Start with MAME 2003-Plus for the two synthetic boards it accepted.
+  Compare memory against MAME 2003. MAME 2000 crashed. CPS2 and Neo Geo
+  still need complete sets. Test fMSX before blueMSX, which rejected the
+  cartridge without its machine data. For Atari 5200 use a5200 first,
+  then Atari800. Neither proved game execution.
+
+Keep the private baseline intact. Hold public additions for hardware
+measurements and individual license/source review.
+
+## Earlier individual probes and systems absent from Beta 2
 
 The lab ran original synthetic programs in a minimal libretro host under
 QEMU ARM926 using the restored Flip libraries. Each accepted cartridge got
@@ -12,7 +34,7 @@ a sampled pixel hash. A static image is inconclusive, and even changes can
 be firmware output. Audio counts in the [run log](../tests/cores/results.txt)
 are stereo samples submitted, including possible silence. No device FPS,
 audio dropouts or RAM measurements are inferred. VICE alone ran natively on
-x86-64. Candidates stay outside SYSTEM.
+x86-64. These earlier probes ran outside SYSTEM.
 
 |Platform|Core and reported version|Fixture and result|BIOS, distribution and decision|
 |---|---|---|---|

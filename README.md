@@ -18,7 +18,9 @@ Build it on Linux with `./build.sh`. The script provisions its own tools without
 
 ## Getting started
 
-**Games** opens user-supplied GB and GBC files in `DATA/ROMs` with RetroArch and Gearboy. Press R1 twice to return. [Test instructions, saves and hardware checks](docs/RETROARCH.md) · [Platform matrix](docs/CORE-MATRIX.md)
+The [local Beta 2 comparison build](docs/BETA2.md) adds a system picker and all 70 stock cores for testing. Keep the image private.
+
+In the default build **Games** opens user-supplied GB and GBC files in `DATA/ROMs` with RetroArch and Gearboy. Press R1 twice to return. [Test instructions, saves and hardware checks](docs/RETROARCH.md) · [Platform matrix](docs/CORE-MATRIX.md)
 
 **Apps** includes Music, [Explorer and Terminal](docs/GETTING-STARTED.md#4-explorer-and-editor).
 Explorer edits small plain-text files on DATA. Turn File Transfer off before

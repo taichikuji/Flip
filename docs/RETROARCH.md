@@ -1,9 +1,8 @@
 # Games on the original Powkiddy V90
 
-Test image for the original V90 only. Start with **Gearboy** for GB/GBC. Keep
-the other [candidates](CORE-MATRIX.md) out until physical tests are available.
-Reviewed b3bba7d. Current main 9bee5e3f5746417e439448a36330c7b02914f3bc
-has the same Git tree (ad401c0723ce9547828948d23f0276ccbea18bd1).
+The [private comparison build](BETA2.md) includes the complete musl Beta 2
+catalog. The default build keeps Gearboy for GB/GBC. Both target the
+original V90 and share the same launcher, USB gate and DATA layout.
 The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
 
 ## Play and return
@@ -27,7 +26,7 @@ written on clean exit. Automatic reload is off so SRAM progress takes effect.
 Use Games to switch titles because each launch selects those two directories.
 
 Gearboy starts without a BIOS. When boot ROMs are enabled, only the
-selected model needs a file in DATA/RetroArch/system. The file extension
+selected model needs a file in DATA/BIOS. The file extension
 filters the picker. [Cartridge.cpp](https://github.com/drhelius/Gearboy/blob/49438e4f90de9203615aeba2a0ef6362fe8144d9/src/Cartridge.cpp#L579)
 tests byte 0x143 for exactly 0x80 or 0xc0 (cgb_boot.bin). Other values
 select dmg_boot.bin. [Forced DMG](https://github.com/drhelius/Gearboy/blob/49438e4f90de9203615aeba2a0ef6362fe8144d9/src/GearboyCore.cpp#L189)
@@ -62,9 +61,9 @@ supervisor, which grants the DATA group only for the game runner and
 restores the console and device modes afterwards.
 
 [Image assembly](../scripts/build.py) verifies the archive, partition layout
-and both ELF hashes, then copies only those two MAIN binaries into SYSTEM.
-The pinned 1.16 frontend accepts -s/-S for per-launch directories. With no
-core info database, core_info_savestate_bypass must be enabled for this tested
+and ELF hashes. The default copies those two MAIN binaries into SYSTEM.
+The pinned 1.16 frontend accepts -s/-S for per-launch directories. In the default build without
+a core info database, core_info_savestate_bypass must be enabled for this tested
 core. Without it, the probe produced SRAM but no automatic state.
 See [source, license and publication requirements](../licenses/RetroArch.md).
 

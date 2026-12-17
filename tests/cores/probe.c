@@ -92,8 +92,14 @@ int main(int argc, char **argv)
     retro_set_input_poll(poll);
     retro_set_input_state(input);
     retro_init();
+    if (!strcmp(argv[1], "--identify")) {
+        printf("READY %s\n", info.valid_extensions ? info.valid_extensions : "");
+        retro_deinit();
+        return 0;
+    }
+    bool builtin = !strcmp(argv[1], "--builtin");
     struct retro_game_info game = {.path = argv[1]};
-    if (!info.need_fullpath) {
+    if (!builtin && !info.need_fullpath) {
         FILE *f = fopen(game.path, "rb");
         if (!f || fseek(f, 0, SEEK_END)) return 2;
         game.size = ftell(f);
@@ -103,7 +109,7 @@ int main(int argc, char **argv)
         fclose(f);
         game.data = bytes;
     }
-    if (!retro_load_game(&game)) { puts("REJECT"); return 3; }
+    if (!retro_load_game(builtin ? NULL : &game)) { puts("REJECT"); return 3; }
     struct retro_system_av_info av = {0};
     retro_get_system_av_info(&av);
     for (unsigned n = 0; n < (strstr(argv[1], ".prg") ? 500 : 120) && !stop; n++) retro_run();

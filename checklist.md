@@ -167,6 +167,11 @@ kernel as part of this integration. The [Linux 6.18 port](docs/KERNEL-REVIEW.md)
 remains a separate experiment until it is validated on the original V90 and
 adopted on `main`.
 
+- [x] Build the [local 70-core Beta 2 comparison](docs/BETA2.md), check
+  library and info hashes, select systems inside Games, and use DATA/BIOS.
+  Test Gearboy, FCEUmm and Gong via the launcher with simulated devices.
+- [x] Attempt all 70 on ARM926 with the minimal probe and the stock frontend.
+  Record negative tests and inconclusive startup separately from execution.
 - [x] [Wire Games to RetroArch 1.16.0 and Gearboy 3.4.1](docs/RETROARCH.md)
   in SYSTEM. Host tests cover selection, USB exclusion, save paths and
   missing core/BIOS. ARM926 QEMU with simulated R1 tested frontend exit,
@@ -182,7 +187,7 @@ adopted on `main`.
   with Mimitchi before publication. Verify matching source archives and dependencies.
 - [ ] Run RetroArch with one lightweight core on the original V90. Verify ROM
   launch, video, audio, physical controls, save persistence and clean return
-  to Flip. Measure peak RAM and performance before adding more cores.
+  to Flip. Measure peak RAM, FPS, audio gaps and stability across the catalog.
 
 - [ ] Ship RetroArch and a small set of V90-tested cores in the Flip 1.0
   image. A fresh install should launch a user-supplied ROM from Games
