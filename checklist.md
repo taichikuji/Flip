@@ -198,30 +198,6 @@ adopted on `main`.
   image. A fresh install should launch a user-supplied ROM from Games
   without a separate RetroArch download. Do not bundle ROMs or proprietary BIOS files.
 
-## Editable app launch profiles
-
-- [ ] Keep shipped executables and factory launch profiles on SYSTEM. Expose
-  editable per-app overrides under `DATA/Config/Apps/`, including profiles
-  for bundled apps such as Terminal. Use stable app IDs and a simple format
-  with a title, target, arguments, working directory and supported launch
-  mode. Seed editable examples without overwriting user changes; use the
-  factory profile when an override is missing, invalid or reset.
-- [ ] Let users add app profiles for supported trusted scripts, folders and
-  IPKs under `DATA/Apps/`. Keep executable selection and settings separate;
-  editing a profile is not permission to replace a SYSTEM binary. Keep DATA
-  `noexec` and preserve the existing script/package validation boundaries.
-- [ ] Route bundled and user-added apps through the same profile resolver
-  where practical. The supervisor owns privilege drops and fixed device
-  capabilities; DATA profiles cannot grant root or inject a loader/preload
-  environment. Boot, recovery, USB and power are not user app targets.
-- [ ] Move Terminal-specific launch details out of the launcher/supervisor
-  into its shipped package profile or adapter. Keep the pinned `st-sdl`
-  binary, patch and PTY/device handling until the unpatched alternative
-  passes the same tests; editable profiles are not a reason to drop the patch.
-- [ ] Test editing and resetting a bundled profile, adding an app via DATA,
-  invalid profiles and privilege refusal, and Terminal keyboard, shell and
-  clean return on ARM926 and the original V90.
-
 ### Launcher catalog and process handoff
 
 - [ ] Keep Apps and Games inside Flip Launcher. Games owns its catalog and
@@ -271,6 +247,54 @@ adopted on `main`.
 - [ ] Apply the effective settings to RetroArch on launch without changing
   unrelated global settings. On the original V90, verify that an override
   applies on the next launch, survives reboot, and leaves other games alone.
+
+### Factory defaults and editable profiles
+
+- [ ] Use **MiyooCFW 2.0 Beta 2 MUSL** as the binary and configuration
+  reference, not the 1.3.3-era recommendations. Start GB/GBC on **Gambatte**
+  and keep Gearboy available for its existing saves/states. Use **FCEUmm**
+  for NES, **gpSP** for GBA and **Snes9x 2005** provisionally for SNES.
+  Test PicoDrive against Genesis Plus GX on Mega Drive before changing
+  that default; leave arcade defaults alone until tests use matching romsets.
+- [ ] Keep system/core mappings, default priority and legacy save layout in
+  shipped data, not in C or in branches named after individual cores.
+  Remove Gearboy BIOS special handling; use core metadata as a hint and
+  let RetroArch/core options decide how to load firmware. Do not remove
+  any cores from the 70-core comparison image or change dev21.
+- [ ] On a fresh image, a supported ROM or app must launch without editing
+  files. Keep the factory settings on SYSTEM and optional documented,
+  human-editable launch profiles in `DATA/Config` for games and apps. Use a
+  simple line-based format, stable IDs, safe defaults for missing/invalid
+  overrides and reset without reinstalling. In-UI changes must write the
+  same user profile data. Do not move or overwrite existing game saves.
+- [ ] Before calling these defaults fast or stable, compare on the original
+  V90 with the same game and scene, no filters or overclock, checking
+  audio gaps, FPS, controls, clean exit and saves. Compare Gambatte with
+  Gearboy and PicoDrive with Genesis Plus GX. QEMU is not a speed ranking.
+
+## Editable app launch profiles
+
+- [ ] Keep shipped executables and factory launch profiles on SYSTEM. Expose
+  editable per-app overrides under `DATA/Config/Apps/`, including profiles
+  for bundled apps such as Terminal. Use stable app IDs and a simple format
+  with a title, target, arguments, working directory and supported launch
+  mode. Seed editable examples without overwriting user changes; use the
+  factory profile when an override is missing, invalid or reset.
+- [ ] Let users add app profiles for supported trusted scripts, folders and
+  IPKs under `DATA/Apps/`. Keep executable selection and settings separate;
+  editing a profile is not permission to replace a SYSTEM binary. Keep DATA
+  `noexec` and preserve the existing script/package validation boundaries.
+- [ ] Route bundled and user-added apps through the same profile resolver
+  where practical. The supervisor owns privilege drops and fixed device
+  capabilities; DATA profiles cannot grant root or inject a loader/preload
+  environment. Boot, recovery, USB and power are not user app targets.
+- [ ] Move Terminal-specific launch details out of the launcher/supervisor
+  into its shipped package profile or adapter. Keep the pinned `st-sdl`
+  binary, patch and PTY/device handling until the unpatched alternative
+  passes the same tests; editable profiles are not a reason to drop the patch.
+- [ ] Test editing and resetting a bundled profile, adding an app via DATA,
+  invalid profiles and privilege refusal, and Terminal keyboard, shell and
+  clean return on ARM926 and the original V90.
 
 ## Standalone emulators (separate from RetroArch)
 
