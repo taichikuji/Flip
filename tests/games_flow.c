@@ -8,13 +8,20 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <unistd.h>
 
 int keypad_open(void)
 {
     FILE *f = fopen("opens", "r");
     const char *keys = getenv(f ? "RETURN_KEYS" : "FIRST_KEYS");
-    if (f) fclose(f);
+    if (f) {
+        fclose(f);
+        // Serial getty must be adopted by init, not by the resumed launcher.
+        int subreaper = -1;
+        assert(!prctl(PR_GET_CHILD_SUBREAPER, &subreaper, 0, 0, 0));
+        assert(subreaper == 0);
+    }
     f = fopen("opens", "a");
     assert(f && fprintf(f, "%ld\n", (long)getpid()) > 0 && !fclose(f));
     int fd[2];

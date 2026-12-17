@@ -60,11 +60,14 @@ No `unsafe/` ROM was run.
   launch the ARM or Memory test with the 120-frame limit, watch Flip return
   to Games, then try a command on the still-enumerated CDC ACM port. The
   same symptom occurred after the R1 shortcut, so it is not specific to R1.
-  Re-selecting USB Serial restored access without rebooting. The cause is
-  not confirmed. Record gadget state, getty/shell PID and host USB events
-  before, during and after a run. Keep one serial client open throughout.
-  Regression gate: commands and responses across three consecutive game
-  exits and after a cable reconnect, without re-selecting Serial.
+  Re-selecting USB Serial restored access without rebooting. On the V90,
+  the serial shell's parent was the resumed Flip Launcher. Linux retains
+  the helper's child-subreaper flag across exec, so it could adopt the
+  serial shell and kill it as a leftover game process on the next exit.
+  The helper now clears that flag before re-executing the launcher.
+  The real exec/return regression failed on the old code and passed on
+  host and ARM926 with the fix. Physical fix validation is still pending:
+  three consecutive exits and a cable reconnect without re-enabling Serial.
 - The forced cut set the FAT unclean-unmount flag. This is not proof of
   file corruption. Check DATA offline before a large write; do not repair
   a mounted filesystem.

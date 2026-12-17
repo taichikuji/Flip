@@ -302,6 +302,11 @@ int main(int argc, char **argv)
         rmdir(USB_LOCK);
     }
     if (interrupted) return 1;
+    // The subreaper flag survives exec; only the app helper may adopt orphans.
+    if (prctl(PR_SET_CHILD_SUBREAPER, 0, 0, 0, 0)) {
+        perror("Cannot release app supervision");
+        return 1;
+    }
     char *args[] = {FLIP_BIN "/flip-launcher", "--resume-game", argv[2], message, NULL};
     execv(args[0], args);
     perror("Cannot reopen Flip Launcher");
