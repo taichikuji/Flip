@@ -37,8 +37,12 @@ Recognized cartridge extensions are grouped by console and listed once,
 regardless of how many compatible cores are installed. For ambiguous formats
 use a system folder, e.g. `DATA/ROMs/ps1` for CUE files, `DATA/ROMs/arcade` for
 ZIP sets and `DATA/ROMs/segacd` for Sega CD discs. A folder or extension
-identifies a candidate, not a verified ROM. Cores that run without content
-aren't listed. Factory console mappings and core preferences are packaged
+identifies a candidate, not a verified ROM. When scanning, Flip creates
+folders for installed systems without replacing existing paths. A complete
+CUE hides only the BIN tracks it references in the same folder (including
+names with spaces and multiple tracks). Incomplete or out-of-folder CUE
+references do not hide files. Cores that run without content aren't listed.
+Factory console mappings and core preferences are packaged
 from [consoles.tsv](../scripts/consoles.tsv); they are not launcher code.
 
 Flip reads a rebuildable cache on DATA and refreshes it in a worker at
@@ -101,10 +105,12 @@ Y to Space and reserves Backspace (R1) for exit. Test the actual V90.
 The [Jahed guide](https://jahed.dev/2022/01/25/improving-powkiddy-v90-ux/)
 returned HTTP 403. Its [companion script](https://github.com/jahed/powkiddy-v90/blob/4ca396754698adba6079b005ebc8627e30e81bd4/rootfs/etc/main)
 and Beta 2 history wrapper illustrate direct content launch and a menu fallback.
-Flip keeps its own boot flow. The launcher waits for the existing Explorer
-USB gate. A read-only picker passes one quoted relative path to the SDL
-supervisor, which grants the DATA group only for the game runner and
-restores the console and device modes afterwards.
+Flip Launcher replaces itself with flip-helper while a game runs. The helper
+uses the shared DATA/MTP lock, grants the DATA group to the unprivileged game
+runner and restores the console and device modes before returning to the
+selection. Validation errors (missing core, unsupported extension) are
+reported separately from an emulator exit code or signal. A SIGKILL is not
+labelled as OOM unless the kernel log confirms it.
 
 [Image assembly](../scripts/build.py) verifies the archive, partition layout
 and ELF hashes. The default copies those two MAIN binaries into SYSTEM.
@@ -161,6 +167,33 @@ the USB lock is held during play, the selected ROM appears again
 after exit/error, and the per-game display config does not overwrite the
 global config. It also checks SRAM, savestate reload and core failure.
 Physical screen, input, audio and power behavior still need a V90.
+
+## Build experimental RetroArch and gpSP binaries from source
+
+On x86-64 Linux, extract a reference Flip SYSTEM as above, then run:
+
+```bash
+./scripts/build-games-from-source.sh "$root" dist/games-from-source
+```
+
+The output directory must be new, and its parent must exist. The script
+pins the Beta 2 RetroArch and gpSP revisions, their Miyoo patches, the
+SDL/ALSA build headers and an ARM soft-float Bootlin SDK by SHA-256. It links the frontend against the extracted image's SDL, ALSA and
+zlib (including SDL’s tslib dependency), and keeps their hashes in the
+build report. It produces a frontend
+and two gpSP binaries from clean trees with `platform=miyoo`. GCC and the
+flags are the same in both core builds; only the 32 or 4 MiB ROM buffer
+changes. Both disable PGO: the Beta 2 profile was generated for another
+GCC version, so this is not a byte-for-byte reproduction of the release.
+
+This command does not change `./build.sh`, install a core on DATA, flash a
+card or change which binaries ship. Compare the rebuilt cores with the
+same frontend, ROM, BIOS and settings. With Zig and static qemu-arm on
+PATH, run `python3 tests/test_gpsp_build.py "$root" dist/games-from-source "$headers"`
+using a directory with `libretro.h` from the pinned gpSP or Gearboy source.
+The synthetic test checks reads from the final page of 16 and 32 MiB ROMs,
+not hardware speed. Do not mix SRAM or savestates
+between test variants. The normal image remains the hardware baseline.
 
 ## Comparing defaults on hardware
 
