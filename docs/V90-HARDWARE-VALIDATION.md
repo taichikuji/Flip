@@ -46,12 +46,13 @@ guarantee under every workload.
 
 ## GBA correctness checks on the physical V90
 
-Ran ARM and Memory from the [same jsmolka test revision](V90-VM.md#gba-correctness-regression-reference)
+Ran ARM, THUMB and Memory from the [same jsmolka test revision](V90-VM.md#gba-correctness-regression-reference)
 with the stock dev23 gpSP. A temporary runner limited each launch to 120
-frames and captured its result before quitting. ARM reported **first
-failure 225** and Memory reported **all tests passed**, matching the ARM926
-user-mode baseline. Flip resumed the selected ROM normally. THUMB was
-launched, but its result was not retrieved. No `unsafe/` ROM was run.
+frames and captured its result before quitting. ARM and THUMB reported
+**first failure 225**; Memory reported **all tests passed**. All three
+matched the ARM926 user-mode baseline. After the runs, the original game
+runner and core hashes were verified with no temporary mounts remaining.
+No `unsafe/` ROM was run.
 
 ## Open regressions and next measurements
 
