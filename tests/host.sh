@@ -15,6 +15,8 @@ for test in boot_setup games rootfs shutdown splash theme_contrast usb; do
     python3 "tests/test_$test.py"
 done
 
+python3 scripts/check-games-licenses.py
+
 compile storage-cache src/storage.c tests/test_storage_cache.c \
     -Wl,--wrap={open,pread,fstat,ioctl}
 python3 tests/test_storage_cache.py "$work/storage-cache"

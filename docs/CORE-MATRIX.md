@@ -22,8 +22,9 @@ performance or physical stability result is available.
   cartridge without its machine data. For Atari 5200 use a5200 first,
   then Atari800. Neither proved game execution.
 
-Keep the private baseline intact. Hold public additions for hardware
-measurements and individual license/source review.
+Keep the private baseline intact. Use the [per-core distribution
+decisions](../licenses/Beta2.md) before considering any public addition.
+Hardware measurements and matching source delivery remain separate checks.
 
 ## Earlier individual probes and systems absent from Beta 2
 
@@ -39,7 +40,7 @@ x86-64. These earlier probes ran outside SYSTEM.
 |Platform|Core and reported version|Fixture and result|BIOS, distribution and decision|
 |---|---|---|---|
 |PS1|PCSX-ReARMed r23l|probe.exe 1/0, verified MIPS store 0x4242 in RAM|GPLv2, HLE here. Hold for regional BIOS, disc, 3D, audio and memory tests|
-|NES / Famicom|QuickNES 1.0-WIP|probe.nes 120/0, NROM only|No BIOS. Hold for mapper coverage and GPLv2 recipe vs LGPLv2.1+ metadata conflict|
+|NES / Famicom|QuickNES 1.0-WIP|probe.nes 120/0, NROM only|No BIOS. Hold for mapper coverage and GPLv2 tree with LGPLv2.1+ emulator modules|
 |GB|Gearboy 3.4.1|probe.gb 120/0, separate Flip input and save checks|GPLv3+, optional dmg_boot.bin. Test image|
 |GBC|Gearboy 3.4.1|probe.gbc 120/0, independent SRAM and input|GPLv3+, optional cgb_boot.bin. Test image|
 |GBA|mGBA 0.11-dev|probe.gba 120/5|MPL 2.0, internal boot. Hold for CPU and audio measurements|

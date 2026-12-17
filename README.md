@@ -18,7 +18,7 @@ Build it on Linux with `./build.sh`. The script provisions its own tools without
 
 ## Getting started
 
-The [local Beta 2 comparison build](docs/BETA2.md) adds a system picker and all 70 stock cores for testing. Keep the image private.
+The [local Beta 2 comparison build](docs/BETA2.md) adds a system picker and all 70 stock cores for testing. Keep the image private. Some stock cores contain [embedded ROM data](licenses/Beta2.md).
 
 In the default build **Games** opens user-supplied GB and GBC files in `DATA/ROMs` with RetroArch and Gearboy. Press R1 twice to return. [Test instructions, saves and hardware checks](docs/RETROARCH.md) · [Platform matrix](docs/CORE-MATRIX.md)
 

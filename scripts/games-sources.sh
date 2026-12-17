@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stage the two upstream trees and the exact Beta 2 Buildroot recipes offline.
 set -euo pipefail
+kit=$(cd -- "$(dirname -- "$0")/.." && pwd)
 out=${1:?new output directory required}
 mkdir "$out"
 cd "$out"
@@ -18,10 +19,23 @@ fetch_tree drhelius/Gearboy 49438e4f90de9203615aeba2a0ef6362fe8144d9 \
 rev=fc489c06805c6e818c30a2e19664a2a6246d7f3e
 git init -q recipes
 git -C recipes fetch -q --depth=1 https://github.com/MiyooCFW/buildroot.git "$rev"
-git -C recipes checkout -q --detach "$rev"
-git -C recipes archive --prefix=buildroot/ "$rev" | gzip -n >buildroot.tar.gz
+# The full upstream board tree contains nine game ROMs. Export just the
+# build inputs, without those files, even in the local working copy.
+git -C recipes archive "$rev" -- . ':(exclude)board/miyoo/main/roms' | tar -xf - -C recipes
 for patchfile in recipes/package/retroarch/*.patch; do
     patch --fuzz=0 -p1 -d RetroArch <"$patchfile"
 done
 cmp Gearboy/LICENSE RetroArch/COPYING
+cmp Gearboy/LICENSE "$kit/licenses/RetroArch-GPL-3.0.txt"
+# Keep the raw downloads private. Stage only material for the Miyoo targets.
+tar --exclude=.git --exclude=__pycache__ --exclude='*.orig' --exclude='*.exe' --exclude='*.dll' \
+    --exclude='*.a' --exclude='*.so' --exclude='*.lib' --exclude='*.zip' \
+    --exclude=RetroArch/pkg --exclude=RetroArch/wii --exclude=RetroArch/vita \
+    --exclude=RetroArch/media --exclude=RetroArch/gfx/drivers_font_renderer/bitmap.bin \
+    -czf Games-inputs.tar.gz recipes RetroArch Gearboy/{LICENSE,README.md,src,platforms/libretro} \
+    -C "$kit" licenses scripts rootfs/etc/flip-game rootfs/etc/retroarch.cfg build.sh
+if tar tzf Games-inputs.tar.gz | grep -Ei '(^|/)roms/|[.](gb|gbc|gba|nes|rom|exe|so|dll|zip)$'; then
+    echo 'Unexpected game or binary payload in Games inputs' >&2
+    exit 1
+fi
 sha256sum *.tar.gz >SHA256SUMS

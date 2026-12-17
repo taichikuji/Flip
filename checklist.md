@@ -184,8 +184,12 @@ adopted on `main`.
 - [x] Stage pinned sources with `scripts/games-sources.sh`. Verified hashes,
   five frontend patches and the matching GPL texts.
 - [x] [Compare RetroArch 1.19.1, FreeChaF and Lutro separately](docs/RETROARCH-AB.md). Keep the stock baseline.
-- [ ] Review [distribution notices and corresponding source](licenses/RetroArch.md)
-  with Mimitchi before publication. Verify matching source archives and dependencies.
+- [x] [Review the 70 pinned core trees and metadata](licenses/Beta2.md).
+  Verify source archive hashes, document embedded ROMs and keep parity private.
+  Include frontend, Gearboy and applicable metadata notices in SYSTEM.
+- [ ] Before publication, verify the default [source submission](licenses/RetroArch.md)
+  against the binaries and linked dependencies. Test rebuilding and relinking,
+  provide equivalent access to source and complete Mimitchi's final review.
 - [ ] Run RetroArch with one lightweight core on the original V90. Verify ROM
   launch, video, audio, physical controls, save persistence and clean return
   to Flip. Measure peak RAM, FPS, audio gaps and stability across the catalog.

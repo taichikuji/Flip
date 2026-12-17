@@ -63,16 +63,14 @@ Across cores the only direct dependencies are libc (68), libgcc_s (31)
 and libstdc++ (31). Flip already supplies the musl loader and these libraries
 from the same release. Inspect with `readelf -d` on each restored ELF.
 
-**Keep this entire image local.** No core in the table has public release
-clearance here. License fields are upstream metadata and can conflict with
-source (Gearboy, QuickNES). Check game assets embedded in standalone cores,
-machine ROMs, non-commercial and legacy MAME terms, copyrights and third-party
-notices individually. For copyleft software supply complete matching source,
-submodules, patches, build/install scripts and relinking materials as applicable.
-The [default source staging](../licenses/RetroArch.md) covers the frontend
-and Gearboy trees only. It cannot authorize distribution of the 70-core image.
-The opt-in build keeps the remaining 69 cores and metadata out of the default
-package. No ROM sets, external BIOS, keys or fixtures are installed.
+**Keep this entire image local.** The [license audit](../licenses/Beta2.md)
+covers the 70 exact revisions and records conditions for each. The metadata
+license column below is historical evidence only. The optional profile
+copies unmodified upstream binaries. Several already contain ROM data,
+including Cap32, EightyOne, Fuse, Theodore and VecX. gpSP embeds an open
+replacement BIOS. No separate commercial game sets, keys or firmware files
+are added by Flip. Omitting DATA/BIOS files alone cannot remove embedded
+material. Use the default build for release preparation.
 
 ## Repeat the ARM926 measurements
 

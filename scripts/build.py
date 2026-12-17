@@ -232,7 +232,11 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     install_games(main, root, work, system_mib == 320)
     notices = root / "usr/share/licenses/retroarch"
     notices.mkdir(parents=True)
-    for name in ("RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt", "RetroArch.md"):
+    documents = ["RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt",
+                 "RetroArch.md", "RetroArch-components.txt"]
+    if system_mib == 320:
+        documents += ["libretro-core-info-MIT.txt", "Beta2.md"]
+    for name in documents:
         shutil.copyfile(KIT / "licenses" / name, notices / name)
 
     run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",

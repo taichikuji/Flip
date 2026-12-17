@@ -79,13 +79,23 @@ The [Games notes](RETROARCH.md) document how the two binaries are selected from 
 
 ### Stage for review
 
-Run `scripts/games-sources.sh /new/path` from Flip. It verifies the upstream
-archives, checks out the pinned Buildroot revision, exports its full tree
-and applies all five package patches to a separate frontend working tree.
-The raw archives and SHA256SUMS are retained. The Buildroot archive includes
-configs/miyoo_musl_defconfig, package/retroarch, package/libretro-gearboy,
-board files and build scripts. Keep Flip's own commit alongside the bundle.
-Reviewers can regenerate the patched frontend offline by unpacking RetroArch
-and applying buildroot/package/retroarch/*.patch in order with patch -p1.
-The image imports Beta 2 ELFs. A matching rebuild from the staged sources
-and a check of all linked dependency sources remain publication gates.
+Run `scripts/games-sources.sh /new/path` from Flip. It verifies both
+archives, exports the pinned Buildroot scripts without board/miyoo/main/roms
+and applies the five Miyoo frontend patches. Only consider
+`Games-inputs.tar.gz` for the default Games source submission. The private
+working directory also contains unfiltered upstream archives and Git objects.
+It must not be published wholesale. Verify with `sha256sum -c SHA256SUMS`
+in that directory.
+
+The filtered archive includes the patched RetroArch tree, the Gearboy core
+and library sources, recipes/configs/miyoo_musl_defconfig, both package
+recipes, scripts and license notices. Do not apply the patches a second
+time. The unfiltered Buildroot tree included nine GB/GBC/GBA/NES games.
+Unrelated desktop programs and libraries were also in the upstream downloads.
+
+Keep the exact Flip source revision alongside the submission. Reproduce the
+selected build with its effective configuration, include any required
+dependency sources and test relinking and installation. This is a staged
+input set for two programs. It does not cover every library, kernel, tool or
+boot component. Before distribution follow [the individual decisions](../licenses/Beta2.md)
+and [the source delivery rules](../licenses/RetroArch.md).
