@@ -93,8 +93,10 @@ code, artwork or dependencies were imported.
 
 ## Next milestone: in-place updates
 
-Dev20 shipped without an updater. The first release that includes one needs a
-full-image bootstrap unless a safe migration from dev20 is verified.
+Dev23 shipped without an updater. The next dev must have a verified migration
+from dev23 that preserves DATA. An offline SYSTEM-only migration passed the
+[QEMU rehearsal](docs/V90-VM.md#dev23-in-place-update-rehearsal); this is not
+yet an installer or physical validation.
 
 - [ ] Ship an updater that reads a Flip update bundle from `DATA/updates/`.
   For the first version, support only Flip Launcher, Flip Music and compatible
@@ -103,6 +105,9 @@ full-image bootstrap unless a safe migration from dev20 is verified.
 - [ ] Verify the bundle's signature, target device, installed version and free
   space before applying anything. Show the current and target versions and
   ask for confirmation. Never extract a full disk image onto a running system.
+- [ ] Show the actual update stage: checking, staging, applying and verifying.
+  While writing, show that power must stay on; report success or recovery steps
+  explicitly. Only show a percentage when bytes completed can be measured.
 - [ ] Stage the new version without overwriting the working copy. Activate it
   only after staging succeeds and retain a way to boot the previous version.
   Leave music, third-party apps and settings on DATA untouched.

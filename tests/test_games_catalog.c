@@ -10,10 +10,16 @@ static int capture(const char *, char *const []);
 
 static struct file_view seen;
 static char args[4][PATH_CAP];
-static unsigned launches;
+static unsigned launches, starting_frames;
 
 bool screen_open(void) { return true; }
-void screen_close(void) {}
+void screen_close(void) { assert(starting_frames == launches + 1); }
+bool screen_status(const char *title, const char *line)
+{
+    assert(!strcmp(title, "GAMES") && !strcmp(line, "STARTING GAME..."));
+    ++starting_frames;
+    return true;
+}
 void screen_files(const struct file_view *v) { seen = *v; }
 
 static int capture(const char *file, char *const arg[])
@@ -135,7 +141,7 @@ int main(int argc, char **argv)
     press(g, KEY_SPACE);
     assert(!games_update(g) && access(DATA "/ROMs/ps1", F_OK) == -1);
     press(g, KEY_LEFTALT);
-    assert(launches == 3);
+    assert(launches == 3 && starting_frames == 3);
     file(DATA "/ROMs/new.gbc", "rom");
     assert(!unlink(MTP));
     file(GENERATION, ""); // flip-usb writes this after sync and detach

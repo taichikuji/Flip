@@ -72,6 +72,28 @@ use `--display none --qmp-stdio --serial-log boot.log` and QMP
 BOOT's `FLIPBOOT.TXT` and `FLIPDMESG.TXT` are written to the **copy**
 when the release's init runs. None of these commands flash a physical card.
 
+## Dev23 in-place update rehearsal
+
+On 2026-12-17, QEMU 10.0.13 (ARM926, 32 MiB) booted the public dev23 image
+and the same card with a candidate SYSTEM containing the ARM
+`flip-helper` from `e2b18fa`. Only the SquashFS partition (p2, LBA 18432,
+320 MiB) was written. Hashes of the whole card before and after each write
+matched outside p2, including MBR, BOOT and DATA. Both normal boots rendered
+the same 320×240 launcher framebuffer.
+
+- The candidate booted twice; the helper checksum changed to the expected
+  candidate value. DATA mounted read-write, and six fixture files (profile,
+  SRAM, savestate, app, music and ROM) retained their exact bytes.
+- A truncated candidate with the wrong SHA-256 was rejected before any write.
+- A simulated interruption after writing 2 MiB was recovered by restoring
+  the original SYSTEM from the host. An intentional rollback also booted with
+  the original helper and preserved the fixtures.
+
+This was an offline VM experiment, not an installer. A partial write can leave
+SYSTEM unbootable until the host restores the backup. It does not validate
+on-device updates, automatic rollback, signatures, or a physical SD card.
+The lab kernel was unchanged and does not model the V90 bootloader.
+
 ## 3. Run comparable memory, video and audio tests
 
 `bench.py` runs the real RetroArch/core from SquashFS but bypasses the

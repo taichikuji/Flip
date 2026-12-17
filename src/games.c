@@ -904,6 +904,7 @@ bool games_key(struct games *g, int key)
         }
         char aspect[] = {(char)('0' + p.aspect), 0};
         char *args[] = {FLIP_BIN "/flip-helper", "--game", (char *)path, p.core, p.bios, aspect, NULL};
+        screen_status("GAMES", "STARTING GAME...");
         screen_close();
         FLIP_EXEC_GAME(args[0], args);
         if (!screen_open()) return false;
