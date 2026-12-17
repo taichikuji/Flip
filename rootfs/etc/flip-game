@@ -1,16 +1,33 @@
 #!/bin/sh
 # Runs after the supervisor drops privileges. DATA is VFAT, mounted noexec.
 set -eu
-fail() { echo "$1" >&2; exit 1; }
+fail() {
+    echo "$1" >&2
+    [ -z "${FLIP_GAME_WORK:-}" ] || printf '%s\n' "$1" > "$FLIP_GAME_WORK/game-error"
+    exit 1
+}
 
 case "/$1/" in
     *//*|*/.*|*'#'*) fail "Invalid ROM path. Avoid hidden names and #." ;;
 esac
 catalog=/usr/share/libretro/systems
+pack=@
+aspect=0
+explicit=false
 id=gearboy
 builtin=false
+if [ "$#" -eq 4 ]; then
+    explicit=true
+    id=$2
+    pack=$3
+    aspect=$4
+    case "$pack" in ""|.*|*/*|*'"'*|*'\'*|*'#'*) fail "Invalid BIOS pack." ;; esac
+    case "$aspect" in 0|1|2) ;; *) fail "Invalid display setting." ;; esac
+elif [ "$#" -ne 1 ]; then
+    fail "Invalid game request."
+fi
 if [ -f "$catalog" ]; then
-    id=${1%%/*}
+    $explicit || id=${1%%/*}
     case "$id" in ""|*[!a-z0-9_]*) fail "Invalid core name." ;; esac
     formats=
     while read -r key rest; do
@@ -20,7 +37,15 @@ if [ -f "$catalog" ]; then
         fi
     done < "$catalog"
     [ -n "$formats" ] || fail "Unknown core. Check SYSTEM."
-    set -- "${1#*/}"
+    $explicit || set -- "${1#*/}"
+    if $explicit; then
+        suffix=${1##*.}
+        suffix=$(printf '%s' "$suffix" | /bin/busybox tr A-Z a-z)
+        case "|$formats|" in
+            *"|$suffix|"*|*'|*|'*) ;;
+            *) fail "ROM extension is incompatible with the selected core." ;;
+        esac
+    fi
     if [ "$formats" = - ]; then
         [ "$1" = @ ] || fail "This core takes no ROM."
         builtin=true
@@ -43,6 +68,10 @@ slot=$1
 saves=$HOME/saves/$slot
 states=$HOME/states/$slot
 firmware=/run/flip-data/BIOS
+if [ "$pack" != @ ]; then
+    firmware="$firmware/$pack"
+    [ -d "$firmware" ] && [ ! -L "$firmware" ] || fail "BIOS pack not found in DATA/BIOS."
+fi
 mkdir -p "$saves" "$states" "$firmware" || fail "Cannot create RetroArch folders on DATA."
 cfg=$HOME/retroarch.cfg
 if [ ! -e "$cfg" ]; then
@@ -55,9 +84,31 @@ fi
 if /bin/busybox grep -q '^system_directory = "/run/flip-data/RetroArch/system"$' "$cfg"; then
     /bin/busybox sed -i 's|^system_directory = "/run/flip-data/RetroArch/system"$|system_directory = "/run/flip-data/BIOS"|' "$cfg"
 fi
-if $builtin; then
-    exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/"
-fi
+launch() {
+    if [ "$pack" = @ ] && [ "$aspect" = 0 ]; then
+        exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/" "$@"
+    fi
+    work=${FLIP_GAME_WORK:?}
+    # RetroArch can save settings on exit. Give adjusted sessions a disposable
+    # copy even if a native RetroArch override re-enables save-on-exit.
+    cat "$cfg" > "$work/global.cfg" || fail "Cannot prepare game configuration."
+    {
+        if [ "$pack" != @ ]; then printf 'system_directory = "%s"\n' "$firmware"; fi
+        if [ "${gearboy_pack:-0}" = 1 ]; then
+            printf 'core_options_path = "%s"\ngame_specific_options = "false"\nglobal_core_options = "true"\n' "$work/gearboy.opt"
+        elif ! /bin/busybox grep -Eq '^core_options_path[[:space:]]*=[[:space:]]*"[^"]+"' "$cfg"; then
+            # A different --config parent would otherwise redirect this default.
+            printf 'core_options_path = "%s/retroarch-core-options.cfg"\n' "$HOME"
+        fi
+        case "$aspect" in
+            1) printf 'video_dingux_ipu_keep_aspect = "true"\nvideo_scale_integer = "false"\n' ;;
+            2) printf 'video_dingux_ipu_keep_aspect = "false"\nvideo_scale_integer = "false"\n' ;;
+        esac
+    } > "$work/game.cfg" || fail "Cannot write game settings."
+    exec /bin/retroarch --config "$work/global.cfg" --appendconfig "$work/game.cfg" \
+        -L "$core" -s "$saves/" -S "$states/" "$@"
+}
+if $builtin; then launch; fi
 
 check_gearboy() {
     # Gearboy defaults to internal boot. Check only explicitly enabled boot ROMs.
@@ -96,9 +147,26 @@ check_gearboy() {
             fi ;;
         "") fail "Incomplete Game Boy header. Check the ROM." ;;
     esac
-    if option "$options" "gearboy_bootrom_$model" Enabled && [ ! -s "$firmware/$bios" ]; then
-        fail "Missing BIOS. Add DATA/BIOS/$bios or disable $model bootrom in ${options##*/}."
+    if [ "$pack" != @ ] || option "$options" "gearboy_bootrom_$model" Enabled; then
+        [ -s "$firmware/$bios" ] ||
+            fail "Missing BIOS: $bios. Check the BIOS pack or ${options##*/}."
+    fi
+    if [ "$pack" != @ ]; then
+        work=${FLIP_GAME_WORK:?}
+        expected=256
+        [ "$model" != gbc ] || expected=2304
+        size=$(/bin/busybox wc -c < "$firmware/$bios")
+        [ "$size" -eq "$expected" ] || fail "Incompatible BIOS size: $bios."
+        # Enable only the selected boot ROM for this process. Preserve the
+        # effective game/folder/core options and leave their files untouched.
+        {
+            if [ -f "$options" ]; then
+                /bin/busybox sed "/^gearboy_bootrom_$model[[:space:]]*=/d" "$options"
+            fi
+            printf 'gearboy_bootrom_%s = "Enabled"\n' "$model"
+        } > "$work/gearboy.opt" || fail "Cannot prepare Gearboy options."
+        gearboy_pack=1
     fi
 }
 if [ "$id" = gearboy ]; then check_gearboy; fi
-exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/" "$rom"
+launch "$rom"

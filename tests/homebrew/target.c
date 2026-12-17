@@ -12,7 +12,7 @@
 
 int __wrap_execve(const char *file, char *const argv[], char *const env[])
 {
-    if (!strcmp(file, "/bin/flip-homebrew")) {
+    if (!strcmp(file, "/bin/flip-helper")) {
         assert(!chdir("/run/flip-app"));
         assert(!prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0));
         ipk_run(3);

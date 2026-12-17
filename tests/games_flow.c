@@ -1,37 +1,45 @@
-/* Replace physical devices only. Feed each reopened evdev handle a fresh queue. */
+/* Replace physical input and screen output, leaving the launcher's exec real. */
 #include "keypad.h"
 #include "screen.h"
 #include "explorer.h"
+#undef NDEBUG
+#include <assert.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
-#include <assert.h>
 
 int keypad_open(void)
 {
-    static unsigned opens;
+    FILE *f = fopen("opens", "r");
+    const char *keys = getenv(f ? "RETURN_KEYS" : "FIRST_KEYS");
+    if (f) fclose(f);
+    f = fopen("opens", "a");
+    assert(f && fprintf(f, "%ld\n", (long)getpid()) > 0 && !fclose(f));
     int fd[2];
-    assert(!pipe(fd));
-    const char *keys = getenv(opens++ ? "RETURN_KEYS" : "FIRST_KEYS");
+    assert(!pipe(fd) && !fcntl(fd[0], F_SETFD, FD_CLOEXEC));
     for (; keys && *keys; ++keys) {
-        struct flip_event ev = {.type=EV_KEY, .value=1,
-            .code=*keys == 'D' ? KEY_DOWN : *keys == 'L' ? KEY_LEFT : *keys == 'A' ? KEY_LEFTALT : KEY_LEFTCTRL};
+        struct flip_event ev = {.type = EV_KEY, .value = 1,
+            .code = *keys == 'D' ? KEY_DOWN : *keys == 'L' ? KEY_LEFT :
+                    *keys == 'A' ? KEY_LEFTALT : KEY_LEFTCTRL};
         assert(write(fd[1], &ev, sizeof ev) == sizeof ev);
     }
     close(fd[1]);
     return fd[0];
 }
+
 bool __wrap_screen_open(void) { return true; }
 void __wrap_screen_close(void) {}
-void __wrap_screen_files(const struct file_view *v) { assert(v->games); }
+void __wrap_screen_files(const struct file_view *v)
+{
+    assert(v->games);
+    printf("%s: %s (%s)\n", v->folder, v->count ? v->rows[v->selected].name : "-", v->notice ? v->notice : "-");
+    fflush(stdout);
+}
 bool __wrap_screen_launcher(unsigned tile, bool opened, int charge, bool charging)
 {
+    (void)opened; (void)charge; (void)charging;
     printf("tile %u\n", tile);
     return true;
-}
-void __wrap_screen_apps(const struct app_entry *a, size_t count, size_t selected,
-                        enum apps_view view, unsigned action, unsigned scroll,
-                        int charge, bool charging, const char *status, const char *detail)
-{
-    printf("error %s\n", detail);
 }

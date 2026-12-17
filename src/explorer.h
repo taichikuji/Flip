@@ -18,7 +18,7 @@ struct file_view {
     enum file_mode mode;
     struct file_row rows[FILE_ROWS];
     unsigned count, selected;
-    const char *folder, *notice;
+    const char *folder, *notice, *help;
     bool more, previous, games, systems;
     const char (*keys)[KEY_COLS + 1];
     unsigned x, y;

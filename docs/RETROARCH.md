@@ -10,8 +10,12 @@ The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
 1. Copy your own uncompressed .gb or .gbc file into DATA/ROMs or a subfolder.
    Hidden entries and links are skipped. Avoid # in paths because RetroArch
    uses it for archive members. Finish USB transfers and select USB Off.
-2. Open **Games**. Use Up/Down, Left/Right for pages, A to enter or play
-   and B to go back. Use the D-pad, A/B, Start and Select in game.
+2. Open **Games → Game Boy** or **Game Boy Color**, choose a ROM, and
+   press **A** to launch. Use the D-pad, A/B, Start and Select in game.
+   Press **X** on a ROM for Game Options, or **X** on a system for System Options.
+   Use Left/Right to change a setting and Start to save; B cancels. A starred
+   setting is inherited. **Reset to defaults** discards the selected profile.
+   Press **Y** to rebuild the catalog. Only consoles with recognized ROMs appear.
 3. Tap the centre key for RGUI. Save State and Load State use the selected
    slot. **Press R1 twice quickly** to quit to the Games tile. Wait for
    Home before using Start to shut down. Wait for safe removal before
@@ -36,6 +40,36 @@ over Gearboy.opt in RetroArch/.retroarch/config/Gearboy. The fallback is
 RetroArch/retroarch-core-options.cfg. To recover, supply the requested file
 or set the relevant bootrom option to Disabled in the indicated file.
 Custom paths and hand-written config includes are outside this preflight.
+
+## Catalog and per-game profiles
+
+Recognized cartridge extensions are grouped by console and listed once,
+regardless of how many compatible cores are installed. For ambiguous formats
+use a system folder, e.g. `DATA/ROMs/ps1` for CUE files, `DATA/ROMs/arcade` for
+ZIP sets and `DATA/ROMs/segacd` for Sega CD discs. A folder or extension
+identifies a candidate, not a verified ROM. Cores that run without content
+aren't listed. The standard image still installs only Gearboy.
+
+Flip reads a rebuildable cache on DATA and refreshes it in a worker at
+startup, after switching out of MTP, and with Y. The cache and profile
+files are separate. A scan does not block navigation; wait for it to finish
+before launching or editing a profile. The scanner is bounded to 4,096
+recognized entries, 12 levels of subfolders and 767-byte relative paths.
+
+By default, BIOS files use their normal core filenames in `DATA/BIOS`.
+To choose an alternative, put the same filenames in a named subfolder
+inside it (e.g. `DATA/BIOS/Personal/dmg_boot.bin`). The picker lists packs
+with recognized firmware files for the selected core, up to 24 choices.
+This is a filename check, not a guarantee of valid firmware. For Gearboy,
+selecting a pack enables the appropriate boot ROM for that session and
+checks the required file and size. Other cores retain their own BIOS
+rules. Flip supplies no BIOS files.
+
+Display options are RetroArch default, keep aspect, and fill screen.
+If Flip adds a BIOS or display override, the frontend uses a disposable
+config copy. Existing native RetroArch overrides can still take precedence
+if they set the same keys. Keep using the same core if you need access to
+its saves and savestates; changing core does not migrate them.
 
 ## Why this build
 
@@ -90,6 +124,7 @@ mkdir "$root"
 unshare -r btrfs restore -mS "$scratch/root.btrfs" "$root"
 python3 tests/test_games_arm.py "$root" "$work/tools/usr/include"
 python3 tests/test_games_flow.py "$root" "$work/tools/usr/include"
+python3 tests/test_games_flow.py "$root" "$work/tools/usr/include" --arm-launcher
 for app in launcher menu; do
     python3 tests/test_$app.py qemu-arm -cpu arm926 "$root/bin/flip-$app"
 done
@@ -107,14 +142,14 @@ SDL dummy and isolated ALSA null. A writes 0x42 into the probe's second
 SRAM byte. The cold-start counter reads 0, 1, 1 after loading the automatic
 state, then 0 for GBC. The exit event is a simulated double R1.
 
-**Launcher flow** compiles the actual launcher and Explorer for the host
-with simulated display and keypad. It redirects the restored shell scripts
-to disposable DATA and substitutes QEMU for device grants and supervision.
-It exercises Games, selection, empty ROM, missing core and BIOS recovery,
-a monochrome cartridge renamed .gbc with GBC boot enabled, A, automatic
-save and reload, R1 exit, Home navigation, and separate saves for two
-identically named files. Physical permissions, manual RGUI slots, VT
-restoration and safe power cycling still need a V90.
+**Launcher flow** builds the real Flip Launcher and helper, with the
+V90 device calls simulated, and runs the actual handoff and stock ARM
+RetroArch. The optional ARM launcher mode also runs both UI/helper
+binaries under QEMU. It verifies the PID survives the exec round-trip,
+the USB lock is held during play, the selected ROM appears again
+after exit/error, and the per-game display config does not overwrite the
+global config. It also checks SRAM, savestate reload and core failure.
+Physical screen, input, audio and power behavior still need a V90.
 
 ## Hardware gate for Iván and Mimitchi
 

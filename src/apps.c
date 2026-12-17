@@ -362,9 +362,9 @@ int app_run(int folder, const struct app_entry *app, char out[APP_DETAIL])
             // Keep tty1 on stdin and pass only the pinned archive on fd 3.
             if (dup2(script, 3) < 0 || fcntl(3, F_SETFD, 0) < 0)
                 _exit(126);
-            char *const args[] = {"flip-homebrew", NULL};
+            char *const args[] = {"flip-helper", NULL};
             char *const env[] = {"PATH=/bin:/usr/bin", NULL};
-            execve("/bin/flip-homebrew", args, env);
+            execve("/bin/flip-helper", args, env);
             _exit(127);
         }
         if (fchdir(dir) || setgroups(0, NULL) || setgid(app_uid) ||

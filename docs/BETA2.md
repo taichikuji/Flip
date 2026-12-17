@@ -14,13 +14,11 @@ line in place of its default build. It requires a new output file.
 FLIP_PARITY=1 ./build.sh --keep-work dist/games.img
 ```
 
-Games opens a paginated system/core list. Up/down moves one item, left/right
-moves a page. A selects a core, then a directory or matching file under
-DATA/ROMs. B returns to the list from its root. 2048, Gong and Mr Boom start
-directly. The list reads text only. Each selection runs one frontend process
-with one -L argument under the existing USB lock and display supervisor.
-The browser filters filename extensions. A matching suffix cannot guarantee
-a valid archive, disc set, firmware, mapper or machine configuration.
+Games groups recognized ROMs by console, not core. Choose a system then a
+game with A; use X to select a compatible core or set a system default.
+Ambiguous formats such as ZIP or disc images need a system folder. See
+[the catalog and profiles guide](RETROARCH.md#catalog-and-per-game-profiles).
+Core demos that do not use a ROM are not listed in Games.
 
 Put user-supplied firmware in **DATA/BIOS**, beside ROMs. The old factory
 config path is rewritten on launch. Move any existing firmware yourself.

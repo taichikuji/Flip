@@ -37,6 +37,14 @@ uses an exclusive temporary sibling and a checked rename. [Terminal](../src/home
 uses the existing SDL supervisor, with no audio grants. Its shell runs
 as UID/GID 1002 on a devpts slave. Neither program is part of the launcher.
 
+[Games](../src/games.c) is part of Flip Launcher, not a mode of Explorer.
+Its background worker rebuilds the ROM index; saved profiles live separately
+on DATA. At launch, Flip replaces itself with the shared
+[`flip-helper`](../src/homebrew.c). The helper holds the USB lock, drops the
+game child to UID 1002 with the DATA group, and restores device access and
+console state before replacing itself with Flip Launcher at the same ROM.
+[`flip-game`](../rootfs/etc/flip-game) only adapts the launch to RetroArch.
+
 ## Tests and hardware checks
 
 - [test_menu.py](../tests/test_menu.py) feeds ARM32 input events and checks framebuffer

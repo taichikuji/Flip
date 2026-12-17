@@ -125,11 +125,10 @@ def install_games(main, root, work, parity):
             record = source / "core_info" / (info + "_libretro.info")
             check_hash(record, info_digest)
             record.rename(metadata / core.with_suffix(".info").name)
-            catalog.append(f"{key}\t{title}\t{formats}\n")
+        catalog.append(f"{key}\t{title}\t{formats}\n")
     if any((source / "cores").iterdir()) or len(list(target.iterdir())) != (70 if parity else 1):
         raise ValueError("Beta 2 core set changed")
-    if parity:
-        (metadata / "systems").write_text("".join(catalog))
+    (metadata / "systems").write_text("".join(catalog))
 
 
 def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, kernel, tools, work):
@@ -242,7 +241,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
         "-dynamic", "-s", "-Wall", "-Wextra", "-Werror", "-I", tools / "usr/include",
         KIT / "src/homebrew.c", KIT / "src/ipk.c", KIT / "src/keypad.c", compat / "libz.so.1",
-        "-o", root / "bin/flip-homebrew")
+        "-o", root / "bin/flip-helper")
     run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
         "-static", "-s", "-Wall", "-Wextra", "-Werror",
         *(KIT / "src" / (name + ".c") for name in ("explorer", "editor", "screen", "theme", "battery", "keypad")),

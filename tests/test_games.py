@@ -1,4 +1,4 @@
-"""Run both sides of the Games handoff with ordinary files, no devices."""
+"""Exercise the RetroArch runner, isolated launch settings and save paths."""
 import os
 from pathlib import Path
 import subprocess
@@ -81,17 +81,31 @@ with tempfile.TemporaryDirectory() as work:
     cfg.write_text('game_specific_options = "false"\n')
     run(name)
 
-    gate = root / "gate"
-    gate.write_text((etc / "flip-explorer").read_text().replace("/run/", work + "/")
-                    .replace("/bin/flip-explorer --games", 'printf "%s" "$GAME"')
-                    .replace('/bin/flip-homebrew --game', f'sh "{runner}"'))
-    (root / "flip-data.mounted").touch()
-    for selected, code in [("", 0), (name, 0), (name, 7)]:
-        result = subprocess.run(["sh", gate, "--games"], capture_output=True, text=True,
-                                env=dict(env, GAME=selected, EXIT=str(code)))
-        assert result.returncode == code and not (root / "flip-usb.lock").exists(), result
-        assert (str(rom) in result.stdout) == bool(selected)
-    (root / "flip-usb.ffs").touch()
-    result = subprocess.run(["sh", gate, "--games"], capture_output=True, text=True, env=env)
-    assert result.returncode and "USB Off" in result.stdout and not (root / "flip-usb.lock").exists()
-    print("PASS: game paths, SRAM/state separation, config, BIOS/core errors, MTP and return status")
+    catalog = root / "systems"
+    catalog.write_text("gearboy\tGearboy\tgb|gbc\nfceumm\tFCEUmm\tnes\n")
+    runner.write_text(runner.read_text().replace("/usr/share/libretro/systems", str(catalog)))
+    workdir = root / "session"
+    workdir.mkdir()
+    (data / "BIOS/Personal").mkdir()
+    (data / "BIOS/Personal/dmg_boot.bin").write_bytes(bytes(256))
+    env["FLIP_GAME_WORK"] = str(workdir)
+    original = cfg.read_text()
+    result = subprocess.run(["sh", runner, name, "gearboy", "Personal", "2"],
+                            env=env, text=True, capture_output=True, check=True)
+    assert result.stdout.splitlines() == [
+        "--config", str(workdir / "global.cfg"), "--appendconfig", str(workdir / "game.cfg"),
+        "-L", str(core), "-s", f"{home}/saves/{name}/", "-S", f"{home}/states/{name}/", str(rom)]
+    assert (workdir / "game.cfg").read_text() == (
+        f'system_directory = "{data}/BIOS/Personal"\ncore_options_path = "{workdir}/gearboy.opt"\n'
+        'game_specific_options = "false"\nglobal_core_options = "true"\nvideo_dingux_ipu_keep_aspect = "false"\n'
+        'video_scale_integer = "false"\n')
+    assert cfg.read_text() == original
+    for args, reason in [
+        ([name, "fceumm", "@", "0"], "incompatible"),
+        ([name, "gearboy", "../escape", "0"], "Invalid BIOS"),
+        ([name, "gearboy", "Missing", "0"], "BIOS pack not found"),
+        ([name, "gearboy", "@", "9"], "Invalid display"),
+    ]:
+        result = subprocess.run(["sh", runner, *args], env=env, text=True, capture_output=True)
+        assert result.returncode == 1 and reason in (workdir / "game-error").read_text(), result
+    print("PASS: game paths, SRAM/state separation, BIOS/core errors and disposable launch config")

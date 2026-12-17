@@ -84,54 +84,6 @@ static bool valid(const char *name)
     return true;
 }
 
-// SYSTEM contains only labels and filters here. RetroArch opens one .so later.
-static struct system_entry {
-    char key[32], title[64], formats[192];
-} systems[70];
-static unsigned total, current;
-
-static bool read_systems(void)
-{
-    FILE *file = fopen("/usr/share/libretro/systems", "r");
-    if (!file) return errno == ENOENT;
-    while (total < 70) {
-        struct system_entry *entry = &systems[total];
-        if (fscanf(file, "%31s\t%63[^\t]\t%191s", entry->key, entry->title, entry->formats) != 3)
-            break;
-        ++total;
-    }
-    fclose(file);
-    return total == 70;
-}
-
-static void system_page(void)
-{
-    unsigned first = current / FILE_ROWS * FILE_ROWS;
-    view.systems = true;
-    view.folder = "SYSTEM / CORE";
-    view.previous = first > 0;
-    view.more = first + FILE_ROWS < total;
-    view.selected = current - first;
-    view.count = 0;
-    for (unsigned i = first; i < total && view.count < FILE_ROWS; ++i)
-        strcpy(view.rows[view.count++].name, systems[i].title);
-}
-
-static bool cartridge(const char *name)
-{
-    const char *ext = strrchr(name, '.');
-    if (!ext || ext == name || !ext[1]) return false;
-    ++ext;
-    const char *formats = total ? systems[current].formats : "gb|gbc";
-    while (*formats) {
-        size_t n = strcspn(formats, "|");
-        if (n == strlen(ext) && !strncasecmp(formats, ext, n)) return true;
-        formats += n;
-        if (*formats) ++formats;
-    }
-    return false;
-}
-
 static void load_page(void)
 {
     struct location *here = &path[depth];
@@ -160,7 +112,7 @@ static void load_page(void)
         struct stat st;
         if (visible(name) && strlen(name) < NAME_SIZE &&
             !fstatat(fd, name, &st, AT_SYMLINK_NOFOLLOW) &&
-            (S_ISDIR(st.st_mode) || (S_ISREG(st.st_mode) && (!view.games || cartridge(name)))) &&
+            (S_ISDIR(st.st_mode) || S_ISREG(st.st_mode)) &&
             !hidden_attribute(fd, name)) {
             if (view.count == FILE_ROWS) break;
             struct file_row *row = &view.rows[view.count++];
@@ -296,36 +248,10 @@ static void type_key(int key)
 static bool press(int key)
 {
     view.notice = NULL;
-    if (view.systems) {
-        if (key == KEY_LEFTCTRL) return false;
-        if (key == KEY_UP && current) --current;
-        if (key == KEY_DOWN && current + 1 < total) ++current;
-        if (key == KEY_LEFT && view.previous) current -= FILE_ROWS;
-        if (key == KEY_RIGHT && view.more) {
-            current += FILE_ROWS;
-            if (current >= total) current = total - 1;
-        }
-        if (key == KEY_LEFTALT) {
-            if (!strcmp(systems[current].formats, "-")) {
-                printf("%s/@\n", systems[current].key);
-                return false;
-            }
-            view.systems = false;
-            path[0].page = path[0].start = path[0].selected = 0;
-            load_page();
-        } else system_page();
-        return true;
-    }
-    if (view.games && (key == KEY_LEFTSHIFT || key == KEY_SPACE || key == KEY_ESC))
-        return true;
     if (view.mode != BROWSE) { type_key(key); return true; }
     struct location *here = &path[depth];
     if (key == KEY_LEFTCTRL) {
-        if (!depth) {
-            if (!total) return false;
-            system_page();
-            return true;
-        }
+        if (!depth) return false;
         close(here->fd);
         --depth;
         load_page();
@@ -341,13 +267,6 @@ static bool press(int key)
     } else if (view.count && key == KEY_ESC) begin_name(RENAME_FILE);
     else if (view.count && key == KEY_LEFTALT) {
         struct file_row *row = &view.rows[view.selected];
-        if (view.games && !row->folder) {
-            // stdout carries one relative path to the USB lock holder.
-            if (total) printf("%s/", systems[current].key);
-            for (unsigned i = 1; i <= depth; ++i) printf("%s/", path[i].name);
-            puts(row->name);
-            return false;
-        }
         if (!row->folder) edit(row->name);
         else if (depth + 1 >= MAX_DEPTH) view.notice = "FOLDER DEPTH LIMIT";
         else {
@@ -367,8 +286,8 @@ static bool press(int key)
 
 int main(int argc, char **argv)
 {
-    view.games = argc == 2 && !strcmp(argv[1], "--games");
-    if (argc != 1 && !view.games) return 1;
+    (void)argv;
+    if (argc != 1) return 1;
     screen_set_theme(theme_load());
     int keypad = keypad_open();
     if (keypad < 0 || !screen_open()) return 1;
@@ -377,12 +296,10 @@ int main(int argc, char **argv)
         perror("Explorer privileges");
         return 1;
     }
-    path[0].fd = open(view.games ? "/run/flip-data/ROMs" : "/run/flip-data", DIRECTORY);
+    path[0].fd = open("/run/flip-data", DIRECTORY);
     if (path[0].fd < 0) { perror("DATA"); return 1; }
-    strcpy(path[0].name, view.games ? "DATA/ROMs" : "DATA");
-    if (view.games && !read_systems()) { fprintf(stderr, "Invalid system catalog\n"); return 1; }
-    if (total) system_page();
-    else load_page();
+    strcpy(path[0].name, "DATA");
+    load_page();
     screen_files(&view);
     bool dropped = false;
     struct flip_event ev;

@@ -22,8 +22,11 @@ compile storage-cache src/storage.c tests/test_storage_cache.c \
 python3 tests/test_storage_cache.py "$work/storage-cache"
 
 shared=(src/{screen,theme,battery,keypad}.c)
-compile launcher -D_GNU_SOURCE src/{launcher,apps}.c "${shared[@]}"
+compile launcher -D_GNU_SOURCE src/{launcher,games,apps}.c "${shared[@]}"
 python3 tests/test_launcher.py "$work/launcher"
+compile games-catalog tests/test_games_catalog.c
+mkdir "$work/games"
+"$work/games-catalog" "$work/games"
 compile editor tests/test_editor.c src/editor.c -Wl,--wrap={write,fsync,renameat}
 mkdir "$work/edits"
 "$work/editor" "$work/edits"

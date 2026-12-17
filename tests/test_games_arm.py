@@ -13,11 +13,11 @@ core = root / "usr/lib/libretro/gearboy_libretro.so"
 notices = root / "usr/share/licenses/retroarch"
 meta = root / "usr/share/libretro"
 required = ["RetroArch.md", "RetroArch-components.txt", "RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt"]
-if (meta / "systems").exists():
+if len(list(core.parent.iterdir())) > 1:
     required += ["Beta2.md", "libretro-core-info-MIT.txt"]
 for name in required:
     assert (notices / name).read_bytes() == (tests.parent / "licenses" / name).read_bytes(), name
-if (meta / "systems").exists():
+if len(list(core.parent.iterdir())) > 1:
     records = (tests.parent / "scripts/beta2.tsv").read_text().splitlines()
     assert len(records) == len(list(core.parent.iterdir())) == 70
     catalog = []

@@ -1,6 +1,7 @@
 /* Replaceable V90 home screen. System and recovery actions stay in flip-menu. */
 #include "apps.h"
 #include "battery.h"
+#include "games.h"
 #include "keypad.h"
 #include "theme.h"
 #include "screen.h"
@@ -254,7 +255,8 @@ int main(int argc, char **argv)
         return screen_preview(argv[2], argv[3]);
     const bool apps_preview = argc == 4 && !strcmp(argv[1], "--preview-apps");
     const bool preview = apps_preview || (argc == 3 && !strcmp(argv[1], "--preview"));
-    if (argc != 1 && !preview)
+    const bool resumed = argc == 4 && !strcmp(argv[1], "--resume-game");
+    if (argc != 1 && !preview && !resumed)
         return 2;
 
     if (!preview)
@@ -268,12 +270,14 @@ int main(int argc, char **argv)
     }
 
     bool dropped = false;
-    unsigned selected = HOME_SETTINGS;
+    unsigned selected = resumed ? HOME_GAMES : HOME_SETTINGS;
     int max = preview ? 5 : screen_light(true);
     int level = preview ? 3 : screen_light(false);
     if (max <= 0 || level <= 0 || level > max)
         max = -1;
-    bool blank = false, opened = false;
+    bool blank = false, opened = resumed;
+    struct games *games = preview ? NULL : games_open();
+    if (resumed) games_resume(games, argv[2], argv[3]);
     struct apps_page apps = {.folder = -1};
     const bool app_ui = !preview || apps_preview;
     const bool music_available = apps_preview || (!preview && access("/bin/flip-music", X_OK) == 0);
@@ -281,18 +285,24 @@ int main(int argc, char **argv)
     struct battery_filter battery = {0};
     int charge = preview ? -1 : battery_smooth(&battery, battery_mv());
     bool charging = !preview && battery_charging();
-    draw(selected, opened, charge, charging, preview);
+    if (resumed) games_show(games);
+    else draw(selected, opened, charge, charging, preview);
     long long refresh = preview ? -1 : now_ms() + 10000;
     for (;;) {
-        int key = key_press(fd, &dropped, refresh);
+        if (!preview && games_update(games) && !blank && opened && selected == HOME_GAMES)
+            games_show(games);
+        long long deadline = preview ? -1 : now_ms() + (games_scan_pending(games) ? 250 : 1000);
+        int key = key_press(fd, &dropped, deadline);
         if (key < 0)
             break;
-        if (!preview && (key == 0 || now_ms() >= refresh)) {
+        if (!preview && now_ms() >= refresh) {
             int next = battery_smooth(&battery, battery_mv());
             bool plugged = battery_charging();
             if ((next != charge || plugged != charging) && !blank) {
                 if (opened && selected == HOME_APPS)
                     show_apps(false, &apps, next, plugged);
+                else if (opened && selected == HOME_GAMES)
+                    games_show(games);
                 else
                     draw(selected, opened, next, plugged, false);
             }
@@ -311,6 +321,8 @@ int main(int argc, char **argv)
                 if (!blank && !preview) {
                     if (opened && selected == HOME_APPS)
                         show_apps(false, &apps, charge, charging);
+                    else if (opened && selected == HOME_GAMES)
+                        games_show(games);
                     else
                         draw(selected, opened, charge, charging, false);
                 }
@@ -319,6 +331,15 @@ int main(int argc, char **argv)
         }
         if (blank)
             continue;
+        if (!preview && opened && selected == HOME_GAMES) {
+            if (games_key(games, key)) {
+                games_show(games);
+            } else {
+                opened = false;
+                draw(selected, false, charge, charging, false);
+            }
+            continue;
+        }
         const bool quick_power = key == KEY_ENTER;
         if (quick_power || (!opened && selected == HOME_SETTINGS && key == KEY_LEFTALT)) {
             leave_apps(&apps);
@@ -423,7 +444,7 @@ int main(int argc, char **argv)
                             if (!run_system_app("/etc/flip-explorer", NULL, &code, apps.output))
                                 break;
                         } else if (terminal) {
-                            if (!run_system_app("/bin/flip-homebrew", "--terminal", &code, apps.output))
+                            if (!run_system_app("/bin/flip-helper", "--terminal", &code, apps.output))
                                 break;
                         } else if (music) {
                             if (!run_system_app("/bin/flip-music", NULL, &code, apps.output))
@@ -452,24 +473,11 @@ int main(int argc, char **argv)
             if (selected == HOME_GAMES) {
                 if (preview) {
                     puts("run Games");
+                    draw(selected, false, charge, charging, true);
                 } else {
-                    close(fd);
-                    fd = -1;
-                    int code;
-                    char output[APP_DETAIL];
-                    if (!run_system_app("/etc/flip-explorer", "--games", &code, output) ||
-                        (fd = keypad_open()) < 0)
-                        break;
-                    dropped = false;
-                    if (code) {
-                        struct app_entry game = {.title = "GAMES"};
-                        screen_apps(&game, 1, 0, APPS_RESULT, 0, 0, charge, charging,
-                                    "CANNOT OPEN GAME", *output ? output : "Check ROM and DATA.");
-                        while ((key = key_press(fd, &dropped, -1)) >= 0 && key != KEY_LEFTCTRL) {}
-                        if (key < 0) break;
-                    }
+                    opened = true;
+                    games_show(games);
                 }
-                draw(selected, false, charge, charging, preview);
                 continue;
             }
             opened = true;
@@ -486,6 +494,7 @@ int main(int argc, char **argv)
         draw(selected, opened, charge, charging, preview);
     }
     leave_apps(&apps);
+    games_close(games);
     if (blank)
         write_level(level, preview);
 

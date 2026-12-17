@@ -51,6 +51,7 @@ stop_usb() {
         busybox rm -f "$mtp_mount"
         # Finish pending card writes before switching USB modes or powering off.
         sync || return 1
+        : > /run/flip-games.rescan
     fi
     for module in g_serial g_ffs; do
         [ ! -d "/sys/module/$module" ] || modprobe -r "$module" || return 1

@@ -121,6 +121,7 @@ exec sleep 120
         command("off")
         gadget()
         assert (data / "from-pc.txt").read_text() == "transfer\n"
+        assert (root / "run/flip-games.rescan").is_file()
         subprocess.run(["sh", gate], env=env, check=True)
         assert (root / "entered").exists()
         lock = root / "run/flip-usb.lock"

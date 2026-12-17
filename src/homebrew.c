@@ -1,5 +1,6 @@
 #include "ipk.h"
 #include "keypad.h"
+#include "games.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -22,7 +23,14 @@
 #include <termios.h>
 #include <unistd.h>
 
-#define WORK "/run/flip-app"
+#ifndef WORK
+#define WORK FLIP_RUN "/flip-app"
+#endif
+#ifndef GAME_SCRIPT
+#define GAME_SCRIPT "/etc/flip-game"
+#endif
+#define USB_LOCK FLIP_RUN "/flip-usb.lock"
+#define GAME_ERROR WORK "/game-error"
 enum { APP_ID = 1002, ARCHIVE = 3 };
 static volatile sig_atomic_t interrupted;
 
@@ -104,7 +112,7 @@ static int wait_app(pid_t pid, dev_t display)
     return 1;
 }
 
-static int supervise(dev_t display, bool terminal, const char *game)
+static int supervise(dev_t display, bool terminal, char *const game[])
 {
     int ready[2];
     if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) || pipe2(ready, O_CLOEXEC)) {
@@ -126,8 +134,8 @@ static int supervise(dev_t display, bool terminal, const char *game)
             _exit(1);
         }
         if (game) {
-            char *args[] = {"/etc/flip-game", (char *)game, NULL};
-            char *env[] = {"PATH=/bin:/usr/bin", "HOME=/run/flip-data/RetroArch",
+            char *args[] = {GAME_SCRIPT, game[0], game[1], game[2], game[3], NULL};
+            char *env[] = {"PATH=/bin:/usr/bin", "HOME=" FLIP_RUN "/flip-data/RetroArch", "FLIP_GAME_WORK=" WORK,
                            "SDL_VIDEODRIVER=fbcon", "SDL_FBDEV=/dev/fb0", "SDL_NOMOUSE=1",
                            "LD_LIBRARY_PATH=/usr/lib/flip-miyoo", NULL};
             execve(args[0], args, env);
@@ -160,11 +168,8 @@ static int supervise(dev_t display, bool terminal, const char *game)
     return wait_app(pid, display);
 }
 
-int main(int argc, char **argv)
+static int devices(bool terminal, char *const game[], char *message, size_t cap)
 {
-    bool terminal = argc == 2 && !strcmp(argv[1], "--terminal");
-    const char *game = argc == 3 && !strcmp(argv[1], "--game") ? argv[2] : NULL;
-    if (argc != 1 && !terminal && !game) return 1;
     char keypad[64];
     const char *nodes[] = {"/dev/fb0", keypad, "/dev/tty0",
         "/dev/tty1", "/dev/snd/controlC0", "/dev/snd/pcmC0D0p", "/dev/snd/timer"};
@@ -174,7 +179,6 @@ int main(int argc, char **argv)
     sigaction(SIGTERM, &action, NULL);
     sigaction(SIGHUP, &action, NULL);
     sigaction(SIGINT, &action, NULL);
-    if (getuid() || (!terminal && !game && fcntl(ARCHIVE, F_GETFD) < 0)) return 1;
     if ((mkdir(WORK, 0700) && errno != EEXIST) ||
         mount("tmpfs", WORK, "tmpfs", MS_NOSUID | MS_NODEV,
               "size=8m,nr_inodes=640,mode=0700,uid=1002,gid=1002")) {
@@ -236,9 +240,51 @@ done:
         }
     }
     if (keys >= 0) close(keys);
+    if (game && result) {
+        int error = open(GAME_ERROR, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+        struct stat st;
+        if (error >= 0) {
+            ssize_t n = !fstat(error, &st) && S_ISREG(st.st_mode) ?
+                        read(error, message, cap - 1) : 0;
+            if (n > 0) {
+                message[n] = 0;
+                message[strcspn(message, "\r\n")] = 0;
+            }
+            close(error);
+        }
+    }
     if (umount2(WORK, MNT_DETACH)) {
         perror("Cannot release app tmpfs");
         result = 1;
     }
     return result;
+}
+
+
+int main(int argc, char **argv)
+{
+    bool terminal = argc == 2 && !strcmp(argv[1], "--terminal");
+    bool game = argc == 6 && !strcmp(argv[1], "--game");
+    if (getuid() || (argc != 1 && !terminal && !game) ||
+        (argc == 1 && fcntl(ARCHIVE, F_GETFD) < 0)) return 1;
+    if (!game) return devices(terminal, NULL, NULL, 0);
+
+    // Check DATA after acquiring the same lock as USB mode changes.
+    char message[128] = "GAME COULD NOT START OR STOPPED";
+    if (mkdir(USB_LOCK, 0700)) {
+        strcpy(message, "DATA BUSY; TRY AGAIN");
+    } else {
+        if (!access(FLIP_RUN "/flip-usb.ffs", F_OK))
+            strcpy(message, "TURN USB FILE TRANSFER OFF");
+        else if (access(FLIP_RUN "/flip-data.mounted", F_OK))
+            strcpy(message, "DATA IS NOT MOUNTED");
+        else if (!devices(false, &argv[2], message, sizeof message))
+            strcpy(message, "0");
+        rmdir(USB_LOCK);
+    }
+    if (interrupted) return 1;
+    char *args[] = {FLIP_BIN "/flip-launcher", "--resume-game", argv[2], message, NULL};
+    execv(args[0], args);
+    perror("Cannot reopen Flip Launcher");
+    return 1;
 }
