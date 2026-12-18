@@ -766,9 +766,9 @@ static void render_welcome(unsigned page, bool clean_install)
         welcome_handheld();
         break;
     case 1:
-        ui_text(12, 47, "Up / Down", 296, false, WHITE);
-        ui_text(12, 75, "Move through the list.", 296, true, WHITE);
-        ui_text(12, 111, "Center button", 296, false, WHITE);
+        ui_badge(12, 47, "D-pad");
+        ui_text(12, 75, "Move up or down the list.", 296, true, WHITE);
+        ui_badge(12, 111, "Center");
         ui_text(12, 139, "Turn the screen off or on.", 296, true, WHITE);
         note("Screen off keeps the V90 running.");
         break;
