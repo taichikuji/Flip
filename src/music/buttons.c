@@ -18,8 +18,8 @@ const struct music_map music_default_map = {{
 }};
 const char *const music_key_label[] = {"L1", "R1", "L2", "R2"};
 const char *const music_action_label[] = {
-    "NONE", "PREV TRACK", "NEXT TRACK", "BACK 5 SEC", "FWD 5 SEC",
-    "PREV ALBUM", "NEXT ALBUM", "PLAY PAUSE", "SHUFFLE",
+    "None", "Prev track", "Next track", "Back 5 sec", "Fwd 5 sec",
+    "Prev album", "Next album", "Play / pause", "Shuffle",
 };
 static const char *const ids[] = {
     "none", "prev-track", "next-track", "seek-back", "seek-forward",

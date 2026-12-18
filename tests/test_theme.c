@@ -19,8 +19,11 @@ int main(int argc, char **argv)
 {
     assert(argc == 2);
     int dir = open(argv[1], O_RDONLY | O_DIRECTORY);
-    assert(dir >= 0 && theme_count == 28);
+    assert(dir >= 0 && theme_count == 29);
     assert(theme_read_at(dir) == 0);
+    assert(theme_find("mono") == 0);
+    replace(dir, "flip\n", 5);
+    assert(theme_read_at(dir) == 1 && themes[1].accent == 0xd9ec86);
     assert(!theme_write_at(-1, 1));
     for (unsigned i = 0; i < theme_count; ++i) {
         assert(theme_find(themes[i].id) == (int)i);
@@ -36,5 +39,5 @@ int main(int argc, char **argv)
     assert(symlinkat("/dev/zero", dir, ".flip-theme") == 0 && theme_read_at(dir) == 0);
     assert(theme_write_at(dir, 2) && theme_read_at(dir) == 2);
     assert(close(dir) == 0);
-    puts("PASS: all 28 IDs, atomic save/reload and default fallback on bad files");
+    puts("PASS: all 29 IDs, atomic save/reload and default fallback on bad files");
 }

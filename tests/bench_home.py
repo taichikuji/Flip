@@ -31,11 +31,9 @@ with tempfile.TemporaryDirectory() as work:
     fixture = w / 'screen-fixture.c'
     fixture.write_text(f'''
 #define screen_open native_screen_open
-#define screen_launcher native_screen_launcher
 #define screen_files native_screen_files
 #include "{source}/src/screen.c"
 #undef screen_open
-#undef screen_launcher
 #undef screen_files
 static unsigned frames;
 bool screen_open(void) {{
@@ -46,9 +44,6 @@ bool screen_open(void) {{
     var.blue = (struct fb_bitfield){{0,5,0}};
     fb = mmap(NULL, fix.smem_len, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
     return fb != MAP_FAILED;
-}}
-bool screen_launcher(unsigned a, bool b, int c, bool d, bool e) {{
-    ++frames; return native_screen_launcher(a,b,c,d,e);
 }}
 void screen_files(const struct file_view *v) {{ ++frames; native_screen_files(v); }}
 #include "keypad.h"

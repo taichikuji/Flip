@@ -17,7 +17,7 @@ void music_label(char *dst, size_t width, const char *src, size_t limit)
                     break;
                 dst[n++] = ' ';
             }
-            dst[n++] = (char)toupper(c);
+            dst[n++] = (char)c;
             separator = false;
         } else {
             separator = true;

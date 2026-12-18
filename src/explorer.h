@@ -18,8 +18,8 @@ struct file_view {
     enum file_mode mode;
     struct file_row rows[FILE_ROWS];
     unsigned count, selected;
-    const char *folder, *notice, *help;
-    bool more, previous, games, systems, home, options;
+    const char *folder, *notice;
+    bool more, previous, games, home, options;
     int charge;
     bool charging;
     const char (*keys)[KEY_COLS + 1];

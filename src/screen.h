@@ -2,7 +2,6 @@
 #define FLIP_SCREEN_H
 #include <stdbool.h>
 #include <stddef.h>
-enum { HOME_SETTINGS, HOME_APPS, HOME_GAMES, HOME_TILE_COUNT };
 enum { SETTING_THEME, SETTING_DISPLAY, SETTING_SOUND, SETTING_USB, SETTING_HELP, SETTING_RESTART, SETTING_SHUTDOWN, SETTING_COUNT };
 bool screen_open(void);
 bool screen_console(bool graphics);
@@ -12,7 +11,6 @@ bool screen_menu(unsigned selected, bool confirming, bool proceed);
 bool screen_usb(unsigned selected, const char *status);
 bool screen_display(int percent);
 bool screen_sound(int level, const char *status);
-bool screen_launcher(unsigned selected, bool opened, int charge, bool charging, bool data_refused);
 int screen_light(bool maximum);
 bool screen_set_light(int level);
 struct app_entry;

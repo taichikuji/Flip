@@ -18,7 +18,7 @@ def contrast(a, b):
 
 source = (Path(__file__).resolve().parents[1] / "src/theme.c").read_text()
 palettes = re.findall(r'\{"([^"]+)",\s*"[^"]+",\s*0x(\w+),\s*0x(\w+),\s*0x(\w+),\s*0x(\w+)\}', source)
-assert len(palettes) == 28
+assert len(palettes) == 29
 scores = []
 for name, ink, muted, text, accent in palettes:
     for label, foreground, background in (
@@ -29,4 +29,4 @@ for name, ink, muted, text, accent in palettes:
         assert score >= 4.5, (name, label, score)
         scores.append((score, name, label))
 score, name, label = min(scores)
-print(f"PASS: 28 palettes × 4 contrast pairs, minimum {score:.2f}:1 ({name}, {label})")
+print(f"PASS: 29 palettes × 4 contrast pairs, minimum {score:.2f}:1 ({name}, {label})")

@@ -49,10 +49,3 @@ void __wrap_screen_files(const struct file_view *v)
     printf("%s: %s (%s)\n", v->folder, v->count ? v->rows[v->selected].name : "-", v->notice ? v->notice : "-");
     fflush(stdout);
 }
-bool __wrap_screen_launcher(unsigned tile, bool opened, int charge, bool charging, bool data_refused)
-{
-    (void)opened; (void)charge; (void)charging;
-    if (data_refused) puts("data setup refused");
-    printf("tile %u\n", tile);
-    return true;
-}

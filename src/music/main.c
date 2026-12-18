@@ -119,7 +119,7 @@ static void action(enum music_action a)
 
 static void draw(size_t offset)
 {
-    char titles[MUSIC_LIBRARY_ROWS][21];
+    char titles[MUSIC_LIBRARY_ROWS][MUSIC_NAME];
     const char *lines[MUSIC_LIBRARY_ROWS] = {NULL};
     unsigned first = selected / MUSIC_LIBRARY_ROWS * MUSIC_LIBRARY_ROWS;
     if (view == OPTIONS) {
@@ -127,17 +127,14 @@ static void draw(size_t offset)
     } else if (view == LIBRARY) {
         for (unsigned i = 0; i < MUSIC_LIBRARY_ROWS && first + i < library.count; ++i) {
             const char *name = library.tracks[first + i].name;
-            music_label(titles[i], sizeof titles[i] - 1, name, strlen(name) - 4);
+            // The library only contains .mp3 files. Clip by pixel width in the renderer.
+            size_t n = strlen(name) - 4;
+            memcpy(titles[i], name, n);
+            titles[i][n] = 0;
             lines[i] = titles[i];
         }
-        char album[33] = "";
-        if (library.count) {
-            const char *name = library.albums[library.tracks[selected].album];
-            music_label(album, sizeof album - 1, name, strlen(name));
-            if (!album[0])
-                strcpy(album, *name ? "UNTITLED ALBUM" : "MUSIC");
-        }
-        screen_music_library(lines, first, selected, library.count, album, notice);
+        const char *album = library.count ? library.albums[library.tracks[selected].album] : "";
+        screen_music_library(lines, first, selected, library.count, *album ? album : "Music", notice);
     } else {
         char title[TITLE_CELLS + 1];
         music_title_window(title, track_title, offset);

@@ -168,18 +168,18 @@ int main(int argc, char **argv)
     if (argc == 2 && !strcmp(argv[1], "--text-console"))
         return !screen_console(false);
     if (argc == 3 && !strcmp(argv[1], "--shutdown-stage")) {
-        const char *title = "SHUTTING DOWN", *line;
+        const char *title = "Shutting down", *line;
         if (!strcmp(argv[2], "usb"))
-            line = "CLOSING USB";
+            line = "Closing USB";
         else if (!strcmp(argv[2], "data"))
-            line = "UNMOUNTING SD CARD";
+            line = "Unmounting SD card";
         else if (!strcmp(argv[2], "sync"))
-            line = "SAVING DATA";
+            line = "Saving DATA";
         else if (!strcmp(argv[2], "ready")) {
-            title = "POWER OFF";
-            line = "SAFE TO SWITCH OFF";
+            title = "Power off";
+            line = "Safe to switch off";
         } else if (!strcmp(argv[2], "failed"))
-            line = "SD CLEANUP NOT CONFIRMED";
+            line = "SD cleanup not confirmed";
         else
             return 2;
         if (!screen_open() || !screen_status(title, line)) {
@@ -263,7 +263,7 @@ int main(int argc, char **argv)
     int guide_page = -1, volume = -1;
     int level = 0, max = 0;
     unsigned usb_choice = 0;
-    const char *usb_status = "SERIAL TRUSTED HOST ONLY";
+    const char *usb_status = "Serial requires a trusted host.";
     bool confirm = quick_power, proceed = false, dropped = false, return_home = false;
     draw(selected, confirm, proceed);
     int hidden_level = -1, held_brightness = 0;
@@ -350,10 +350,10 @@ int main(int argc, char **argv)
                             printf("volume %d\n", volume);
                         else
                             draw_sound(volume, sound_save(volume)
-                                ? "USE WHEEL FOR EVERYDAY VOLUME" : "NOT SAVED  CHECK DATA");
+                                ? "Use the wheel for fine control." : "Not saved. Check DATA.");
                     } else {
                         volume = sound_level();
-                        draw_sound(volume, "MIXER CHANGE FAILED");
+                        draw_sound(volume, "Volume change failed");
                     }
                 }
             }
@@ -443,16 +443,16 @@ int main(int argc, char **argv)
                     "/etc/flip-usb off", "/etc/flip-usb log"
                 };
                 static const char *const ready[] = {
-                    "SERIAL ON. CHECK COMPUTER",
-                    "MTP ON. CHECK COMPUTER",
-                    "USB OFF", "LOG SNAPSHOT TAKEN"
+                    "Serial on. Check your computer.",
+                    "MTP on. Check your computer.",
+                    "USB off", "USB log saved"
                 };
                 if (preview) {
                     puts(commands[usb_choice]);
                 } else {
-                    draw_usb(usb_choice, "WORKING");
+                    draw_usb(usb_choice, "Working...");
                     usb_status = system(commands[usb_choice]) == 0
-                        ? ready[usb_choice] : "FAILED CHECK USB LOG";
+                        ? ready[usb_choice] : "Failed. Check the USB log.";
                 }
             } else {
                 continue;
@@ -498,7 +498,7 @@ int main(int argc, char **argv)
                 sound = true;
                 volume = preview ? SOUND_DEFAULT : sound_level();
                 draw_sound(volume, volume < 0
-                    ? "MIXER UNAVAILABLE" : "USE WHEEL FOR EVERYDAY VOLUME");
+                    ? "Mixer unavailable" : "Use the wheel for fine control.");
                 continue;
             }
             if (!confirm && selected == SETTING_HELP) {
@@ -521,8 +521,8 @@ int main(int argc, char **argv)
                 confirm = false;
             } else {
                 const char *action = selected == SETTING_SHUTDOWN ? "poweroff" : "reboot";
-                if (!screen_status(selected == SETTING_SHUTDOWN ? "SHUTTING DOWN" : "RESTARTING",
-                                   selected == SETTING_SHUTDOWN ? "SWITCH OFF WHEN DARK" : "BACK IN A MOMENT")) {
+                if (!screen_status(selected == SETTING_SHUTDOWN ? "Shutting down" : "Restarting",
+                                   selected == SETTING_SHUTDOWN ? "Switch off when dark" : "Back in a moment")) {
                     printf("\033[2J\033[H\n  FLIP\n\n");
                     puts(selected == SETTING_SHUTDOWN ? "  Shutting down...\n  Switch OFF when the screen goes dark."
                                   : "  Restarting...");
@@ -546,7 +546,7 @@ int main(int argc, char **argv)
                 }
                 if (marker >= 0)
                     unlink(POWEROFF_MARKER);
-                if (!screen_status("POWER", "REQUEST FAILED"))
+                if (!screen_status("Power", "Request failed"))
                     puts("  Couldn't request shutdown/restart.");
                 fflush(stdout);
                 sleep(3);

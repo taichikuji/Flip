@@ -87,7 +87,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     build("flip-launcher", [*(src / f"{n}.c" for n in
                               ("launcher", "games", "apps", "app-profile", "screen", "theme", "battery")),
                             tests / "games_flow.c"],
-          ["-Wl,--wrap=screen_open,--wrap=screen_close,--wrap=screen_files,--wrap=screen_launcher"])
+          ["-Wl,--wrap=screen_open,--wrap=screen_close,--wrap=screen_files"])
     build("flip-helper", [src / "homebrew.c", src / "ipk.c", src / "app-profile.c", tests / "games_helper_devices.c"],
           [f'-DGAME_SCRIPT="{tmp}/runner"', "-lz",
            "-Wl," + ",".join("--wrap=" + f for f in (

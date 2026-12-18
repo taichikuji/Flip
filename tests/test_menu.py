@@ -40,18 +40,18 @@ cases = {
     "opening USB does not enable a gadget": (select_usb, []),
     "theme preview cancels and returns to the saved palette": (
         key(A) + key(DOWN) + key(B),
-        ["theme preview flip", "theme preview absolutely", "theme active flip"],
+        ["theme preview mono", "theme preview flip", "theme active mono"],
     ),
     "A applies a theme; paging and holding A cannot save twice": (
         key(A) + key(RIGHT) + key(DOWN) + key(A, 2) + key(A) + key(A) + key(B),
-        ["theme preview flip", "theme preview everforest", "theme preview github",
-         "theme saved github", "theme active github",
-         "theme preview github", "theme active github"],
+        ["theme preview mono", "theme preview dracula", "theme preview everforest",
+         "theme saved everforest", "theme active everforest",
+         "theme preview everforest", "theme active everforest"],
     ),
     "theme pager wraps without invalid entries": (
         key(A) + key(LEFT) + key(UP) + key(RIGHT) + key(B),
-        ["theme preview flip", "theme preview vercel", "theme preview tokyo-night",
-         "theme preview vercel", "theme active flip"],
+        ["theme preview mono", "theme preview tokyo-night", "theme preview temple",
+         "theme preview tokyo-night", "theme active mono"],
     ),
     "can select serial, files, off, then save diagnostics": (
         select_usb + key(A) + (key(DOWN) + key(A)) * 3,
@@ -98,33 +98,30 @@ with tempfile.TemporaryDirectory() as temp:
         print(f"PASS: {name}")
 
     header = b"P6\n320 240\n255\n"
-    active = bytes.fromhex("d9ec86")
-    inactive = bytes.fromhex("485b50")
-    for mode, highlighted in (("settings", 0), ("restart", 5), ("shutdown", 6), ("confirm", 1), ("usb", 0)):
+    ink, focus = bytes(3), bytes.fromhex("f5f7f3")
+    for mode, highlighted, rows, step in (
+        ("settings", 0, 7, 26), ("restart", 5, 7, 26), ("shutdown", 6, 7, 26),
+        ("confirm", 1, 2, 28), ("usb", 0, 4, 28), ("music-library", 0, 5, 28),
+        ("music-options", 1, 2, 28), ("explorer", 1, 3, 26), ("apps-list", 0, 2, 28),
+    ):
         frame = Path(temp, f"{mode}.ppm")
         subprocess.run([*sys.argv[1:], "--frame", mode, str(frame)], check=True)
         data = frame.read_bytes()
         assert data.startswith(header) and len(data) == len(header) + 320 * 240 * 3
-        positions = ((106, 156) if mode == "confirm" else (75, 115, 155, 195) if mode == "usb"
-                     else (53, 77, 101, 125, 149, 173, 197))
-        for row, y in enumerate(positions):
-            offset = len(header) + (y * 320 + 290) * 3
-            assert data[offset:offset+3] == (active if row == highlighted else inactive)
-        footer = len(header) + (219 * 320 + 12) * 3
-        assert data[footer:footer+3] == inactive
-        print(f"PASS: framebuffer preview {mode}")
 
-    frame = Path(temp, "music-library.ppm")
-    subprocess.run([*sys.argv[1:], "--frame", "music-library", str(frame)], check=True)
-    data = frame.read_bytes()
-    for row, y in enumerate((50, 82, 114, 146, 178)):
-        offset = len(header) + (y * 320 + 17) * 3
-        assert data[offset:offset+3] == (active if row == 0 else inactive)
-    # The selected folder and the album shortcut fit between row five and the footer.
-    for x, ink in ((18, "faf9e9"), (216, "d9ec86")):
-        offset = len(header) + (207 * 320 + x) * 3
-        assert data[offset:offset+3] == bytes.fromhex(ink)
-    print("PASS: five tracks, album and shortcut above the controls")
+        def pixel(x, y):
+            offset = len(header) + (y * 320 + x) * 3
+            return data[offset:offset+3]
+
+        for row in range(rows):
+            y = 28 + row * step + 12
+            assert pixel(12, y) == (focus if row == highlighted else ink), mode
+            assert pixel(310, y) == ink  # no full-width boxes
+        assert pixel(13, 225) == focus  # common B badge
+        if mode == "music-library":
+            for y in (174, 195):
+                assert any(pixel(x, yy) == focus for x in range(12, 300) for yy in range(y, y+17))
+        print(f"PASS: framebuffer preview {mode}")
 
     removed = Path(temp, "removed.ppm")
     result = subprocess.run([*sys.argv[1:], "--frame", "audio-test", str(removed)])

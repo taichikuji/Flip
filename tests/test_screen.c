@@ -98,7 +98,8 @@ int keypad_open(void)
 int __wrap_system(const char *command)
 {
     assert(strstr(command, "/etc/flip-checkpoint") && strstr(command, "welcome frame 1 written"));
-    assert(mode == KD_GRAPHICS && framebuffer[0] == 0x44 && framebuffer[1] == 0x19);
+    assert(mode == KD_GRAPHICS && framebuffer[0] == 0 && framebuffer[1] == 0);
+    assert(framebuffer[(67 * 320 + 240) * 2] != 0);  // V90 shell visible before A.
     assert(!presses);
     ++checkpoints;
     return 1;  // A failed log must not block confirmation.
@@ -128,14 +129,17 @@ int main(void)
     char *ready[] = {"flip-menu", "--setup-stage", "ready", NULL};
     assert(menu_main(3, ready) == 0);
     // The safe-to-switch-off footer is painted before the process exits.
-    assert(framebuffer[(226 * 320 + 15) * 2] != framebuffer[0]);
+    unsigned lit = 0;
+    for (unsigned i = 216 * 320; i < 240 * 320; ++i)
+        lit += framebuffer[2*i] != 0;
+    assert(lit > 100);
     screen_close();
     puts("PASS: welcome writes before waiting for A and setup paints the safe footer");
     memset(framebuffer, 0xa5, sizeof framebuffer);
     assert(screen_open() && mode == KD_GRAPHICS && framebuffer[0] == 0xa5);
     assert(screen_status("APPS", "MUSIC"));
-    // Default ink #182720 quantized to RGB565, little endian.
-    assert(framebuffer[0] == 0x44 && framebuffer[1] == 0x19);
+    // Default ink #000000 quantized to RGB565, little endian.
+    assert(framebuffer[0] == 0 && framebuffer[1] == 0);
     unsigned pixel = framebuffer[0];
     screen_close();  // Launcher → Music.
     assert(mode == KD_GRAPHICS && framebuffer[0] == pixel);
@@ -149,9 +153,9 @@ int main(void)
     assert(__wrap_ioctl(0, KDSETMODE, KD_TEXT) == 0 && text_switches == 1);  // Explicit terminal only.
     assert(maps == 5 && unmaps == maps);
     for (bytes = 3; bytes <= 4; ++bytes) {
-        assert(screen_open() && screen_theme(1, 0, false));
+        assert(screen_open() && screen_theme(2, 0, false));
         assert(!memcmp(framebuffer, "\x1a\x1c\x21\0", bytes));
-        // The first swatch keeps the original accent under a different theme.
+        // The Flip Original swatch keeps the original accent under a different theme.
         assert(!memcmp(framebuffer + (69 * 320 + 280) * bytes, "\x86\xec\xd9\0", bytes));
         screen_close();
     }

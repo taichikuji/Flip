@@ -282,7 +282,7 @@ int main(int argc, char **argv)
     }
 
     bool dropped = false;
-    unsigned selected = resumed ? HOME_GAMES : HOME_APPS;
+    enum { HOME_APPS, HOME_GAMES } selected = resumed ? HOME_GAMES : HOME_APPS;
     int max = preview ? 5 : screen_light(true);
     int level = preview ? 3 : screen_light(false);
     if (max <= 0 || level <= 0 || level > max)
@@ -508,7 +508,7 @@ int main(int argc, char **argv)
             }
             selected = HOME_APPS;
             opened = true;
-            if (selected == HOME_APPS && app_ui) {
+            if (app_ui) {
                 refresh_apps(&apps, app_path, music_available);
                 apps.view = APPS_LIST;
                 apps.notice = NULL;

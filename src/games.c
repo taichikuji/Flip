@@ -872,7 +872,7 @@ static void add_row(struct file_view *v, const char *s)
 void games_show(struct games *g)
 {
     if (!g) {
-        screen_files(&(struct file_view){.games = true, .systems = true,
+        screen_files(&(struct file_view){.games = true,
                                         .folder = "SYSTEMS", .notice = "NOT ENOUGH MEMORY"});
         return;
     }
@@ -883,7 +883,7 @@ void games_show(struct games *g)
     }
     int rows[SYSTEM_COUNT];
     unsigned n = visible(g, rows), first = 0;
-    struct file_view v = {.games = true, .systems = true, .options = g->editing,
+    struct file_view v = {.games = true, .options = g->editing,
                           .charge = g->charge, .charging = g->charging,
                           .notice = g->notice ? g->notice : g->scanner ? "SCANNING DATA/ROMS..." : NULL};
     if (g->editing) {
@@ -896,7 +896,6 @@ void games_show(struct games *g)
             const char *base = strrchr(v.folder, '/');
             v.folder = base ? base + 1 : v.folder;
         }
-        v.help = "LEFT/RIGHT CHANGE   START SAVE   B CANCEL";
         v.selected = g->option;
         char value[NAME_SIZE];
         snprintf(value, sizeof value, "Core: %s%s", g->draft.core[0] ? "" : "* ",
@@ -924,7 +923,6 @@ void games_show(struct games *g)
         if (g->index >= n) g->index = n ? n - 1 : 0;
         unsigned start = g->index / FILE_ROWS * FILE_ROWS;
         v.folder = g->recent_view ? "Recently Played" : g->sys < 0 ? "Consoles" : systems[g->sys].title;
-        v.help = g->sys < 0 ? "X SYSTEM OPTIONS    Y RESCAN" : "X GAME OPTIONS    Y RESCAN";
         v.selected = g->index - start;
         v.previous = start != 0;
         v.more = start + FILE_ROWS < n;
@@ -1138,7 +1136,7 @@ void games_home_show(struct games *g, unsigned index, int charge, bool charging,
     unsigned count = home_titles(g, titles);
     if (index >= count) index = count - 1;
     unsigned start = index / FILE_ROWS * FILE_ROWS;
-    struct file_view v = {.games = true, .home = true, .systems = true,
+    struct file_view v = {.games = true, .home = true,
         .selected = index - start, .charge = charge, .charging = charging,
         .notice = refused ? "DATA unavailable" : NULL};
     for (unsigned i = start; i < count && v.count < FILE_ROWS; ++i)

@@ -18,25 +18,44 @@ int main(int argc, char **argv)
                 s[0] = 0xc0 | (code >> 6);
                 s[1] = 0x80 | (code & 63);
             }
-            rect(0, 0, WIDTH, HEIGHT, UI_BLACK);
-            ui_text(0, 0, s, WIDTH, small, UI_WHITE);
+            rect(0, 0, WIDTH, HEIGHT, INK);
+            ui_text(0, 0, s, WIDTH, small, WHITE);
             for (unsigned y = 0; y < 22; ++y)
                 for (unsigned x = 0; x < 32; ++x)
-                    hash = (hash ^ pixels[y][x]) * UINT64_C(1099511628211);
+                    hash = (hash ^ (pixels[y][x] == WHITE)) * UINT64_C(1099511628211);
         }
     }
-    assert(hash == UINT64_C(0x4a4f80df7e264b03));
+    assert(hash == UINT64_C(0x21f41dde12852a43));
     printf("font pixels: %016" PRIx64 "\n", hash);
     const char *title = "Dragon Warrior I & II - The Legendary Adventure (English Edition).gb";
     for (unsigned small = 0; small < 2; ++small) {
         for (unsigned limit = 0; limit <= 296; ++limit) {
-            rect(0, 0, WIDTH, HEIGHT, UI_BLACK);
-            ui_text(12, 0, title, limit, small, UI_WHITE);
+            rect(0, 0, WIDTH, HEIGHT, INK);
+            ui_text(12, 0, title, limit, small, WHITE);
             for (unsigned y = 0; y < 22; ++y)
                 for (unsigned x = 0; x < WIDTH; ++x)
-                    if (x < 12 || x >= 12 + limit) assert(pixels[y][x] == UI_BLACK);
+                    if (x < 12 || x >= 12 + limit) assert(pixels[y][x] == INK);
         }
     }
+    // A wide shortcut row must leave the entire Select hint visible.
+    const struct app_entry app = {.title = "Music", .icon = APP_MUSIC};
+    render_apps(&app, 1, 0, APPS_LIST, 0, 0, 4, false, NULL, NULL);
+    uint8_t footer[24][WIDTH];
+    memcpy(footer, pixels + 216, sizeof footer);
+    rect(0, 216, WIDTH, 24, INK);
+    unsigned x = ui_hint(back_hint(), "A", "Run");
+    assert(ui_hint(x, "Select", "Options") - 13 <= WIDTH - 10);
+    assert(!memcmp(footer, pixels + 216, sizeof footer));
+
+    // The same palette must reach Home and native tools, including legacy IDs.
+    screen_set_theme(theme_find("flip"));
+    prepare_colors();
+    preview_home(0, 4, false, false);
+    assert(rgb[pixels[41][12]] == 0xd9ec86);
+    render_menu(0, false, false);
+    assert(rgb[pixels[41][12]] == 0xd9ec86);
+    screen_set_theme(0);
+
     if (argc == 2 && !strcmp(argv[1], "--bench")) {
         struct file_view v = {.games = true, .options = true, .count = FILE_ROWS,
                               .selected = 2, .charge = 4, .folder = title};
