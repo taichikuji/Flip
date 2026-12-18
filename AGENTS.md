@@ -3,7 +3,7 @@
 ## Commits
 
 - Use Conventional Commits in English: `type(scope): imperative summary`. Keep unrelated changes out of the commit. Preserve real contributor attribution; do not add automatic tool attribution.
-- For maintainer-authorized changes, use `48720361+taichikuji@users.noreply.github.com` for author and committer. Set Git identity per repository or per commit, never globally. Inspect outgoing local commits before pushing. In GitHub, verify that both roles are linked to `taichikuji`. A display name such as **Iván Pérez** is valid with the correct email and GitHub attribution. Do not block a push or rewrite history just to change that name. Never rewrite shared history without explicit approval.
+- For maintainer-authorized changes, use the GitHub-generated noreply address for `taichikuji` as both author and committer. Set Git identity per repository or per commit, never globally. Inspect outgoing local commits before pushing. In GitHub, verify that both roles are linked to `taichikuji`. The display name does not need to match the handle. Do not put personal names or email addresses in this file. Never rewrite shared history without explicit approval.
 
 ## Authorized pushes and releases
 
