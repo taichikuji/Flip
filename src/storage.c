@@ -1,4 +1,4 @@
-/* First-boot storage allocator. Only edits the fourth MBR entry on a marked Flip card. */
+/* First-boot storage allocator for marked Flip cards. */
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <inttypes.h>
@@ -21,7 +21,7 @@ enum { SECTOR = 512, HEADER = 4096, TABLE = 446, BOOT_LEN = 16384, ROOT_START = 
        SWAP_LEN = 256 * 2048, DATA_START = SWAP_START + SWAP_LEN,
        MIN_DATA = 131072, PENDING = 0xda, FAT32_LBA = 0x0c };
 // Coupled to build.py’s MBR signature; a previous Flip release is not a blank installer.
-static const char marker[] = "FLPA";
+static const char marker[] = "FLPA", compact_marker[] = "FLPC";
 static const unsigned char blank[HEADER];
 
 static uint32_t get32(const unsigned char *p)
@@ -118,9 +118,10 @@ static bool run(const char *action, const char *path, bool fixture)
 {
     const bool prepare = !strcmp(action, "prepare"), finish = !strcmp(action, "finish");
     const bool activate = !strcmp(action, "activate"), swap = !strcmp(action, "swap");
-    if (!prepare && !finish && !activate && !swap && strcmp(action, "probe"))
+    const bool initialize = !strcmp(action, "initialize"), probe = !strcmp(action, "probe");
+    if (!prepare && !finish && !activate && !swap && !initialize && !probe)
         return false;
-    int fd = open(path, (prepare || finish ? O_RDWR : O_RDONLY) | O_NOFOLLOW);
+    int fd = open(path, (prepare || finish || initialize ? O_RDWR : O_RDONLY) | O_NOFOLLOW);
     if (fd < 0)
         return false;
     bool ok = false;
@@ -145,12 +146,37 @@ static bool run(const char *action, const char *path, bool fixture)
     unsigned char mbr[SECTOR];
     _Alignas(HEADER) unsigned char header[HEADER];
     if (pread(fd, mbr, SECTOR, 0) != SECTOR || !recognizable(mbr) ||
-        memcmp(mbr + 440, marker, 4) ||
         !extent(mbr + TABLE, 0x80, 0x0b, 2048, BOOT_LEN) ||
         !extent(mbr + TABLE + 16, 0, 0x83, ROOT_START, ROOT_LEN) ||
         !extent(mbr + TABLE + 32, 0, 0x82, SWAP_START, SWAP_LEN))
         goto done;
     unsigned char *p = mbr + TABLE + 48;
+    if (!memcmp(mbr + 440, compact_marker, 4)) {
+        // Only a freshly flashed compact image may clear the two headers.
+        if (memcmp(p, blank, 16))
+            goto done;
+        if (probe) {
+            puts("compact");
+            ok = true;
+        } else if (initialize) {
+            // Linux swap-v1, with the same page as the full image's mkswap.
+            memset(header, 0, HEADER);
+            put32(header + 1024, 1);
+            put32(header + 1028, SWAP_LEN * SECTOR / HEADER - 1);
+            memcpy(header + 1052, "FLIPSWAP", 8);
+            memcpy(header + HEADER - 10, "SWAPSPACE2", 10);
+            if (pwrite(fd, header, HEADER, (off_t)SWAP_START * SECTOR) != HEADER ||
+                pwrite(fd, blank, HEADER, (off_t)DATA_START * SECTOR) != HEADER ||
+                fsync(fd))
+                goto done;
+            // Publish the ordinary layout only after both writes are durable.
+            memcpy(mbr + 440, marker, 4);
+            ok = save_sector(fd, mbr, 0);
+        }
+        goto done;
+    }
+    if (initialize || memcmp(mbr + 440, marker, 4))
+        goto done;
     const uint32_t length = (uint32_t)((total - DATA_START) & ~UINT64_C(1));
     if (swap) {
         // Never hand the caller a swap extent overlapping an unexpected P4.

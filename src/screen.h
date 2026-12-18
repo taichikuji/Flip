@@ -22,7 +22,7 @@ void screen_apps(const struct app_entry *apps, size_t count, size_t selected, en
                  unsigned action, unsigned scroll, int charge, bool charging, const char *status, const char *detail);
 bool screen_guide(unsigned page);
 enum { WELCOME_PAGES = 4 };
-bool screen_welcome(unsigned page);
+bool screen_welcome(unsigned page, bool clean_install);
 enum setup_stage { SETUP_PREPARE, SETUP_FORMAT, SETUP_FORMAT_BEFORE, SETUP_READY, SETUP_CONTINUE, SETUP_RETRY, SETUP_BUSY };
 bool screen_setup(enum setup_stage stage);
 bool screen_status(const char *title, const char *line);

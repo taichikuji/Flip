@@ -300,34 +300,36 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     with data.open("r+b") as stream:
         stream.truncate(system_size)
 
-    write_disk(out, mbr, gap, boot, data, system_size, work)
+    write_disk(out, mbr, gap, boot, data, system_size, work,
+               compact=os.environ.get("FLIP_COMPACT") == "1")
     print(f"{out.name}: {out.stat().st_size} bytes")
 
 
-def write_disk(out, mbr, gap, boot, system, system_size, work):
+def write_disk(out, mbr, gap, boot, system, system_size, work, *, compact=False):
     sectors = system_size // SECTOR
     swap_start = ROOT_LBA + sectors
-    swap = work / "swap.img"
-    with swap.open("xb") as stream:
-        stream.truncate(SWAP_SECTORS * SECTOR)
-    swap.chmod(0o600)
-    # Only the swap header needs to be written; the remaining image is sparse.
-    run("mkswap", "--pagesize", str(SWAP_PAGE), "--label", "FLIPSWAP",
-        "--uuid", "clear", swap)
     new_mbr = bytearray(mbr)
-    new_mbr[440:444] = b"FLPA"  # allocator requires the swap-aware layout
+    new_mbr[440:444] = b"FLPC" if compact else b"FLPA"
     new_mbr[446:510] = (entry(BOOT_LBA, BOOT_SECTORS, 0x0B, True)
                        + entry(ROOT_LBA, sectors, 0x83)
                        + entry(swap_start, SWAP_SECTORS, 0x82) + bytes(16))
-    with out.open("xb") as disk, boot.open("rb") as p1, system.open("rb") as p2, swap.open("rb") as p3:
+    swap = work / "swap.img"
+    if not compact:
+        with swap.open("xb") as stream:
+            stream.truncate(SWAP_SECTORS * SECTOR)
+        swap.chmod(0o600)
+        run("mkswap", "--pagesize", str(SWAP_PAGE), "--label", "FLIPSWAP",
+            "--uuid", "clear", swap)
+    with out.open("xb") as disk, boot.open("rb") as p1, system.open("rb") as p2:
         disk.write(new_mbr)
         disk.write(gap)
         shutil.copyfileobj(p1, disk)
         shutil.copyfileobj(p2, disk)
-        copy_bytes(p3, disk, SWAP_PAGE)
-        # A clean flash must overwrite stale DATA headers on reused cards.
-        # Leave P4 absent; first boot still creates it with the existing checks.
-        disk.truncate((swap_start + SWAP_SECTORS) * SECTOR + DATA_HEADER_BYTES)
+        if not compact:
+            with swap.open("rb") as p3:
+                copy_bytes(p3, disk, SWAP_PAGE)
+            # Clear stale DATA headers on reused cards without creating P4.
+            disk.truncate((swap_start + SWAP_SECTORS) * SECTOR + DATA_HEADER_BYTES)
 
 
 def main():

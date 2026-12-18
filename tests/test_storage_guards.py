@@ -88,3 +88,42 @@ with tempfile.TemporaryDirectory() as work:
         run("swap", False)
         unchanged(mbr, pristine)
     print("PASS: orphaned/backup FAT preserved; only Flip's swap header is accepted")
+
+    compact = bytearray(mbr)
+    compact[440:444] = b"FLPC"
+    tail = bytearray(pristine)
+    tail[:sector] = fat
+    tail[6 * sector:7 * sector] = fat
+    seed(compact, tail, b"X" * page)
+    assert run("probe", True) == "compact\n"
+    for action in ("swap", "prepare", "activate", "finish"):
+        run(action, False)
+    unchanged(compact, tail)
+    with image.open("r+b") as file:
+        file.seek(data_start * sector + page)
+        file.write(b"preserve after the guard span")
+    run("initialize", True)
+    unchanged(mbr, pristine)
+    with image.open("rb") as file:
+        file.seek(swap_start * sector)
+        assert file.read(page) == swap
+        file.seek(data_start * sector + page)
+        assert file.read(29) == b"preserve after the guard span"
+    assert run("probe", True) == "new\n"
+    assert run("swap", True) == f"{swap_start} 524288\n"
+    assert run("prepare", True) == "reboot\n"
+    run("initialize", False)
+
+    # A reset before the MBR commit is safe to retry; a live P4 is not.
+    seed(compact, pristine)
+    assert run("probe", True) == "compact\n"
+    run("initialize", True)
+    compact_pending = bytearray(compact)
+    compact_pending[494:510] = pending[494:510]
+    for code in (0xDA, 0x0C):
+        compact_pending[498] = code
+        seed(compact_pending, pristine)
+        for action in ("probe", "initialize", "swap"):
+            run(action, False)
+        unchanged(compact_pending, pristine)
+    print("PASS: compact initialization writes only the checked headers and cannot reset an existing P4")

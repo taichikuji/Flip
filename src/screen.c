@@ -832,7 +832,7 @@ static void welcome_handheld(void)
     rect(251, 174, 2, 2, WHITE);
 }
 
-static void render_welcome(unsigned page)
+static void render_welcome(unsigned page, bool clean_install)
 {
     static const char *const section[] = {"FIRST BOOT", "THE CONTROLS", "YOUR HOME", "SD CARD SETUP"};
     frame(section[page]);
@@ -865,6 +865,14 @@ static void render_welcome(unsigned page)
         text(139, 162, "GB AND GBC IN DATA/ROMS", 1, WHITE);
         break;
     case 3:
+        if (clean_install) {
+            text(18, 91, "CLEAN INSTALL", 2, WHITE);
+            text(18, 119, "THIS ERASES OLD DATA ON THE SD CARD.", 1, CITRUS);
+            text(18, 143, "CONTINUE ONLY IF YOUR FILES ARE BACKED UP.", 1, WHITE);
+            text(18, 173, "FLIP WILL SET UP SWAP AND DATA.", 1, WHITE);
+            footer("A ERASE AND SET UP", NULL, "B BACK");
+            return;
+        }
         text(18, 91, "MAKE ROOM FOR FILES", 2, WHITE);
         text(18, 118, "FLIP USES THE FREE SPACE ON YOUR SD CARD", 1, WHITE);
         text(18, 143, "SWITCH OFF, THEN ON", 2, CITRUS);
@@ -875,11 +883,11 @@ static void render_welcome(unsigned page)
            NULL, page ? "B BACK" : NULL);
 }
 
-bool screen_welcome(unsigned page)
+bool screen_welcome(unsigned page, bool clean_install)
 {
     if (!fb || page >= WELCOME_PAGES)
         return false;
-    render_welcome(page);
+    render_welcome(page, clean_install);
     return present();
 }
 
@@ -1160,7 +1168,7 @@ int screen_preview(const char *state, const char *path)
         render_launcher(HOME_GAMES, true, 4, false, false);
     else if (!strncmp(state, "welcome-", 8) && strlen(state) == 9 &&
              state[8] >= '1' && state[8] - '1' < WELCOME_PAGES)
-        render_welcome((unsigned)(state[8] - '1'));
+        render_welcome((unsigned)(state[8] - '1'), false);
     else if (!strcmp(state, "setup-prepare"))
         render_setup(SETUP_PREPARE);
     else if (!strcmp(state, "setup-format"))

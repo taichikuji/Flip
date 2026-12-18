@@ -41,6 +41,16 @@ with tempfile.TemporaryDirectory() as work:
             old_header[:len(written)] = written
             assert old_header == bytes(4096), "flash left stale DATA header bytes"
         assert image.stat().st_size == data_start + DATA_HEADER_BYTES
+        image2 = tmp / f"compact-{mib}.img"
+        write_disk(image2, bytes(510) + b"\x55\xaa", bytes(2047 * SECTOR),
+                   boot, system, system.stat().st_size, tmp, compact=True)
+        assert image2.stat().st_size == start * SECTOR
+        with image2.open("rb") as fd:
+            compact_mbr = fd.read(SECTOR)
+        assert compact_mbr[:440] == mbr[:440] and compact_mbr[440:444] == b"FLPC"
+        assert compact_mbr[444:] == mbr[444:]
+        assert not (tmp / "swap.img").exists()
+    print("PASS: compact standard and parity images end before P3 with identical extents")
     print("PASS: standard and parity flash images clear the DATA guard span after swap")
 
     source = (ROOT / "rootfs/etc/flip-swap").read_text()

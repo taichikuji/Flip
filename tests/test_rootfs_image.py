@@ -16,7 +16,8 @@ with tempfile.TemporaryDirectory() as work:
     image_path = Path(sys.argv[1])
     with image_path.open("rb") as image:
         mbr = image.read(512)
-        assert mbr[440:444] == b"FLPA" and mbr[510:] == b"\x55\xaa"
+        assert mbr[440:444] in (b"FLPA", b"FLPC") and mbr[510:] == b"\x55\xaa"
+        compact = mbr[440:444] == b"FLPC"
         assert mbr[494:510] == bytes(16), "DATA must be absent before first boot"
         p1, p2 = mbr[446:462], mbr[462:478]
         assert (p1[0], p1[4], *struct.unpack_from("<II", p1, 8)) == (0x80, 0x0B, 2048, 16384)
@@ -25,15 +26,18 @@ with tempfile.TemporaryDirectory() as work:
         assert length in (128 * 2048, 320 * 2048)
         p3 = mbr[478:494]
         assert (p3[0], p3[4], *struct.unpack_from("<II", p3, 8)) == (0, 0x82, start + length, SWAP_SECTORS)
-        data_start = (start + length + SWAP_SECTORS) * 512
-        assert image_path.stat().st_size == data_start + DATA_HEADER_BYTES
-        image.seek(data_start)
-        assert image.read(DATA_HEADER_BYTES) == bytes(DATA_HEADER_BYTES)
-        image.seek((start + length) * 512)
-        header = image.read(SWAP_PAGE)
-        assert header[-10:] == b"SWAPSPACE2"
-        assert struct.unpack_from("<III", header, 1024) == (1, 65535, 0)
-        assert header[1052:1068].rstrip(b"\0") == b"FLIPSWAP"
+        if compact:
+            assert image_path.stat().st_size == (start + length) * 512
+        else:
+            data_start = (start + length + SWAP_SECTORS) * 512
+            assert image_path.stat().st_size == data_start + DATA_HEADER_BYTES
+            image.seek(data_start)
+            assert image.read(DATA_HEADER_BYTES) == bytes(DATA_HEADER_BYTES)
+            image.seek((start + length) * 512)
+            header = image.read(SWAP_PAGE)
+            assert header[-10:] == b"SWAPSPACE2"
+            assert struct.unpack_from("<III", header, 1024) == (1, 65535, 0)
+            assert header[1052:1068].rstrip(b"\0") == b"FLIPSWAP"
         image.seek(2048 * 512 + 43)
         assert image.read(11) == b"BOOT       "
         image.seek(2048 * 512)

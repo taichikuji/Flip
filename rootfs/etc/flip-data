@@ -58,17 +58,19 @@ plan=$(/bin/flip-storage probe) || {
 set -- $plan
 report "probe $1"
 cycle_after_setup=false
-if [ "$1" = new ]; then
+if [ "$1" = new ] || [ "$1" = compact ]; then
     # The marker remembers the tutorial if setup is retried before making a
     # partition. A card already in the second stage never runs the tutorial.
-    if ! /etc/flip-checkpoint welcome-seen >/dev/null 2>&1; then
+    welcome=--welcome
+    [ "$1" != compact ] || welcome=--welcome-clean-install
+    if [ "$1" = compact ] || ! /etc/flip-checkpoint welcome-seen >/dev/null 2>&1; then
         if [ ! -c /dev/tty1 ]; then
             report "welcome unavailable: no tty1"
             cycle_power retry
         fi
         report "welcome enter"
         status=0
-        /bin/flip-menu --welcome </dev/tty1 >/dev/null 2>&1 || status=$?
+        /bin/flip-menu "$welcome" </dev/tty1 >/dev/null 2>&1 || status=$?
         report "welcome exit=$status"
         # A failed display or keypad must never count as the final A press.
         [ "$status" -eq 0 ] || cycle_power retry
@@ -76,6 +78,13 @@ if [ "$1" = new ]; then
             report "could not save welcome marker"
     fi
     show_setup prepare "Preparing the SD card. Keep the V90 switched on."
+    if [ "$1" = compact ]; then
+        /bin/flip-storage initialize || {
+            report "compact initialization failed; stopped"
+            cycle_power retry
+        }
+        /etc/flip-swap || true
+    fi
     report "preparing data volume"
     [ "$(/bin/flip-storage prepare)" = reboot ] || {
         report "partition write failed; stopped"

@@ -100,7 +100,7 @@ static void draw_theme(unsigned candidate, unsigned saved, bool failed, bool pre
     }
 }
 
-static int welcome(const char *fixture)
+static int welcome(const char *fixture, bool clean_install)
 {
     int fd = fixture ? open(fixture, O_RDONLY | O_CLOEXEC) : keypad_open();
     if (fd < 0)
@@ -115,7 +115,7 @@ static int welcome(const char *fixture)
     for (;;) {
         if (fixture)
             printf("welcome %u\n", page + 1);
-        else if (!screen_welcome(page))
+        else if (!screen_welcome(page, clean_install))
             break;
         else if (first_frame) {
             // Record the framebuffer write before blocking on the first key.
@@ -206,10 +206,11 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (argc == 2 && !strcmp(argv[1], "--welcome"))
-        return welcome(NULL);
+    if (argc == 2 && (!strcmp(argv[1], "--welcome") ||
+                      !strcmp(argv[1], "--welcome-clean-install")))
+        return welcome(NULL, !strcmp(argv[1], "--welcome-clean-install"));
     if (argc == 3 && !strcmp(argv[1], "--preview-welcome"))
-        return welcome(argv[2]);
+        return welcome(argv[2], false);
     if (argc == 4 && strcmp(argv[1], "--frame") == 0)
         return screen_preview(argv[2], argv[3]);
     if (argc == 3 && !strcmp(argv[1], "--setup-stage")) {

@@ -26,7 +26,8 @@ with tempfile.TemporaryDirectory() as temp:
         "/dev/tty1": root / "tty",
         "/sys/class/block/mmcblk0p4": root,
         "/run/flip-data": root / "data",
-        "/bin/flip-menu": executable("menu", 'echo "screen ${2:-welcome}" >> actions\nexit "${RENDER:-0}"\n'),
+        "/bin/flip-menu": executable("menu", 'case "$1" in --welcome-clean-install) echo "screen clean" ;; *) echo "screen ${2:-welcome}" ;; esac >> actions\nexit "${RENDER:-0}"\n'),
+        "/etc/flip-swap": executable("swap", 'echo swap >> actions\n'),
         "/etc/flip-checkpoint": executable("log", """
 case "$1" in
   welcome-seen) test -f .flip-welcomed ;;
@@ -42,6 +43,7 @@ case "$1" in
     if [ -f formatted ]; then echo "formatted 804864 262144";
     elif [ -f staged ]; then echo "blank 804864 262144";
     else echo "$MODE 804864 262144"; fi ;;
+  initialize) echo initialize >> actions; test "${INIT_FAIL:-0}" = 0 ;;
   prepare) echo prepare >> actions; touch staged; echo reboot ;;
   activate) echo activate >> actions; test "${ONLINE:-1}" = 1 ;;
   finish) echo finish >> actions ;;
@@ -73,7 +75,7 @@ sync() { :; }
 sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; fi; }
 """ + script
 
-    def run(mode, *, online=True, render=True, fail_format=False, valid_geometry=True, fail_unmount=False):
+    def run(mode, *, online=True, render=True, fail_format=False, valid_geometry=True, fail_unmount=False, fail_initialize=False):
         (root / "actions").write_text("")
         (root / "log-lines").write_text("")
         (root / "formatted").unlink(missing_ok=True)
@@ -84,6 +86,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
         (root / "size").write_text("262144\n" if valid_geometry else "1\n")
         result = subprocess.run(["sh", "-eu", "-c", script], cwd=root,
                                 env={"MODE": mode, "ONLINE": str(int(online)),
+                                     "INIT_FAIL": str(int(fail_initialize)),
                                      "RENDER": str(int(not render)), "FAIL_FORMAT": str(int(fail_format)), "FAIL_UNMOUNT": str(int(fail_unmount))},
                                 capture_output=True, check=False)
         assert not result.stdout
@@ -109,6 +112,20 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
         assert events == ["screen prepare", "prepare", "activate", "screen continue",
                           "waiting-for-switch"], events
     print("PASS: cold power cycle is requested without formatting if live P4 is unconfirmed")
+
+    # Compact setup must confirm even if an earlier boot saved the welcome marker.
+    result, events = run("compact", render=False)
+    assert result.returncode == 99 and events == ["screen clean", "screen retry", "screen welcome", "waiting-for-switch"], events
+    result, events = run("compact", fail_initialize=True)
+    assert result.returncode == 99 and events == [
+        "screen clean", "marker", "screen prepare", "initialize", "screen retry",
+        "waiting-for-switch"], events
+    result, events = run("compact")
+    assert result.returncode == 99 and events == [
+        "screen clean", "marker", "screen prepare", "initialize", "swap", "prepare",
+        "activate", "screen finalize", "mkfs", "mount", "finish", "unmount",
+        "screen ready", "waiting-for-switch"], events
+    print("PASS: compact setup confirms before writing and does not format after initialization failure")
 
     result, events = run("new", fail_format=True)
     assert result.returncode == 99

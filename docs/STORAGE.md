@@ -51,6 +51,18 @@ card it can deliberately stop setup. If DATA is missing, check FLIPBOOT.TXT
 and preserve or back up any existing data before erasing the card. Nothing here changes the working A-to-C
 serial path or enables low-battery shutdown.
 
+## Compact clean install
+
+Set `FLIP_COMPACT=1` when building to omit the unused swap area from the
+image file. The MBR still reserves the same P3 extent. On a card with that
+exact layout and no P4, the compact first-boot welcome asks you to confirm a
+clean install. Only after confirmation does Flip initialize the swap header
+and clear the first 4 KiB of the future DATA extent. It flushes both writes
+before marking the layout initialized. The regular DATA setup then runs, with
+its existing checks. A power cut before the layout is committed leaves the
+card eligible for the same confirmation on retry; an existing P4 is never
+eligible for the compact initialization step.
+
 ## Reusing a microSD card
 
 New clean-install images include 4 KiB of zeros after swap. Flashing the full
