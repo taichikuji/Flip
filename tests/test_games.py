@@ -11,6 +11,11 @@ assert defaults["input_player1_r"] == '"backspace"'
 assert defaults["input_menu_toggle"] == '"rctrl"'
 assert defaults["video_dingux_ipu_keep_aspect"] == '"true"'
 assert defaults["video_scale_integer"] == '"false"'
+assert defaults["audio_out_rate"] == '"32000"'
+assert defaults["audio_latency"] == '"64"'
+assert defaults["audio_resampler"] == '"nearest"'
+mix = etc / "retroarch-filters/gba-mix.filt"
+assert 'upscale_mix_240x160_320x240_keep_aspect = "1"' in mix.read_text()
 
 with tempfile.TemporaryDirectory() as work:
     root = Path(work)
@@ -76,7 +81,16 @@ with tempfile.TemporaryDirectory() as work:
         "-L", str(core), "-s", f"{home}/saves/{name}/", "-S", f"{home}/states/{name}/", str(rom)]
     assert (workdir / "game.cfg").read_text() == (
         f'system_directory = "{data}/BIOS/Personal"\ncore_options_path = "{home}/retroarch-core-options.cfg"\n'
-        'video_dingux_ipu_keep_aspect = "false"\nvideo_scale_integer = "false"\n')
+        'video_dingux_ipu_keep_aspect = "false"\nvideo_scale_integer = "false"\n'
+        'video_filter = ""\nvideo_dingux_rs90_softfilter_type = "0"\n')
+    for aspect, integer, filter_path in [
+        ("1", "false", ""), ("3", "true", ""), ("4", "false", f"/etc/retroarch-filters/gba-mix.filt"),
+    ]:
+        run(name, aspect=aspect)
+        settings = (workdir / "game.cfg").read_text()
+        assert 'video_dingux_ipu_keep_aspect = "true"' in settings
+        assert f'video_scale_integer = "{integer}"' in settings
+        assert f'video_filter = "{filter_path}"' in settings
     assert cfg.read_text() == original
     assert not list(workdir.glob("*.opt"))
     for core_id, bios, aspect, reason in [

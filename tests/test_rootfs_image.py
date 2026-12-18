@@ -71,6 +71,7 @@ for path, expected in (("/", 0o40755), ("/root", 0o40700), ("/bin/flip-music", 0
                        ("/bin/flip-explorer", 0o100755), ("/etc/flip-explorer", 0o100755),
                        ("/etc/flip-game", 0o100755), ("/bin/retroarch", 0o100755),
                        ("/etc/retroarch.cfg", 0o100644),
+                       ("/etc/retroarch-filters/gba-mix.filt", 0o100644),
                        ("/usr/lib/libretro/gearboy_libretro.so", 0o100644),
                        ("/usr/share/alsa/alsa.conf", 0o100644)):
     record = Path(path)

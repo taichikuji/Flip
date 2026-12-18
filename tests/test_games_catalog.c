@@ -116,7 +116,11 @@ int main(int argc, char **argv)
     press(g, KEY_RIGHT); // compatible pack only
     assert(g->npacks == 1 && !strcmp(g->draft.bios, "Pack A"));
     press(g, KEY_DOWN); // aspect
-    press(g, KEY_LEFT); // inherited -> fill
+    press(g, KEY_LEFT); // inherited -> Mix (GBA only)
+    assert(g->draft.aspect == DISPLAY_MIX && !strcmp(seen.rows[2].name, "DISPLAY: GBA MIX (3:2)"));
+    press(g, KEY_LEFT); // native pixels
+    assert(g->draft.aspect == DISPLAY_PIXEL);
+    press(g, KEY_LEFT); // fill
     press(g, KEY_DOWN); // shared core CPU
     press(g, KEY_LEFT); // system -> 720
     assert(!strcmp(seen.rows[3].name, "CPU: 720 MHZ (CORE)"));

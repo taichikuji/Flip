@@ -24,7 +24,9 @@ The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
    moving the physical switch. Cutting power during a game risks data loss.
 
 The first run seeds `DATA/RetroArch/retroarch.cfg` with aspect-preserving
-scaling and no direct exit key. Existing configs are preserved. For an older
+point scaling and no direct exit key. The audio defaults are ALSA, nearest
+resampling, 32,000 Hz output and 64 ms requested latency. Existing configs
+are preserved. For an older
 config, edit it while Flip is off: set `input_exit_emulator = "nul"`,
 `input_player1_r = "backspace"`, `video_dingux_ipu_keep_aspect = "true"`
 and `video_scale_integer = "false"`. Keep a copy of the old config.
@@ -64,8 +66,21 @@ metadata it offers the folders without claiming compatibility. Selecting a
 folder does not enable any core-specific BIOS option. RetroArch and the
 core decide what to load. Flip supplies no BIOS files.
 
-Display options are RetroArch default, keep aspect, and fill screen.
-If Flip adds a BIOS or display override, the frontend uses a disposable
+Under **Games → GBA → X → Display**, compare these modes on the same
+dialogue and while moving:
+- **Core Aspect**: 3:2, about 320×213 for GBA. Point scaling costs less than
+  Mix but fractional scaling can make thin strokes uneven.
+- **Native Pixels**: 240×160 for GBA, centered without resampling. Text has
+  clean pixel edges; the image is smaller.
+- **GBA Mix (3:2)**: the RetroArch built-in
+  [240×160 Mix filter](https://github.com/TriForceX/MiyooCFW/wiki/RetroArch-Setup#configuration)
+  blends pixels at 320×213 and adds bars without stretching. It is included
+  with Flip; no filter download is needed. It remains optional until text,
+  motion and audio are compared on a real V90.
+- **Fill Screen** stretches to 4:3 on the V90. **RetroArch Default** keeps
+  your RetroArch settings.
+
+When Flip adds a BIOS or display override, the frontend uses a disposable
 config copy. Existing native RetroArch overrides can still take precedence
 if they set the same keys.
 
@@ -85,7 +100,8 @@ bios=@
 ```
 
 `bios=@` selects `DATA/BIOS`; a folder name selects a pack beneath it.
-`aspect` accepts `default`, `keep` or `fill`. Delete an option or use
+`aspect` accepts `default`, `keep`, `fill`, `pixel`, or `mix` (GBA only).
+Delete an option or use
 **Reset to defaults** to inherit again. Stop USB file transfer before
 playing or changing profiles from Flip. Switching cores does not migrate
 saves: choose Gearboy again to continue an existing Gearboy save or state.

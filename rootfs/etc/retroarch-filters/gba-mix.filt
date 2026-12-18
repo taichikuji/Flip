@@ -1,0 +1,2 @@
+filter = upscale_mix_240x160_320x240
+upscale_mix_240x160_320x240_keep_aspect = "1"

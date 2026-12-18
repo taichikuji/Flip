@@ -18,7 +18,7 @@ pack=$3
 aspect=$4
 case "$id" in ""|*[!a-z0-9_]*) fail "Invalid core name." ;; esac
 case "$pack" in ""|.*|*/*|*'"'*|*'\'*|*'#'*) fail "Invalid BIOS pack." ;; esac
-case "$aspect" in 0|1|2) ;; *) fail "Invalid display setting." ;; esac
+case "$aspect" in 0|1|2|3|4) ;; *) fail "Invalid display setting." ;; esac
 formats=
 while read -r key rest; do
     if [ "$id" = "$key" ]; then
@@ -79,8 +79,18 @@ launch() {
             printf 'core_options_path = "%s/retroarch-core-options.cfg"\n' "$HOME"
         fi
         case "$aspect" in
-            1) printf 'video_dingux_ipu_keep_aspect = "true"\nvideo_scale_integer = "false"\n' ;;
-            2) printf 'video_dingux_ipu_keep_aspect = "false"\nvideo_scale_integer = "false"\n' ;;
+            1|2|3|4)
+                keep=true
+                integer=false
+                filter=
+                case "$aspect" in
+                    2) keep=false ;;
+                    3) integer=true ;;
+                    4) filter=/etc/retroarch-filters/gba-mix.filt ;;
+                esac
+                printf 'video_dingux_ipu_keep_aspect = "%s"\nvideo_scale_integer = "%s"\n' "$keep" "$integer"
+                printf 'video_filter = "%s"\nvideo_dingux_rs90_softfilter_type = "0"\n' "$filter"
+                ;;
         esac
     } > "$work/game.cfg" || fail "Cannot write game settings."
     exec /bin/retroarch --config "$work/global.cfg" --appendconfig "$work/game.cfg" \
