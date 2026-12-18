@@ -17,10 +17,11 @@
 #endif
 
 enum { SECTOR = 512, TABLE = 446, BOOT_LEN = 16384, ROOT_START = 18432,
-       ROOT_LEN = FLIP_SYSTEM_MIB * 2048, DATA_START = ROOT_START + ROOT_LEN,
+       ROOT_LEN = FLIP_SYSTEM_MIB * 2048, SWAP_START = ROOT_START + ROOT_LEN,
+       SWAP_LEN = 256 * 2048, DATA_START = SWAP_START + SWAP_LEN,
        MIN_DATA = 131072, PENDING = 0xda, FAT32_LBA = 0x0c };
 // Coupled to build.py’s MBR signature; a previous Flip release is not a blank installer.
-static const char marker[] = "FLP8";
+static const char marker[] = "FLP9";
 static const unsigned char blank[SECTOR];
 
 static uint32_t get32(const unsigned char *p)
@@ -107,8 +108,8 @@ static bool activate_partition(int fd, uint32_t length, bool fixture)
 static bool run(const char *action, const char *path, bool fixture)
 {
     const bool prepare = !strcmp(action, "prepare"), finish = !strcmp(action, "finish");
-    const bool activate = !strcmp(action, "activate");
-    if (!prepare && !finish && !activate && strcmp(action, "probe"))
+    const bool activate = !strcmp(action, "activate"), swap = !strcmp(action, "swap");
+    if (!prepare && !finish && !activate && !swap && strcmp(action, "probe"))
         return false;
     int fd = open(path, (prepare || finish ? O_RDWR : O_RDONLY) | O_NOFOLLOW);
     if (fd < 0)
@@ -129,7 +130,7 @@ static bool run(const char *action, const char *path, bool fixture)
     }
     const uint64_t total = bytes / SECTOR;
     if (block_size != SECTOR || bytes % SECTOR ||
-        total < DATA_START + MIN_DATA || total > UINT32_MAX)
+        total < (swap ? DATA_START : DATA_START + MIN_DATA) || total > UINT32_MAX)
         goto done;
 
     unsigned char mbr[SECTOR], fat[SECTOR];
@@ -137,10 +138,19 @@ static bool run(const char *action, const char *path, bool fixture)
         memcmp(mbr + 440, marker, 4) ||
         !extent(mbr + TABLE, 0x80, 0x0b, 2048, BOOT_LEN) ||
         !extent(mbr + TABLE + 16, 0, 0x83, ROOT_START, ROOT_LEN) ||
-        memcmp(mbr + TABLE + 48, blank, 16))
+        !extent(mbr + TABLE + 48, 0, 0x82, SWAP_START, SWAP_LEN))
         goto done;
     unsigned char *p = mbr + TABLE + 32;
     const uint32_t length = (uint32_t)((total - DATA_START) & ~UINT64_C(1));
+    if (swap) {
+        // Never hand the caller a swap extent overlapping an unexpected P3.
+        if (!memcmp(p, blank, 16) || extent(p, 0, PENDING, DATA_START, length) ||
+            extent(p, 0, FAT32_LBA, DATA_START, length)) {
+            printf("%u %u\n", SWAP_START, SWAP_LEN);
+            ok = true;
+        }
+        goto done;
+    }
     const off_t data_off = (off_t)DATA_START * SECTOR;
     if (!memcmp(p, blank, 16)) {
         if (finish || activate)
@@ -198,6 +208,6 @@ int main(int argc, char **argv)
     if ((argc == 2 && run(argv[1], "/dev/mmcblk0", false)) ||
         (fixture && run(argv[2], argv[3], true)))
         return 0;
-    fputs("DATA: unexpected layout or volume; no setup performed\n", stderr);
+    fputs("Storage: unexpected layout or volume; no setup performed\n", stderr);
     return 1;
 }

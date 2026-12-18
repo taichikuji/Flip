@@ -18,6 +18,8 @@ SCRIPTS = Path(__file__).resolve().parent
 KIT = SCRIPTS.parent
 SECTOR = 512
 BOOT_LBA, BOOT_SECTORS, ROOT_LBA = 2048, 16384, 18432
+SWAP_SECTORS = 256 * 2048
+SWAP_PAGE = 4096
 RELEASE_SHA = "901aa22f7c672df97cf33c2ec58d594058c64c634b4c050edbc00919453891c7"
 BUSYBOX_DEB_SHA = "f1fe993c6f6e36bef6e8bee505d04681661635c4c917e9d33b56984ebd9f9d31"
 IMG = "build image (musl)/miyoo-cfw-2.0.0-67298a0_musl-BETAv2.img"
@@ -295,17 +297,32 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     with data.open("r+b") as stream:
         stream.truncate(system_size)
 
+    write_disk(out, mbr, gap, boot, data, system_size, work)
+    print(f"{out.name}: {out.stat().st_size} bytes")
+
+
+def write_disk(out, mbr, gap, boot, system, system_size, work):
     sectors = system_size // SECTOR
+    swap_start = ROOT_LBA + sectors
+    swap = work / "swap.img"
+    with swap.open("xb") as stream:
+        stream.truncate(SWAP_SECTORS * SECTOR)
+    swap.chmod(0o600)
+    # Only the swap header needs to be written; the remaining image is sparse.
+    run("mkswap", "--pagesize", str(SWAP_PAGE), "--label", "FLIPSWAP",
+        "--uuid", "clear", swap)
     new_mbr = bytearray(mbr)
-    new_mbr[440:444] = b"FLP8"  # provenance marker checked by the first-boot allocator
+    new_mbr[440:444] = b"FLP9"  # allocator requires the swap-aware layout
     new_mbr[446:510] = (entry(BOOT_LBA, BOOT_SECTORS, 0x0B, True)
-                       + entry(ROOT_LBA, sectors, 0x83) + bytes(32))
-    with out.open("xb") as disk, boot.open("rb") as p1, data.open("rb") as p2:
+                       + entry(ROOT_LBA, sectors, 0x83) + bytes(16)
+                       + entry(swap_start, SWAP_SECTORS, 0x82))
+    with out.open("xb") as disk, boot.open("rb") as p1, system.open("rb") as p2, swap.open("rb") as p4:
         disk.write(new_mbr)
         disk.write(gap)
         shutil.copyfileobj(p1, disk)
         shutil.copyfileobj(p2, disk)
-    print(f"{out.name}: {out.stat().st_size} bytes")
+        copy_bytes(p4, disk, SWAP_PAGE)
+        disk.truncate((swap_start + SWAP_SECTORS) * SECTOR)
 
 
 def main():

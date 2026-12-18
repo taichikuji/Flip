@@ -30,7 +30,7 @@ case $profile in
     squashfs) fs=(--disable BTRFS_FS --enable SQUASHFS --enable SQUASHFS_LZ4 --disable SQUASHFS_ZLIB); check=SQUASHFS_LZ4;;
     btrfs) fs=(--enable BTRFS_FS --disable SQUASHFS); check=BTRFS_FS;;
 esac
-"$src/scripts/config" --file "$obj/.config" --enable MULTIUSER --set-str LOCALVERSION '-flip-vm' \
+"$src/scripts/config" --file "$obj/.config" --enable MULTIUSER --enable SWAP --set-str LOCALVERSION '-flip-vm' \
     "${fs[@]}" --set-val LOG_BUF_SHIFT 14 \
     --disable KEYBOARD_MIYOO --disable BATTERY_MIYOO \
     --enable ARCH_VERSATILE --enable SERIAL_AMBA_PL011 --enable SERIAL_AMBA_PL011_CONSOLE \
@@ -39,7 +39,7 @@ esac
     --enable PCI --enable PCI_VERSATILE --enable VIRTIO_MENU --enable VIRTIO_BLK --enable VIRTIO_PCI
 make -C "$src" O="$obj" olddefconfig
 for flag in ARCH_VERSATILE CPU_ARM926T SERIAL_AMBA_PL011_CONSOLE MMC_ARMMMCI FB_ARMCLCD \
-            KEYBOARD_ATKBD SERIO_AMBAKMI VIRTIO_BLK VIRTIO_PCI PCI_VERSATILE VFAT_FS "$check"; do
+            KEYBOARD_ATKBD SERIO_AMBAKMI VIRTIO_BLK VIRTIO_PCI PCI_VERSATILE VFAT_FS SWAP "$check"; do
     grep -qx "CONFIG_${flag}=y" "$obj/.config" || { echo "Missing CONFIG_$flag" >&2; exit 1; }
 done
 make -C "$src" O="$obj" -j"${JOBS:-8}" zImage versatile-pb.dtb

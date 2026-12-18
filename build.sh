@@ -20,7 +20,7 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
-for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison m4 bc depmod patch; do
+for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison m4 bc depmod patch mkswap; do
     command -v "$cmd" >/dev/null || { printf 'Missing host command: %s\n' "$cmd" >&2; exit 2; }
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
@@ -118,10 +118,15 @@ python3 "$kit/scripts/build.py" "$work/miyoo.zip" "$work/busybox.deb" "$work/sta
 # Copy into an exclusive regular file: don't overwrite an intervening file/link.
 python3 - "$work/staging/Flip-v90.img" "$output" <<'PY'
 from pathlib import Path
-from shutil import copyfileobj
 import sys
 src, target = map(Path, sys.argv[1:])
 with src.open("rb") as source, target.open("xb") as dest:
-    copyfileobj(source, dest)
+    zero = bytes(1024 * 1024)
+    while chunk := source.read(len(zero)):
+        if chunk == zero:
+            dest.seek(len(chunk), 1)
+        else:
+            dest.write(chunk)
+    dest.truncate(src.stat().st_size)
 PY
 sha256sum -- "$output"

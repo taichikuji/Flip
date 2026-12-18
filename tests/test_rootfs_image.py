@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build import SCRIPTS, boot_script, copy_bytes
+from build import SCRIPTS, SWAP_PAGE, SWAP_SECTORS, boot_script, copy_bytes
 
 with tempfile.TemporaryDirectory() as work:
     boot, partition, script = (Path(work) / name for name in
@@ -16,14 +16,21 @@ with tempfile.TemporaryDirectory() as work:
     image_path = Path(sys.argv[1])
     with image_path.open("rb") as image:
         mbr = image.read(512)
-        assert mbr[440:444] == b"FLP8" and mbr[510:] == b"\x55\xaa"
-        assert mbr[478:510] == bytes(32), "DATA must be absent before first boot"
+        assert mbr[440:444] == b"FLP9" and mbr[510:] == b"\x55\xaa"
+        assert mbr[478:494] == bytes(16), "DATA must be absent before first boot"
         p1, p2 = mbr[446:462], mbr[462:478]
         assert (p1[0], p1[4], *struct.unpack_from("<II", p1, 8)) == (0x80, 0x0B, 2048, 16384)
         start, length = struct.unpack_from("<II", p2, 8)
         assert (p2[0], p2[4], start) == (0, 0x83, 18432)
         assert length in (128 * 2048, 320 * 2048)
-        assert image_path.stat().st_size == (start + length) * 512
+        p4 = mbr[494:510]
+        assert (p4[0], p4[4], *struct.unpack_from("<II", p4, 8)) == (0, 0x82, start + length, SWAP_SECTORS)
+        assert image_path.stat().st_size == (start + length + SWAP_SECTORS) * 512
+        image.seek((start + length) * 512)
+        header = image.read(SWAP_PAGE)
+        assert header[-10:] == b"SWAPSPACE2"
+        assert struct.unpack_from("<III", header, 1024) == (1, 65535, 0)
+        assert header[1052:1068].rstrip(b"\0") == b"FLIPSWAP"
         image.seek(2048 * 512 + 43)
         assert image.read(11) == b"BOOT       "
         image.seek(2048 * 512)

@@ -1,4 +1,5 @@
 ::sysinit:/etc/flip-init
+::sysinit:/etc/flip-swap
 ::sysinit:/etc/flip-data
 ::sysinit:/bin/flip-menu --init-audio
 ::shutdown:/etc/flip-shutdown

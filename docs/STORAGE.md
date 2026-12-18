@@ -2,7 +2,7 @@
 
 **For a fresh flash to a spare or backed-up card. Flashing erases the selected
 card.** On the first boot, Flip uses the free tail of that card for a separate
-FAT32 volume named **DATA**. New images use **BOOT**, **SYSTEM** and **DATA**.
+FAT32 volume named **DATA**. New images use **BOOT**, **SYSTEM**, **DATA** and **FLIPSWAP**.
 Older cards keep their existing **FLIPBOOT**, **FLIPROOT** and **FLIPDATA**
 labels; Flip does not rename or reformat them.
 Keep the V90 on until Flip says **Safe to switch off now**. Then move the
@@ -30,8 +30,17 @@ screens. USB and storage diagnostics stay in FLIPBOOT.TXT.
    there. The read-only Linux system partition may prompt macOS to initialize
    it; choose **Ignore**. You can also reach the same volume via **USB Tools → File Transfer** with an MTP client.
 
-The installer requires a recognized dev8 partition table and at least 64 MiB
-of unallocated space. It refuses to modify unexpected layouts. The reserved
+New images ship with 256 MiB of dedicated microSD swap. **FLIPSWAP** is
+partition 4, immediately after SYSTEM. DATA remains partition 3, in the free
+space after swap. Flip checks the partition table and the live device geometry
+before activating swap. Missing or invalid swap is logged without blocking
+boot. No swap file is created on DATA. Existing installations are not
+repartitioned in place; back up DATA before flashing a new image. The swap
+partition is a fallback for memory peaks, not part of the RAM budget for Flip
+apps or ordinary GBA play.
+
+The installer requires a recognized Flip partition table and at least 64 MiB
+of unallocated space after swap. It refuses to modify unexpected layouts. The reserved
 partition type distinguishes in-progress setup from a finalized volume;
 after an interruption, a recognizable volume is mounted without formatting,
 while ambiguous data is left untouched. If the data volume is missing, read

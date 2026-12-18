@@ -22,9 +22,10 @@ export KBUILD_BUILD_USER=flip KBUILD_BUILD_HOST=build KBUILD_BUILD_VERSION=1
 make -C "$src" O="$work/obj" miyoo_defconfig
 # The upstream single-user build cannot drop privileges from root.
 "$src/scripts/config" --file "$work/obj/.config" --enable MULTIUSER --set-str LOCALVERSION '-miyoo-flip' \
-    --disable BTRFS_FS --enable SQUASHFS --enable SQUASHFS_LZ4 --disable SQUASHFS_ZLIB \
+    --enable SWAP --disable BTRFS_FS --enable SQUASHFS --enable SQUASHFS_LZ4 --disable SQUASHFS_ZLIB \
     --set-val LOG_BUF_SHIFT 14
 make -C "$src" O="$work/obj" olddefconfig
+grep -qx CONFIG_SWAP=y "$work/obj/.config"
 make -C "$src" O="$work/obj" -j"${JOBS:-8}" zImage modules
 make -C "$src" O="$work/obj" scripts_dtc
 make -C "$src" O="$work/obj" INSTALL_MOD_PATH="$work/installed" INSTALL_MOD_STRIP=1 modules_install

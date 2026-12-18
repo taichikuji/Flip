@@ -48,7 +48,7 @@ int __wrap_ioctl(int fd, unsigned long request, ...)
 
 ssize_t __wrap_pread(int fd, void *buf, size_t size, off_t off)
 {
-    if (off == 280576 * 512L) {
+    if (off == 804864 * 512L) {
         if (fd != direct_fd) {
             /* The old disk cache still sees the zero sector read before mkfs on P3. */
             memset(buf, 0, size);

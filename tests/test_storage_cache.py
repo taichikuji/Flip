@@ -9,14 +9,15 @@ import tempfile
 allocator = Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory() as work:
     image = Path(work) / "card.img"
-    total, start = 2_000_000_000 // 512, 280576
+    total, start = 2_000_000_000 // 512, 804864
     length = (total - start) & ~1
     mbr, fat = bytearray(512), bytearray(512)
-    mbr[440:444], mbr[510:512] = b"FLP8", b"\x55\xaa"
+    mbr[440:444], mbr[510:512] = b"FLP9", b"\x55\xaa"
     for idx, (boot, kind, offset, sectors) in enumerate((
         (0x80, 0x0B, 2048, 16384),
         (0, 0x83, 18432, 262144),
         (0, 0xDA, start, length),
+        (0, 0x82, 280576, 524288),
     )):
         pos = 446 + idx * 16
         mbr[pos], mbr[pos + 4] = boot, kind

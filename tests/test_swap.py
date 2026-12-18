@@ -1,0 +1,68 @@
+"""Exercise the image layout and swapon decision without any real block device."""
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from build import BOOT_SECTORS, ROOT_LBA, SECTOR, SWAP_PAGE, SWAP_SECTORS, write_disk
+
+with tempfile.TemporaryDirectory() as work:
+    tmp = Path(work)
+    boot, system = tmp / "boot", tmp / "system"
+    with boot.open("wb") as fd:
+        fd.truncate(BOOT_SECTORS * SECTOR)
+    for mib in (128, 320):
+        with system.open("wb") as fd:
+            fd.truncate(mib * 1024**2)
+        image = tmp / f"card-{mib}.img"
+        write_disk(image, bytes(510) + b"\x55\xaa", bytes(2047 * SECTOR),
+                   boot, system, system.stat().st_size, tmp)
+        (tmp / "swap.img").unlink()
+        start = ROOT_LBA + mib * 2048
+        with image.open("rb") as fd:
+            mbr = fd.read(SECTOR)
+            assert mbr[440:444] == b"FLP9" and mbr[478:494] == bytes(16)
+            assert mbr[498] == 0x82
+            assert struct.unpack_from("<II", mbr, 502) == (start, SWAP_SECTORS)
+            fd.seek(start * SECTOR)
+            header = fd.read(SWAP_PAGE)
+            assert header[-10:] == b"SWAPSPACE2"
+            assert struct.unpack_from("<III", header, 1024) == (1, SWAP_SECTORS // 8 - 1, 0)
+        assert image.stat().st_size == (start + SWAP_SECTORS) * SECTOR
+    print("PASS: standard and parity images contain 256 MiB swap, before unallocated DATA")
+
+    source = (ROOT / "rootfs/etc/flip-swap").read_text()
+    entries = (ROOT / "rootfs/etc/inittab").read_text().splitlines()
+    assert entries.index("::sysinit:/etc/flip-init") < entries.index("::sysinit:/etc/flip-swap") < entries.index("::sysinit:/etc/flip-data")
+    for path, name in (("/proc/cmdline", "cmdline"), ("/dev/mmcblk0p4", "mmcblk0p4"),
+                       ("/sys/class/block/mmcblk0p4", "sys"), ("/bin/flip-storage", "flip-storage"),
+                       ("/bin/busybox", "busybox"), ("/etc/flip-checkpoint", "flip-checkpoint")):
+        source = source.replace(path, str(tmp / name))
+    source = source.replace('[ -b "$disk" ]', '[ -f "$disk" ]')
+    for name, body in (("flip-storage", 'printf "%s" "$GEOMETRY"'),
+                       ("busybox", 'printf "%s\n" "$*" >> calls; exit "$SWAPON_RC"'),
+                       ("flip-checkpoint", 'printf "%s\n" "$*" >> log')):
+        stub = tmp / name
+        stub.write_text("#!/bin/sh\n" + body + "\n")
+        stub.chmod(0o755)
+    (tmp / "sys").mkdir()
+    (tmp / "mmcblk0p4").touch()
+    (tmp / "sys/start").write_text("280576\n")
+    (tmp / "sys/size").write_text("524288\n")
+    for root, geometry, rc, called in (("mmcblk0p2", "280576 524288", "0", True),
+                                        ("mmcblk0p2", "", "0", False),
+                                        ("mmcblk0p2", "280577 524288", "0", False),
+                                        ("mmcblk0p2", "280576 524287", "0", False),
+                                        ("mmcblk0p2", "280576 524288", "1", True),
+                                        ("sda2", "280576 524288", "0", False)):
+        (tmp / "cmdline").write_text(f"root=/dev/{root} ro\n")
+        for name in ("log", "calls"):
+            (tmp / name).write_text("")
+        subprocess.run(["sh", "-c", source], cwd=tmp, check=True,
+                       env={"GEOMETRY": geometry, "SWAPON_RC": rc, "PATH": "/bin:/usr/bin"})
+        assert (tmp / "calls").read_text() == (f"swapon {tmp}/mmcblk0p4\n" if called else "")
+        assert ("SWAP: enabled" in (tmp / "log").read_text()) == (called and rc == "0")
+    print("PASS: boot only activates the checked P4; invalid swap cannot block boot")

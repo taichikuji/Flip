@@ -15,7 +15,9 @@ with image.open("rb") as f:
     mbr = f.read(512)
 start, length = struct.unpack_from("<II", mbr, 470)
 assert start == 18432 and length in (128*2048, 320*2048)
-data_start = start + length
+swap_start = start + length
+swap_length = 256 * 2048
+data_start = swap_start + swap_length
 data_offset = data_start * sector
 
 def cmd(path, action, expected=None, rc=0):
@@ -52,6 +54,10 @@ with tempfile.TemporaryDirectory() as work:
     tmp = Path(work)
     sentinel = tmp / "keep.txt"
     sentinel.write_bytes(os.urandom(5 * 1024**2 + 127))
+    with image.open("rb") as f:
+        f.seek(swap_start * sector)
+        swap_header = f.read(4096)
+    assert swap_header[-10:] == b"SWAPSPACE2"
     for size, label in ((2_000_000_000, "DATA"), (16_000_000_000, "DATA"),
                         (64_000_000_000, "DATA"), (2_000_000_000, "FLIPDATA")):
         disk = tmp / "test.img"
@@ -61,7 +67,10 @@ with tempfile.TemporaryDirectory() as work:
             f.write(mbr)
             for x, msg in ((8192, b"bootloader stays"), (boot_region, b"root stays")):
                 f.seek(x); f.write(msg)
+            f.seek(swap_start * sector)
+            f.write(swap_header)
             f.truncate(size // sector * sector)
+        cmd(disk, "swap", f"{swap_start} {swap_length}")
         cmd(disk, "probe", "new")
         cmd(disk, "activate", rc=1)
         cmd(disk, "prepare", "reboot")
@@ -74,7 +83,8 @@ with tempfile.TemporaryDirectory() as work:
             assert staged[:478] == mbr[:478] and staged[494:] == mbr[494:]
             assert staged[482] == 0xDA
             assert struct.unpack_from("<II", staged, 486) == (data_start, n)
-            assert not any(staged[494:510])
+            assert staged[494:510] == mbr[494:510]
+            f.seek(swap_start * sector); assert f.read(4096) == swap_header
             f.seek(8192); assert f.read(16) == b"bootloader stays"
             f.seek(boot_region); assert f.read(10) == b"root stays"
         with fat.open("wb") as f:
@@ -100,6 +110,7 @@ with tempfile.TemporaryDirectory() as work:
         assert got == sentinel.read_bytes()
         with disk.open("rb") as f:
             final = f.read(512)
+            f.seek(swap_start * sector); assert f.read(4096) == swap_header
             f.seek(data_offset)
             assert f.read(512) == before
         assert [i for i in range(512) if final[i] != staged[i]] == [482]
@@ -120,6 +131,7 @@ with tempfile.TemporaryDirectory() as work:
             f.write(changed)
             f.seek(data_offset); f.write(b"sentinel")
             f.truncate(2_000_000_000)
+        cmd(disk, "swap", rc=1)
         cmd(disk, "prepare", rc=1)
         cmd(disk, "activate", rc=1)
         with disk.open("rb") as f:
