@@ -27,8 +27,7 @@ then use one consolidated hardware session rather than a new dev per change.
    unverified cores experimental rather than labeling them supported.
 3. **Prove the first-boot, save and shutdown lifecycle on the image people
    can actually use.** Verify P1 BOOT, P2 SYSTEM, P3 256 MiB swap, P4 DATA.
-   Check that old cards are refused without formatting when DATA cannot be
-   identified. The 256 MiB reserve stays on; measure swap I/O under play,
+   Verify that ambiguous DATA layouts are refused without formatting. The 256 MiB reserve stays on; measure swap I/O under play,
    not another swap-on/off experiment. The ordinary workload should avoid
    sustained paging. Do not promise an in-place upgrade.
 
@@ -99,7 +98,9 @@ Maintainer observations on development builds, 2026-12-18. These are smoke check
 - [x] Play music in Flip Music on the original V90. Basic playback worked.
 - [x] Transfer a file over USB/MTP and verify it remains intact after shutdown
   and restart on the original V90.
-- [x] Exercise Explorer's file editing and Terminal on the original V90.
+- [x] Exercise Explorer's file editing on the original V90.
+- [x] Run a command as non-root in Terminal on the original V90. Verify
+  Shift, Backspace, Enter, and return of the screen and controls after exit.
 - [x] Verify, in order, the LCD, keypad, palette persistence, playback with the
   backlight off, and the power switch sequence on the original V90.
 

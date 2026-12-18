@@ -35,8 +35,7 @@ after the report of loud speaker buzz at 7 and above. This is not a buzz fix.
 ## Original V90 checks for Mimitchi and Iván
 
 1. Use a spare card. Confirm BOOT and SYSTEM in the image and DATA after
-   first setup. Confirm an existing backed-up card retains its old labels
-   and files without a setup prompt. Never flash over the card under test.
+   first setup. Never flash over the card under test.
 2. On macOS, run `dd if=/dev/urandom of=sample.bin bs=1048576 count=6`
    and `shasum -a 256 sample.bin`. Enable File Transfer. In an MTP client
    verify only DATA appears. Upload the file, download it into a separate

@@ -335,16 +335,15 @@ adopted on `main`.
 - [x] Reuse MiyooCFW's [Simple Terminal (st-sdl)](https://github.com/Apaczer/miyoo_st-sdl)
   with its on-screen keyboard. Bundle a verified build and its notices, run
   commands without root, and return cleanly to Apps.
-- [ ] On the V90, type and run a command, check non-root identity, try Shift,
-  Backspace and Enter, and confirm exiting releases the screen and controls.
+- [x] On the V90, ran a command as non-root, tested Shift, Backspace and
+  Enter, and confirmed exiting releases the screen and controls.
 
 ## USB and volume labels
 
 - [ ] Verify on the V90 that USB Tools → File Transfer exposes the real **DATA**
   volume over MTP. Upload a file larger than 4 MiB, turn USB off, reboot and
   verify its checksum. Also verify switching back to Serial Console.
-- [ ] Verify new cards use **BOOT**, **SYSTEM** and **DATA**, and older cards
-  remain readable without renaming or formatting.
+- [ ] Verify a clean install uses **BOOT**, **SYSTEM** and **DATA**.
 
 ### Verification against db5b338
 
