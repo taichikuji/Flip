@@ -97,6 +97,9 @@ Maintainer observations on development builds, 2026-12-18. These are smoke check
 - [x] Play Pokémon Emerald on the original V90. Gameplay was noticeably better, with occasional slowdowns.
 - [x] Save an in-game Pokémon Emerald save on the original V90. Save worked; persistence across a full power cycle was not separately recorded in this check.
 - [x] Play music in Flip Music on the original V90. Basic playback worked.
+- [x] Transfer a file over USB/MTP and verify it remains intact after shutdown
+  and restart on the original V90.
+- [x] Exercise Explorer's file editing and Terminal on the original V90.
 - [x] Verify, in order, the LCD, keypad, palette persistence, playback with the
   backlight off, and the power switch sequence on the original V90.
 

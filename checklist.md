@@ -372,9 +372,9 @@ adopted on `main`.
   probe, prepare and finish left the whole image hash and a 6 MiB file intact.
 - [x] ARM menu, launcher, Music decoding to ALSA null, and original GMU and
   Pixel Reader smoke tests with dummy SDL.
-- [ ] [Physical checks for Mimitchi and Iván](docs/USB.md#original-v90-checks-for-mimitchi-and-iván)
-  on the original V90. LCD, input, audio, physical USB, card reboot and power
-  behavior remain unverified for this build. Q90 is a reference only.
+- The [physical test procedure](docs/USB.md#original-v90-checks-for-mimitchi-and-iván)
+  was not recorded against this historical build. See the [later physical smoke checks](#physical-smoke-checks-already-confirmed)
+  for the maintainer's confirmation on the original V90. Q90 is a reference only.
 
 ## Original V90 kernel review · 2026-12-16
 
@@ -413,6 +413,9 @@ Maintainer observations on development builds, 2026-12-18. These are smoke check
 - [x] Play Pokémon Emerald on the original V90. Gameplay was noticeably better, with occasional slowdowns.
 - [x] Save an in-game Pokémon Emerald save on the original V90. Save worked; persistence across a full power cycle was not separately recorded in this check.
 - [x] Play music in Flip Music on the original V90. Basic playback worked.
+- [x] Transfer a file over USB/MTP and verify it remains intact after shutdown
+  and restart on the original V90.
+- [x] Exercise Explorer's file editing and Terminal on the original V90.
 
 ## Cloud follow-up from 1cc5899764ec95279ee02c817a7ccd4fd4958f3a
 
