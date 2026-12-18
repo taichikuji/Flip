@@ -13,13 +13,14 @@ and **SYSTEM** alone. Existing cards keep their original names
 
 | On Home | What you can do |
 | --- | --- |
+| **Recently Played** | Return to a recent game when history is available. |
+| **Console name** | Press **A** to [browse games](RETROARCH.md) or **X** for console settings. Inside the list, **X** edits one game and **Y** rescans. Turn USB File Transfer off first. |
 | **Settings** | Change theme, display brightness or volume, or open USB and power tools. |
 | **Apps** | Open Music, Explorer, Terminal or an app from DATA. Press **X** for help adding one. |
-| **Games** | [Browse consoles and games](RETROARCH.md) from DATA/ROMs. A plays, X edits options, and Y rescans. Turn USB File Transfer off first. |
 
 Use the **D-pad** to move, **A** to open and **B** to go back.
 **Settings → Help** shows the controls and file locations again.
-On Home, **Start** opens power options. The **centre button** turns just
+On Home, **Start** asks you to confirm shutdown. The **centre button** turns just
 the screen off and back on; it doesn't shut down Flip.
 
 ## 3. Add music or an app
@@ -40,7 +41,7 @@ or [making a shortcut with your own title and icon](LAUNCHER.md#apps) for more.
 
 Turn **USB Tools → File Transfer** off first. In **Apps → Explorer** you start
 at **DATA**. Use **Up/Down** to select, **Left/Right** to page, **A** to open
-and **B** to go up or return to Apps. Folders show DIR. File sizes are bytes.
+and **B** to go up or return to Apps. Folders show **Folder**. File sizes are bytes.
 
 | Action | Control |
 | --- | --- |

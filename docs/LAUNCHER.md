@@ -4,8 +4,11 @@ Flip ships two separate binaries: the home screen and the built-in tools.
 Normal boot goes directly to Home. If the launcher is missing or fails,
 Flip starts the built-in tools automatically. The next boot attempts Home again.
 
-- **Left/Right** highlights the Settings, Apps, or Games tile; **A** opens it.
-  Use **B** to return. Settings contains the USB and power tools.
+- **Up/Down** moves through Home. **A** opens the selected row and **B** returns.
+  Recently Played appears when available. Consoles with games appear above Apps
+  and Settings. On an empty card, go straight to **Apps → Music**.
+- Press **X** on a console to change its defaults or on a game to change only
+  that game. **Start** saves and **B** cancels. **Y** rescans inside a game list.
 - **Start** opens the shutdown confirmation from the launcher. **Cancel**
   is selected first; **B** also takes you back without shutting down.
 - On Home and in the built-in tools, the **center button** turns only the
@@ -26,14 +29,13 @@ Flip starts the built-in tools automatically. The next boot attempts Home again.
 ## Theme
 
 Open **Settings → Theme**. **Up/Down** previews a palette immediately,
-**Left/Right** jumps a page, **A** applies it and **B** cancels. Flip Original
-is the default; the other 27 palettes are Flip takes on the supplied swatches,
-adjusted for the handheld display.
+**Left/Right** jumps a page, **A** applies it and **B** cancels. Mono is
+the default. Choose **Flip Original** for the green palette.
 
-A selection is saved as a theme ID in `DATA/.flip-theme` and applies
-to Home, Display, Apps, Settings, USB, and power screens. Missing or
-unrecognized settings use Flip Original. The first-boot welcome still uses
-Flip Original before DATA is available. Flashing erases the card.
+Flip saves the palette ID in `DATA/.flip-theme`. All 28 earlier IDs still work.
+Home, games lists, Apps, Music, Explorer and system menus use the same palette.
+The welcome screen uses Mono before DATA is available. Missing or unknown IDs
+also select Mono. Terminal and external apps draw their own screens.
 
 ## Apps
 

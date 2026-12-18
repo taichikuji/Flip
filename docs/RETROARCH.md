@@ -11,7 +11,7 @@ The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
 1. Copy your own uncompressed .gb or .gbc file into DATA/ROMs or a subfolder.
    Hidden entries and links are skipped. Avoid # in paths because RetroArch
    uses it for archive members. Finish USB transfers and select USB Off.
-2. Open **Games → Game Boy** or **Game Boy Color**, choose a ROM, and
+2. On Home, open **Game Boy** or **Game Boy Color**, choose a ROM, and
    press **A** to launch. Use the D-pad, A/B, Start and Select in game.
    Press **X** on a ROM for Game Options, or **X** on a system for System Options.
    Use Left/Right to change a setting and Start to save; B cancels. A starred

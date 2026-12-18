@@ -30,7 +30,7 @@ fails, B retries, and Start goes back without applying the draft.
    The first version scans up to 256 tracks and 64 album slots.
 2. Open **Apps → Music**. Use **Up/Down** for tracks. **Left/Right**
    selects the first track in the previous or next nonempty album, wrapping
-   at the ends. The selected folder appears under the list. **MUSIC** means
+   at the ends. The selected folder appears under the list. **Music** means
    files directly in Music. Press **A** to play or pause. During playback
    **Left/Right** still changes tracks.
    B during playback stops the track and returns to the library.
@@ -65,4 +65,4 @@ framebuffer layout with sample data. This does not start audio.
 [mpg123]: https://www.mpg123.de/
 [Apaczer's Miyoo port of GMU]: https://github.com/Apaczer/gmu/tree/daa7ec6b87619491a218c4312f01debac8d046a6
 
-Long Now Playing titles scroll after a short pause and restart on a track change. The title animation stops while the screen is off.
+Long Now Playing titles scroll after a short pause and restart on a track change. The title keeps the original letter case. Accented letters such as ú scroll as one character. The animation stops while the screen is off.

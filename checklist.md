@@ -438,3 +438,11 @@ The earlier mixed implementation/hardware boxes are not a physical sign-off.
 - [ ] Complete the full SYSTEM corresponding-source/notices/relinking review
   and choose the license for Flip-owned code before publishing. GBA is not
   supported yet; PS1 remains experimental. No release, tag or updater work.
+
+## Native interface follow-up · original V90
+
+- [x] [MinUI source review, gallery and measurements](docs/renders/native-ui.md) against `7a11ba2`.
+- [x] Reuse Home lists and button hints across native tools. Remove unused tile drawing and keep existing palette IDs.
+- [x] Restore X for console settings and test cancel, save and return with recent games. Keep accented song titles intact.
+- [x] Host suite, renderer and title sanitizer tests, ARM builds, ARM926 QEMU interaction tests and 33 matching frames.
+- [ ] Physical LCD, keypad, palette persistence, playback with backlight off and power switch sequence.

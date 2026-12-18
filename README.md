@@ -1,6 +1,6 @@
 # Flip
 
-Flip is a music-first operating system in development for the original Powkiddy V90. The goal is to pick an album with the D-pad, turn the screen off, close the lid, and keep listening. Music comes first. Games is in testing on the original V90. Q90 support can follow.
+Flip is a music-first operating system in development for the original Powkiddy V90. The goal is to pick an album with the D-pad, turn the screen off, close the lid, and keep listening. Game support is in testing on the V90.
 
 **Hardware verified:** Flip boots, renders, restarts and shuts down on the original V90. The Flip splash displays and the audio test is audible, though high software gain can buzz. Dev7's opt-in [USB serial console](docs/USB.md) works on a Mac via USB-A to USB-C; C-to-C did not enumerate on the tested device.
 
@@ -20,7 +20,7 @@ Build it on Linux with `./build.sh`. The script provisions its own tools without
 
 The [local Beta 2 comparison build](docs/BETA2.md) adds a system picker and all 70 stock cores for testing. Keep the image private. Some stock cores contain [embedded ROM data](licenses/Beta2.md).
 
-In the default build **Games** opens user-supplied GB and GBC files in `DATA/ROMs` with RetroArch and Gambatte by default; Gearboy remains available for existing saves. Press the centre button and choose **Close Content** to return. [Test instructions, saves and hardware checks](docs/RETROARCH.md) · [Platform matrix](docs/CORE-MATRIX.md) · [1.0 release gates](docs/RELEASE-1.0.md)
+Home lists each console with games in `DATA/ROMs`, followed by **Apps** and **Settings**. Press **A** to browse a console or **X** to change its defaults. The standard build uses Gambatte for GB and GBC. Gearboy remains available for existing saves. Press the centre button and choose **Close Content** to return. [Test instructions, saves and hardware checks](docs/RETROARCH.md) · [Platform matrix](docs/CORE-MATRIX.md) · [1.0 release gates](docs/RELEASE-1.0.md)
 
 **Apps** includes Music, [Explorer and Terminal](docs/GETTING-STARTED.md#4-explorer-and-editor).
 Explorer edits small plain-text files on DATA. Turn File Transfer off before
