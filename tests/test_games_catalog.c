@@ -2,6 +2,7 @@
 #define FLIP_RUN "."
 #define FLIP_LIBRETRO "."
 #define FLIP_EXEC_GAME capture
+#define FLIP_CPU_CLOCK_RATE "./cpu-clock"
 static int capture(const char *, char *const []);
 #include "../src/games.c"
 #undef NDEBUG
@@ -9,7 +10,7 @@ static int capture(const char *, char *const []);
 #include <time.h>
 
 static struct file_view seen;
-static char args[4][PATH_CAP];
+static char args[5][PATH_CAP];
 static unsigned launches, starting_frames;
 
 bool screen_open(void) { return true; }
@@ -25,7 +26,7 @@ void screen_files(const struct file_view *v) { seen = *v; }
 static int capture(const char *file, char *const arg[])
 {
     assert(!strcmp(file, "/bin/flip-helper") && !strcmp(arg[1], "--game"));
-    for (unsigned i = 0; i < 4; ++i) strcpy(args[i], arg[i + 2]);
+    for (unsigned i = 0; i < 5; ++i) strcpy(args[i], arg[i + 2]);
     ++launches;
     errno = ENOENT;
     return -1;
@@ -83,6 +84,7 @@ int main(int argc, char **argv)
     file(DATA "/BIOS/Pack A/gba_bios.bin", "mock");
     file(DATA "/BIOS/unrelated/scph1001.bin", "mock");
 
+    file(FLIP_CPU_CLOCK_RATE, "600000000\n");
     struct games *g = games_open();
     assert(g && !g->nroms);
     assert(!strcmp(get_profile("gb").core, "gearboy"));
@@ -115,13 +117,17 @@ int main(int argc, char **argv)
     assert(g->npacks == 1 && !strcmp(g->draft.bios, "Pack A"));
     press(g, KEY_DOWN); // aspect
     press(g, KEY_LEFT); // inherited -> fill
+    press(g, KEY_DOWN); // shared core CPU
+    press(g, KEY_LEFT); // system -> 720
+    assert(!strcmp(seen.rows[3].name, "CPU: 720 MHZ (CORE)"));
     press(g, KEY_ENTER);
+    assert(core_cpu_mhz("mgba") == 720 && core_cpu_mhz("gpsp") == 0);
     press(g, KEY_LEFTALT);
-    assert(launches == 2 && !strcmp(args[2], "Pack A") && !strcmp(args[3], "2"));
+    assert(launches == 2 && !strcmp(args[2], "Pack A") && !strcmp(args[3], "2") && !strcmp(args[4], "720"));
     press(g, KEY_UP);
     press(g, KEY_LEFTALT);
     assert(launches == 3 && !strcmp(args[0], "gba/Other.GBA") &&
-           !strcmp(args[2], "@") && !strcmp(args[3], "0"));
+           !strcmp(args[2], "@") && !strcmp(args[3], "0") && !strcmp(args[4], "720"));
 
     press(g, KEY_SPACE); // manual rescan
     file(DATA "/ROMs/Test.nes", "rom");
@@ -129,7 +135,7 @@ int main(int argc, char **argv)
     assert(g->nroms == 4 && !strcmp(get_profile("gba/pokemon emerald.gba").bios, "Pack A"));
     games_close(g);
     struct profile unsupported = {.core = "fceumm", .bios = "Missing", .aspect = -1};
-    assert(save_profile("gba/Other.GBA", unsupported));
+    assert(save_profile("gba/Other.GBA", unsupported, NULL, -1));
     g = games_open(); // fresh process / cached index before scanning
     assert(g && g->nroms == 4);
     struct profile fallback = effective(g, 2, "gba/Other.GBA", NULL, false);
@@ -152,6 +158,7 @@ int main(int argc, char **argv)
     press(g, KEY_UP); // RESET
     press(g, KEY_LEFTALT);
     assert(!get_profile("gba/pokemon emerald.gba").bios[0]);
+    assert(core_cpu_mhz("mgba") == 720); // resetting a game cannot reset every game
     assert(!strcmp(get_profile("gba").core, "mgba"));
     games_close(g);
     file(DATA "/ROMs/ps1/Game.cue",

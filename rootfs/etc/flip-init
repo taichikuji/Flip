@@ -10,6 +10,8 @@ mount -t tmpfs -o mode=1777 tmpfs /tmp
 mkdir -p /dev/pts
 mount -t devpts -o mode=0600,ptmxmode=0666 devpts /dev/pts
 hostname flip
+# Loads the controls only. It never sets a clock at boot.
+modprobe flip-cpu-clock 2>/dev/null || true
 
 # Let fbcon register in KD_TEXT as in dev15. screen_open takes over
 # only after the first UI has validated and mapped /dev/fb0.

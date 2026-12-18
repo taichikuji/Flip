@@ -178,7 +178,7 @@ chvt() { echo "vt $*"; }
 stty() { :; }
 menu() { echo "menu $*"; }
 """ + init], cwd=root, check=True, capture_output=True, text=True)
-    assert result.stdout.splitlines() == ["load st7789sfb lowcurrent=1", "vt 1"], result.stdout
+    assert result.stdout.splitlines() == ["load flip-cpu-clock", "load st7789sfb lowcurrent=1", "vt 1"], result.stdout
     print("PASS: tty1 stays in text mode through panel registration")
 
     # The next boot can replace the normal logs without erasing setup failure evidence.

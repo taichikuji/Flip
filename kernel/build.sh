@@ -29,4 +29,10 @@ grep -qx CONFIG_SWAP=y "$work/obj/.config"
 make -C "$src" O="$work/obj" -j"${JOBS:-8}" zImage modules
 make -C "$src" O="$work/obj" scripts_dtc
 make -C "$src" O="$work/obj" INSTALL_MOD_PATH="$work/installed" INSTALL_MOD_STRIP=1 modules_install
+# Build the small board clock module without copying hardware register code.
+mkdir -p "$work/clock"
+cp "$kit/kernel/flip-cpu-clock.c" "$kit/src/cpu-clock-rates.h" "$work/clock/"
+printf '%s\n' 'obj-m := flip-cpu-clock.o' > "$work/clock/Makefile"
+make -C "$src" O="$work/obj" M="$work/clock" modules
+make -C "$src" O="$work/obj" M="$work/clock" INSTALL_MOD_PATH="$work/installed" INSTALL_MOD_STRIP=1 modules_install
 rm -f -- "$work/installed/lib/modules/5.15.141-miyoo-flip/"{build,source}

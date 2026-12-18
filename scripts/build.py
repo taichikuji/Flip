@@ -281,6 +281,8 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         (root / "bin" / name).symlink_to("busybox")
     for name in ("init", "modprobe"):
         (root / "sbin" / name).symlink_to("../bin/busybox")
+    if len(list((root / "lib/modules").glob("*/extra/flip-cpu-clock.ko"))) != 1:
+        raise ValueError("the V90 clock control module is missing")
     if len(list((root / "lib/modules").glob("*/kernel/drivers/video/fbdev/st7789sfb.ko"))) != 1:
         raise ValueError("the panel module was not extracted")
     if len(list((root / "lib/modules").glob("*/kernel/drivers/usb/gadget/legacy/g_serial.ko"))) != 1:

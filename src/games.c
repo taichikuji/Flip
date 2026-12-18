@@ -4,6 +4,7 @@
 #include "keypad.h"
 #include "screen.h"
 #include "launch-config.h"
+#include "cpu-clock-rates.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -52,6 +53,7 @@ struct games {
     bool refresh;
     char *resume;
     struct profile draft;
+    int draft_cpu; // -1: leave the shared core clock unchanged
     char packs[PACK_LIMIT][NAME_SIZE];
     const char *notice;
     char detail[128];
@@ -580,7 +582,31 @@ static struct profile get_profile(const char *key)
     return result;
 }
 
-struct save_profile { const char *key; struct profile value; };
+static int core_cpu_mhz(const char *core)
+{
+    char section[48], line[96];
+    snprintf(section, sizeof section, "core:%s", core);
+    FILE *f = read_file(PROFILES);
+    if (!f) return 0;
+    bool match = false;
+    int mhz = 0;
+    while (fgets(line, sizeof line, f)) {
+        char *p = config_trim(line), extra;
+        unsigned int value;
+        if (in_section(p)) match = section_matches(p, section);
+        else if (match && sscanf(p, "cpu_mhz = %u %c", &value, &extra) == 1)
+            mhz = flip_cpu_supported(value) ? (int)value : 0;
+    }
+    fclose(f);
+    return mhz;
+}
+
+struct save_profile {
+    const char *key;
+    struct profile value;
+    char core_section[48];
+    int cpu;
+};
 
 static bool emit_profile(FILE *out, const char *key, struct profile p)
 {
@@ -617,7 +643,8 @@ static bool write_profile(FILE *out, void *ctx)
                 if (relative(p) && strcasecmp(p, save->key) && parse_profile(value, &prior) &&
                     !emit_profile(out, p, prior)) { ok = false; break; }
             } else {
-                if (in_section(p)) skip = section_matches(p, save->key);
+                if (in_section(p)) skip = section_matches(p, save->key) ||
+                    (save->core_section[0] && section_matches(p, save->core_section));
                 if (!skip && fputs(line, out) == EOF) { ok = false; break; }
             }
         }
@@ -625,13 +652,17 @@ static bool write_profile(FILE *out, void *ctx)
         fclose(f);
         if (!ok) return false;
     }
-    return emit_profile(out, save->key, save->value);
+    return emit_profile(out, save->key, save->value) &&
+           (!save->core_section[0] || !save->cpu ||
+            fprintf(out, "\n[%s]\ncpu_mhz=%d\n", save->core_section, save->cpu) >= 0);
 }
 
-static bool save_profile(const char *key, struct profile p)
+static bool save_profile(const char *key, struct profile p, const char *core, int cpu)
 {
     if (!lock_data()) return false;
-    struct save_profile save = {key, p};
+    struct save_profile save = {.key = key, .value = p, .cpu = cpu};
+    if (core && *core && cpu >= 0)
+        snprintf(save.core_section, sizeof save.core_section, "core:%s", core);
     bool ok = (!mkdir(CONFIG, 0755) || errno == EEXIST) &&
               atomic_save(PROFILES, write_profile, &save);
     rmdir(USB_LOCK);
@@ -769,6 +800,14 @@ void games_show(struct games *g)
         snprintf(value, sizeof value, "DISPLAY: %s%s", g->draft.aspect < 0 ? "* " : "",
                  aspects[p.aspect < 0 ? 0 : p.aspect]);
         add_row(&v, value);
+        int mhz = g->draft_cpu < 0 ? core_cpu_mhz(p.core) : g->draft_cpu;
+        if (access(FLIP_CPU_CLOCK_RATE, R_OK))
+            snprintf(value, sizeof value, "CPU: UNAVAILABLE");
+        else if (mhz)
+            snprintf(value, sizeof value, "CPU: %d MHZ (CORE)", mhz);
+        else
+            snprintf(value, sizeof value, "CPU: SYSTEM DEFAULT (CORE)");
+        add_row(&v, value);
         add_row(&v, "SAVE OPTIONS");
         add_row(&v, "RESET TO DEFAULTS");
     } else {
@@ -805,8 +844,8 @@ static bool edit_key(struct games *g, int key, int sys)
 {
     const char *path = selected(g);
     if (key == KEY_LEFTCTRL) { g->editing = false; return true; }
-    if (key == KEY_UP) g->option = cycle(g->option, -1, 5);
-    if (key == KEY_DOWN) g->option = cycle(g->option, 1, 5);
+    if (key == KEY_UP) g->option = cycle(g->option, -1, 6);
+    if (key == KEY_DOWN) g->option = cycle(g->option, 1, 6);
     int step = key == KEY_LEFT ? -1 : key == KEY_RIGHT || key == KEY_LEFTALT ? 1 : 0;
     if (step && g->option == 0) {
         unsigned n = cores_for(g, sys, path, g->choices), at = 0;
@@ -815,6 +854,7 @@ static bool edit_key(struct games *g, int key, int sys)
         at = cycle(at, step, n + 1);
         strcpy(g->draft.core, at ? g->cores[g->choices[at - 1]].id : "");
         g->draft.bios[0] = 0;
+        g->draft_cpu = -1;
     }
     if (step && g->option == 1) {
         struct profile p = effective(g, sys, path, &g->draft, g->system_options);
@@ -828,9 +868,25 @@ static bool edit_key(struct games *g, int key, int sys)
     }
     if (step && g->option == 2)
         g->draft.aspect = (int)cycle(g->draft.aspect + 1, step, 4) - 1;
-    if (key == KEY_ENTER || (key == KEY_LEFTALT && g->option >= 3)) {
-        if (key == KEY_LEFTALT && g->option == 4) g->draft = inherited;
-        if (save_profile(path ? path : systems[sys].id, g->draft)) {
+    if (step && g->option == 3) {
+        struct profile p = effective(g, sys, path, &g->draft, g->system_options);
+        if (!access(FLIP_CPU_CLOCK_RATE, R_OK) && p.core[0]) {
+            int mhz = g->draft_cpu < 0 ? core_cpu_mhz(p.core) : g->draft_cpu;
+            unsigned n = sizeof flip_cpu_mhz / sizeof *flip_cpu_mhz, at = 0;
+            for (unsigned i = 0; i < n; ++i)
+                if ((int)flip_cpu_mhz[i] == mhz) at = i + 1;
+            at = cycle(at, step, n + 1);
+            g->draft_cpu = at ? (int)flip_cpu_mhz[at - 1] : 0;
+            g->notice = "APPLIES TO ALL GAMES USING THIS CORE";
+        } else g->notice = "CPU CONTROL UNAVAILABLE";
+    }
+    if (key == KEY_ENTER || (key == KEY_LEFTALT && g->option >= 4)) {
+        if (key == KEY_LEFTALT && g->option == 5) {
+            g->draft = inherited;
+            g->draft_cpu = -1; // Reset the ROM/system, never a shared core preference.
+        }
+        struct profile p = effective(g, sys, path, &g->draft, g->system_options);
+        if (save_profile(path ? path : systems[sys].id, g->draft, p.core, g->draft_cpu)) {
             g->editing = false;
             g->notice = "OPTIONS SAVED";
         } else g->notice = "CANNOT SAVE; TURN USB OFF";
@@ -886,6 +942,7 @@ bool games_key(struct games *g, int key)
             g->draft = get_profile(path ? path : systems[sys].id);
             g->system_options = !path;
             g->option = 0;
+            g->draft_cpu = -1;
             g->editing = true;
         }
     }
@@ -903,7 +960,10 @@ bool games_key(struct games *g, int key)
             return true;
         }
         char aspect[] = {(char)('0' + p.aspect), 0};
-        char *args[] = {FLIP_BIN "/flip-helper", "--game", (char *)path, p.core, p.bios, aspect, NULL};
+        char clock[12];
+        snprintf(clock, sizeof clock, "%d",
+                 access(FLIP_CPU_CLOCK_RATE, R_OK) ? 0 : core_cpu_mhz(p.core));
+        char *args[] = {FLIP_BIN "/flip-helper", "--game", (char *)path, p.core, p.bios, aspect, clock, NULL};
         screen_status("GAMES", "STARTING GAME...");
         screen_close();
         FLIP_EXEC_GAME(args[0], args);

@@ -2,6 +2,7 @@
 #include "keypad.h"
 #include "games.h"
 #include "app-profile.h"
+#include "cpu-clock-rates.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -183,7 +184,19 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
     return wait_app(pid, display, message, cap);
 }
 
-static int devices(struct app_profile *console_app, char *const game[], char *message, size_t cap)
+static bool set_cpu_clock(unsigned int mhz)
+{
+    int fd = open(FLIP_CPU_CLOCK_RATE, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    char value[12];
+    int size = snprintf(value, sizeof value, "%u\n", mhz);
+    ssize_t written = write(fd, value, size);
+    close(fd);
+    return written == size;
+}
+
+static int devices(struct app_profile *console_app, char *const game[], unsigned int mhz,
+                   char *message, size_t cap)
 {
     char keypad[64];
     const char *nodes[] = {"/dev/fb0", keypad, "/dev/tty0",
@@ -201,6 +214,7 @@ static int devices(struct app_profile *console_app, char *const game[], char *me
         return 1;
     }
     int result = 1, keyboard = -1;
+    bool clock_changed = false, clock_restore_failed = false;
     struct termios console;
     struct fb_var_screeninfo mode;
     int keys = keypad_open();
@@ -235,7 +249,18 @@ static int devices(struct app_profile *console_app, char *const game[], char *me
     // Don't hand the importer a privileged framebuffer descriptor.
     close(fb);
     fb = -1;
-    result = supervise(saved[0].st_rdev, console_app, game, message, cap);
+    if (mhz && !(clock_changed = set_cpu_clock(mhz))) {
+        snprintf(message, cap, "CPU SPEED COULD NOT BE SET");
+        goto done;
+    }
+    if (!interrupted)
+        result = supervise(saved[0].st_rdev, console_app, game, message, cap);
+    if (clock_changed && !set_cpu_clock(0)) {
+        fprintf(stderr, "Cannot restore CPU clock\n");
+        result = 1;
+        clock_restore_failed = true;
+        snprintf(message, cap, "CPU CLOCK NOT RESTORED; RESTART");
+    }
     ioctl(0, VT_ACTIVATE, 1);
     ioctl(0, KDSKBMODE, keyboard);
     tcsetattr(0, TCSAFLUSH, &console);
@@ -255,7 +280,7 @@ done:
         }
     }
     if (keys >= 0) close(keys);
-    if (game && result) {
+    if (game && result && !clock_restore_failed) {
         int error = open(GAME_ERROR, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
         struct stat st;
         if (error >= 0) {
@@ -282,11 +307,14 @@ int main(int argc, char **argv)
     struct app_profile profile;
     if (argc == 2 && !strncmp(argv[1], "--app=", 6)) {
         if (!app_profile_builtin(argv[1] + 6, &profile) || !profile.supervised) return 1;
-        return devices(&profile, NULL, NULL, 0);
+        return devices(&profile, NULL, 0, NULL, 0);
     }
-    bool game = argc == 6 && !strcmp(argv[1], "--game");
-    if (argc == 1 && fcntl(ARCHIVE, F_GETFD) >= 0) return devices(NULL, NULL, NULL, 0);
+    bool game = argc == 7 && !strcmp(argv[1], "--game");
+    if (argc == 1 && fcntl(ARCHIVE, F_GETFD) >= 0) return devices(NULL, NULL, 0, NULL, 0);
     if (!game) return 1;
+    unsigned int mhz;
+    char extra;
+    if (sscanf(argv[6], "%u%c", &mhz, &extra) != 1 || (mhz && !flip_cpu_supported(mhz))) return 1;
 
     // Check DATA after acquiring the same lock as USB mode changes.
     char message[128] = "GAME COULD NOT START OR STOPPED";
@@ -297,7 +325,7 @@ int main(int argc, char **argv)
             strcpy(message, "TURN USB FILE TRANSFER OFF");
         else if (access(FLIP_RUN "/flip-data.mounted", F_OK))
             strcpy(message, "DATA IS NOT MOUNTED");
-        else if (!devices(NULL, &argv[2], message, sizeof message))
+        else if (!devices(NULL, &argv[2], mhz, message, sizeof message))
             strcpy(message, "0");
         rmdir(USB_LOCK);
     }

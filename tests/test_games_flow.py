@@ -36,6 +36,8 @@ with tempfile.TemporaryDirectory() as work:
     (factory_apps / "explorer.conf").write_text("mode=system\ntarget=/etc/flip-explorer\n")
     (user_apps / "terminal.conf").write_text("arg=literal $(false)\n")
     profiles = data / "Config/Games.ini"
+    clock = tmp / "cpu-clock"
+    clock.write_text("0\n")
     (data / ".flip-games-v1").write_text(f"gb\t{name}\n")
     for core in ("gearboy", "gambatte"):
         (tmp / f"{core}_libretro.so").symlink_to(root / f"usr/lib/libretro/{core}_libretro.so")
@@ -57,7 +59,7 @@ with tempfile.TemporaryDirectory() as work:
             compiler += [f"-I{headers}"]
             flags = [str(root / "usr/lib/flip-miyoo/libz.so.1") if x == "-lz" else x for x in flags]
         defines = ["-D_GNU_SOURCE", "-Wall", "-Wextra", "-Werror", f"-I{src}",
-                   f'-DFLIP_RUN="{tmp}"', f'-DFLIP_LIBRETRO="{tmp}"', f'-DFLIP_BIN="{bin_dir}"',
+                   f'-DFLIP_RUN="{tmp}"', f'-DFLIP_CPU_CLOCK_RATE="{clock}"', f'-DFLIP_LIBRETRO="{tmp}"', f'-DFLIP_BIN="{bin_dir}"',
                    f'-DFLIP_FACTORY_APPS="{factory_apps}"', f'-DFLIP_USER_APPS="{user_apps}"']
         if not arm:
             sp.run([*compiler, *defines, *files, *flags, "-o", elf], check=True)
@@ -114,6 +116,7 @@ else
     test "$(readlink "/proc/$PPID/exe")" = "{bin_dir}/flip-helper"
 fi
 printf '%s\n' "$PPID" > "{tmp}/helper-pid"
+head -n 1 "{clock}" > "{tmp}/clock-in-game"
 if [ -e "{tmp}/crash" ]; then kill -SEGV $$; fi
 exec 8</dev/zero
 export SDL_VIDEODRIVER=dummy ALSA_CONFIG_PATH="{tests}/alsa-null.conf"
@@ -134,6 +137,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
         assert len(game_frames) >= 2 and expected in game_frames[1], (
             stdout, stderr, (tmp / "log").read_text() if (tmp / "log").exists() else "")
         assert not (tmp / "flip-usb.lock").exists()
+        assert clock.read_text().splitlines()[0] == "0"
         pids = (tmp / "opens").read_text().splitlines()
         assert pids == [str(run.pid), str(run.pid)], (pids, stdout, stderr)
         if (tmp / "helper-pid").exists():
@@ -145,12 +149,13 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     launch("Game Boy: Probe (1) (-)")
     assert "gambatte_libretro.so" in (tmp / "log").read_text()
     assert (home / "states/.cores/gambatte" / name / "Probe (1).state.auto").stat().st_size
-    profiles.write_text(f"[{name}]\ncore=gearboy\n")
+    profiles.write_text(f"[{name}]\ncore=gearboy\n[core:gearboy]\ncpu_mhz=720\n")
     launch("Game Boy: Probe (1) (-)")
+    assert (tmp / "clock-in-game").read_text().strip() == "720"
     config = home / "retroarch.cfg"
     config.write_text(config.read_text().replace('savestate_auto_load = "false"', 'savestate_auto_load = "true"'))
     before = config.read_bytes()
-    profiles.write_text(f"[{name}]\ncore=gearboy\naspect=fill\n")
+    profiles.write_text(f"[{name}]\ncore=gearboy\naspect=fill\n[core:gearboy]\ncpu_mhz=720\n")
     launch("Game Boy: Probe (1) (-)")
     assert config.read_bytes() == before
     assert "Auto-loading save state" in (tmp / "log").read_text()
@@ -159,6 +164,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     assert (home / "states" / name / "Probe (1).state.auto").stat().st_size
     (tmp / "crash").touch()
     launch("RETROARCH STOPPED: SIGNAL 11")
+    assert (tmp / "clock-in-game").read_text().strip() == "720"
     (tmp / "crash").unlink()
     (tmp / "gearboy_libretro.so").unlink()
     launch("gearboy core missing")

@@ -3,6 +3,12 @@
 # init resets terminal flags on tty1; gamepad keys must not echo.
 stty -echo 2>/dev/null || true
 
+# Recover an outstanding clock lease if the supervisor itself died.
+clock=/sys/kernel/flip_cpu_clock/rate
+if [ -w "$clock" ]; then
+    printf '0\n' > "$clock" || echo "CPU clock could not be restored; restart." >&2
+fi
+
 # BusyBox respawns this entry if either UI exits. Claim one launch per boot,
 # only after PID 1 has mounted /run as tmpfs. Recovery never loops the launcher.
 if [ -x /bin/flip-launcher ] && (set -C; : > /run/flip-launcher-attempted) 2>/dev/null; then

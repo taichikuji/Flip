@@ -262,3 +262,49 @@ done
 
 4. Play, pause, seek and blank/wake Music. Repeat the [MTP round trip](USB.md)
    with hash verification, then check shutdown after success and BIOS failure.
+
+## CPU frequency by core (original V90 family)
+
+In **Games**, highlight any game or system and press **X**. Choose the
+core, then **CPU**, and press **Start** to save. The MHz setting follows
+the selected core, not the ROM or console: choosing 720 MHz for gpSP
+also affects any other game that uses gpSP. Use **SYSTEM DEFAULT (CORE)**
+to leave the system clock alone. Resetting the game options does not
+reset the shared core clock.
+
+`DATA/Config/Games.ini` stores the optional override separately:
+
+```ini
+[core:gpsp]
+cpu_mhz=720
+```
+
+All **70** GMenu2X core links in MiyooCFW 2.0.0 Beta 2 MUSL leave the
+link clock unspecified (including gpSP, mGBA and PCSX ReARMed). They
+inherit the launcher default of **720 MHz**, not different per-core
+values. See the [launcher default][miyoo-freq]. Flip offers that setting
+as an experimental opt-in, not as a global or preselected overclock. Its
+other choices are 528, 600, 648, 672 and 696 MHz. The community NxHope
+image asks for 702 MHz for GBA and PS1; that menu value is not a measured
+clock and is not an exact rate exposed by this PLL. A firmware default is
+not proof that a given handheld is stable at that speed.
+
+The root helper applies the override before launching the unprivileged
+emulator, then restores the previous clock after exit, startup failure
+or a game crash. The recovery launcher also attempts restoration if
+the helper itself died. A small module uses Linux's
+[Common Clock Framework][linux-ccf] and lets the Suniv CCU perform the
+oscillator bypass and PLL relock. It does not change board voltage,
+the boot clock, or expose `/dev/mem` to programs. Without the module
+(for example, in the VM), **CPU: UNAVAILABLE** is expected and games
+use the system clock without erasing any saved core setting. If a
+supported board rejects an explicit request, return the core to
+**SYSTEM DEFAULT (CORE)** to play without an override.
+
+Measure the real clock, stability, battery and audio on a V90 before
+recommending 720 MHz as a default. Simulated tests check profile
+selection and restoration logic, not the physical PLL or FPS.
+
+[miyoo-freq]: https://github.com/MiyooCFW/gmenu2x/blob/bb3d31600bcac91ee1ec19c10faba4f621ed3f38/src/platform/miyoo.h
+
+[linux-ccf]: https://docs.kernel.org/driver-api/clk.html
