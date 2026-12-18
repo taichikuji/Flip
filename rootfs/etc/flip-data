@@ -6,7 +6,8 @@ sys=/sys/class/block/mmcblk0p4
 target=/run/flip-data
 
 if [ "${1:-}" = stop ]; then
-    [ ! -f /run/flip-data.mounted ] || umount "$target"
+    [ ! -f /run/flip-data.mounted ] ||
+        { umount "$target" && rm -f /run/flip-data.mounted; }
     exit $?
 fi
 
@@ -50,7 +51,8 @@ case " $cmdline " in
 esac
 report "probe start"
 plan=$(/bin/flip-storage probe) || {
-    report "not set up: unexpected layout or less than 64 MiB free"
+    report "DATA setup refused: nonblank header, unexpected layout, or less than 64 MiB free"
+    : > /run/flip-data.refused
     exit 0
 }
 set -- $plan
@@ -166,7 +168,8 @@ if [ "$1" != ready ]; then
 else
     # The next boot can mount directly without formatting or syncing the disk.
     [ -d "$target/Music" ] && [ -d "$target/ROMs" ] && [ -d "$target/BIOS" ] && [ -d "$target/Apps" ] ||
-        mkdir -p "$target/Music" "$target/ROMs" "$target/BIOS" "$target/Apps"
+        mkdir -p "$target/Music" "$target/ROMs" "$target/BIOS" "$target/Apps" ||
+        report "could not repair default folders; existing files left untouched"
 fi
 
 if "$cycle_after_setup"; then

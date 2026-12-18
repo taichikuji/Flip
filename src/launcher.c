@@ -73,7 +73,8 @@ static void draw(unsigned selected, bool opened, int charge, bool charging, bool
         printf("page %s %s\n", names[selected], opened ? "open" : "focus");
         return;
     }
-    screen_launcher(selected, opened, charge, charging);
+    screen_launcher(selected, opened, charge, charging,
+                    access(FLIP_RUN "/flip-data.refused", F_OK) == 0);
 }
 
 struct apps_page {

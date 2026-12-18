@@ -15,18 +15,22 @@ static struct kobject *clock_dir;
 static unsigned long saved_hz;
 static DEFINE_MUTEX(clock_lock);
 
-static int change_rate(unsigned long hz)
+static int validate_rate(unsigned long hz)
 {
-	int ret;
-
 	/* Touch only the CPU PLL. The Suniv CCU bypasses and restores
 	 * the CPU mux while the PLL re-locks. Never change its parent here.
 	 */
 	if (!clk_is_match(clk_get_parent(cpu), cpu_pll))
 		return -ENODEV;
-	if (clk_round_rate(cpu_pll, hz) != hz)
-		return -EINVAL;
-	ret = clk_set_rate(cpu_pll, hz);
+	return clk_round_rate(cpu_pll, hz) == hz ? 0 : -EINVAL;
+}
+
+static int change_rate(unsigned long hz)
+{
+	int ret = validate_rate(hz);
+
+	if (!ret)
+		ret = clk_set_rate(cpu_pll, hz);
 	return ret ?: (clk_get_rate(cpu) == hz ? 0 : -EIO);
 }
 
@@ -54,13 +58,14 @@ static ssize_t rate_store(struct kobject *kobj, struct kobj_attribute *attr,
 		ret = -EBUSY;
 	} else {
 		/* Do not change a clock whose original value cannot be restored. */
-		unsigned long initial = clk_get_rate(cpu);
+		unsigned long initial = clk_get_rate(cpu), target = mhz * 1000000UL;
 
-		if (!initial || clk_round_rate(cpu_pll, initial) != initial) {
-			ret = -EINVAL;
-		} else {
+		ret = initial ? validate_rate(initial) : -EINVAL;
+		if (!ret)
+			ret = validate_rate(target);
+		if (!ret) {
 			saved_hz = initial;
-			ret = change_rate(mhz * 1000000UL);
+			ret = change_rate(target);
 			if (ret && !change_rate(initial))
 				saved_hz = 0;
 		}

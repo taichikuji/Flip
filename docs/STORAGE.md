@@ -43,6 +43,46 @@ The installer requires a recognized Flip partition table and at least 64 MiB
 of unallocated space after swap. It refuses to modify unexpected layouts. The reserved
 partition type distinguishes in-progress setup from a finalized volume;
 after an interruption, a recognizable volume is mounted without formatting,
-while ambiguous data is left untouched. If the data volume is missing, read
-FLIPBOOT.TXT before reflashing. Nothing here changes the working A-to-C
+while ambiguous data is left untouched. Before preparing or formatting an
+empty entry, Flip verifies the first 4 KiB of the proposed DATA partition
+(including the usual FAT32 backup boot sector) are zero. This is a guard
+against stale headers, not a scan of all unallocated space. On a reused
+card it can deliberately stop setup. If DATA is missing, check FLIPBOOT.TXT
+and preserve or back up any existing data before erasing the card. Nothing here changes the working A-to-C
 serial path or enables low-battery shutdown.
+
+## Reusing a microSD card
+
+A normal flash overwrites only the image length. A quick format or a reflash
+does not guarantee that the first 4 KiB beyond the image are zero. With no
+DATA entry, Flip checks these bytes before creating a partition. This covers
+the usual FAT32 backup boot sector and also refuses unrecognized bytes. A
+refusal leaves the area intact, shows **DATA NOT MOUNTED** on Home and records
+the refusal in `FLIPBOOT.TXT`.
+
+Use a fresh card, or **back up the entire old card first**. For a deliberate
+clean install to a backed-up card, append 4 KiB of zeros to a **copy of the
+uncompressed, unmodified Flip image** before flashing. This makes the flash
+overwrite those bytes too. This is not a migration or recovery procedure:
+it can destroy the old DATA volume's primary and backup boot sectors.
+Do not use it to recover missing files, or on an image of an installed card.
+
+In a terminal on Linux or macOS, with the original `.img` in the current
+directory (adjust the input name to match):
+
+```sh
+img=Flip-v90-dev.img
+out=Flip-v90-clean-install.img
+# Accept only the standard 128 MiB or 320 MiB SYSTEM image lengths.
+test ! -e "$out" && case "$(wc -c < "$img" | tr -d '[:space:]')" in
+    412090368|613416960)
+        (set -C; cat "$img" > "$out" && dd if=/dev/zero bs=4096 count=1 >> "$out")
+        ;;
+    *) echo "Unexpected image size; nothing written." >&2; false ;;
+esac
+```
+
+Flash the resulting file to the backed-up card, selecting the correct target.
+For the standard images, the added bytes start at LBA 804864 (128 MiB SYSTEM)
+or LBA 1198080 (320 MiB SYSTEM), with 512-byte sectors. Partition entries,
+including the start of DATA, do not move.

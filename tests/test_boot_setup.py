@@ -11,7 +11,7 @@ with tempfile.TemporaryDirectory() as temp:
     for name in ("tty", "disk"):
         (root / name).touch()
     (root / "cmdline").write_text("quiet root=/dev/mmcblk0p2 ro\n")
-    (root / "start").write_text("280576\n")
+    (root / "start").write_text("804864\n")
     (root / "size").write_text("262144\n")
 
     def executable(name, body):
@@ -39,15 +39,16 @@ case "$1" in
   probe)
     grep -qx 'FLIPDATA: probe start' log-lines || exit 1
     if [ "$MODE" = invalid ]; then exit 1; fi
-    if [ -f formatted ]; then echo "formatted 280576 262144";
-    elif [ -f staged ]; then echo "blank 280576 262144";
-    else echo "$MODE 280576 262144"; fi ;;
+    if [ -f formatted ]; then echo "formatted 804864 262144";
+    elif [ -f staged ]; then echo "blank 804864 262144";
+    else echo "$MODE 804864 262144"; fi ;;
   prepare) echo prepare >> actions; touch staged; echo reboot ;;
   activate) echo activate >> actions; test "${ONLINE:-1}" = 1 ;;
   finish) echo finish >> actions ;;
 esac
 '''),
         "/run/flip-data.mounted": root / "mounted",
+        "/run/flip-data.refused": root / "refused",
         "/etc/flip-profiles": ROOT / "rootfs/etc/flip-profiles",
         "/bin/reboot": executable("reboot", 'echo unexpected-reboot >> actions\n'),
         "/sbin/mkfs.fat": executable("mkfs", '[ "$*" = "-F 32 -n DATA $PWD/disk" ] || exit 1; echo mkfs >> actions; [ "$FAIL_FORMAT" != 1 ] && touch formatted\n'),
@@ -78,6 +79,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
         (root / "formatted").unlink(missing_ok=True)
         (root / "staged").unlink(missing_ok=True)
         (root / "mounted").unlink(missing_ok=True)
+        (root / "refused").unlink(missing_ok=True)
         (root / "unmount-retried").unlink(missing_ok=True)
         (root / "size").write_text("262144\n" if valid_geometry else "1\n")
         result = subprocess.run(["sh", "-eu", "-c", script], cwd=root,
@@ -127,6 +129,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     }.items():
         result, events = run(mode)
         assert result.returncode == 0 and events == expected, (mode, events, result.stderr)
+        assert (root / "refused").exists() == (mode == "invalid")
         if mode == "ready":
             assert (root / "log-lines").read_text().splitlines() == [
                 "FLIPDATA: probe start", "FLIPDATA: probe ready"]
@@ -148,6 +151,25 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     result, events = run("ready")
     assert result.returncode == 0 and events == ["mount"] and book.read_text() == "Keep my book"
     print("PASS: ready boot repairs default folders without creating or removing Books")
+
+    (data / "BIOS").rmdir()
+    (data / "BIOS").write_text("do not replace")
+    result, events = run("ready")
+    assert result.returncode == 0 and events == ["mount"] and (root / "mounted").is_file()
+    assert (data / "BIOS").read_text() == "do not replace"
+    assert "could not repair default folders" in (root / "log-lines").read_text()
+    stop = ["sh", "-eu", "-c", script, "flip-data", "stop"]
+    result = subprocess.run(stop, cwd=root, env={"FAIL_UNMOUNT": "1"},
+                            check=False, capture_output=True)
+    assert result.returncode != 0 and (root / "mounted").is_file()
+    for _ in range(2):
+        result = subprocess.run(stop, cwd=root, env={"FAIL_UNMOUNT": "0"},
+                                check=False, capture_output=True)
+        assert result.returncode == 0, result.stderr
+    assert (root / "actions").read_text().splitlines() == ["mount", "unmount", "unmount"]
+    assert not (root / "mounted").exists()
+    print("PASS: conflicting DATA name is logged and repeat stop is harmless")
+    (data / "BIOS").unlink()
 
     marker.unlink()
     result, events = run("new", online=False, render=False)

@@ -12,7 +12,7 @@ bool screen_menu(unsigned selected, bool confirming, bool proceed);
 bool screen_usb(unsigned selected, const char *status);
 bool screen_display(int percent);
 bool screen_sound(int level, const char *status);
-bool screen_launcher(unsigned selected, bool opened, int charge, bool charging);
+bool screen_launcher(unsigned selected, bool opened, int charge, bool charging, bool data_refused);
 int screen_light(bool maximum);
 bool screen_set_light(int level);
 struct app_entry;

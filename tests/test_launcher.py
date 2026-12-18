@@ -78,6 +78,15 @@ def check_launch(directory):
     subprocess.run([*BIN, "--frame", "home", str(frame)], check=True)
     pixels = frame.read_bytes()
     print("PASS: icons use exactly two colors in each tile")
+    normal = pixels
+    subprocess.run([*BIN, "--frame", "home-data-refused", str(frame)], check=True)
+    pixels = frame.read_bytes()
+    top = len(header) + 200 * 320 * 3
+    bottom = len(header) + 207 * 320 * 3
+    assert pixels[:top] == normal[:top] and pixels[bottom:] == normal[bottom:]
+    assert pixels[top:bottom] != normal[top:bottom]
+    print("PASS: DATA refusal is visible on Home without crowding controls")
+    pixels = normal
     assert pixel(20, 90) == bytes.fromhex("d9ec86")
     assert pixel(130, 90) == bytes.fromhex("485b50")
     for i in range(5):

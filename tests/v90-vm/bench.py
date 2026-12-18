@@ -15,6 +15,7 @@ import shutil
 import statistics
 import struct
 import subprocess as sp
+import sys
 import tempfile
 import time
 import zipfile
@@ -116,7 +117,8 @@ def metrics(report, wall, frames_requested):
             frame_ts = [int(x["guest_monotonic_ns"]) for x in csv.DictReader(
                 line for line in f if line.endswith("\n"))
                 if (x.get("guest_monotonic_ns") or "").isdigit()]
-    intervals = [(b-a)/1e6 for a, b in zip(frame_ts, frame_ts[1:]) if b >= a]
+    intervals = [(b-a)/1e6 for a, b in zip(frame_ts, frame_ts[1:]) if b > a]
+    trace_valid = bool(intervals) and len(intervals) == len(frame_ts) - 1
     def percentile(fraction):
         return sorted(intervals)[math.ceil(len(intervals) * fraction) - 1] if intervals else None
     def mem(label, func):
@@ -134,13 +136,15 @@ def metrics(report, wall, frames_requested):
     period = re.search(r"Period: \d+ periods per buffer \((\d+) frames, (\d+) bytes\)", log)
     block_align = int(period[2]) // int(period[1]) if period and int(period[1]) else None
     return dict(exit_status=int(state[1]), requested_frames=frames_requested, sdl_presentations=len(frame_ts),
-                mem_total_kib=baseline("MemTotal"), idle_mem_available_kib=baseline("MemAvailable"),
+                sdl_trace_valid=trace_valid, mem_total_kib=baseline("MemTotal"), idle_mem_available_kib=baseline("MemAvailable"),
                 idle_slab_kib=baseline("Slab"),
                 guest_run_seconds=round(duration, 3), host_run_seconds=round(wall, 3),
                 presentations_per_guest_second=round(1000/statistics.mean(intervals), 2)
-                    if intervals and statistics.mean(intervals) else None,
-                presentation_p50_ms=percentile(.5), presentation_p95_ms=percentile(.95),
-                presentation_p99_ms=percentile(.99), presentation_max_ms=max(intervals, default=None),
+                    if trace_valid else None,
+                presentation_p50_ms=percentile(.5) if trace_valid else None,
+                presentation_p95_ms=percentile(.95) if trace_valid else None,
+                presentation_p99_ms=percentile(.99) if trace_valid else None,
+                presentation_max_ms=max(intervals) if trace_valid else None,
                 min_mem_available_kib=mem("MemAvailable", min),
                 peak_process_rss_kib=mem("VmHWM:", max), peak_anon_kib=mem("RssAnon:", max),
                 swap_in_pages=counter("pswpin"), swap_out_pages=counter("pswpout"),
@@ -163,10 +167,11 @@ def main():
     parser.add_argument("--frames", type=int, default=600)
     parser.add_argument("--bios-dir", type=Path)
     parser.add_argument("--keys", type=Path, help="start-frame end-frame SDL-keycode, one range per line")
-    parser.add_argument("--audio", action="store_true", help="capture PCM; off for pure memory comparisons")
+    parser.add_argument("--audio", action="store_true",
+                        help="capture PCM to the FAT payload; omit for timing and memory runs")
     parser.add_argument("--no-auto-state", action="store_true", help="test without serializing an automatic state on exit")
-    parser.add_argument("--swap-mib", choices=[0, 32, 64, 128, 256], type=int, default=0,
-                        help="swap backed only by a new disposable VM disk")
+    parser.add_argument("--swap-mib", choices=[0, 32, 64, 128, 256], type=int, default=256,
+                        help="swap on a new disposable VM disk (default: 256 MiB, like Flip)")
     parser.add_argument("--qemu", default="qemu-system-arm")
     parser.add_argument("--qemu-data", type=Path, help="optional QEMU device data directory")
     parser.add_argument("--timeout", type=int, default=150)
@@ -251,14 +256,17 @@ def main():
                                    for p in sorted(a.bios_dir.rglob("*")) if p.is_file()} if a.bios_dir else {},
                       keys_sha256=sha(a.keys) if a.keys else None, trace_sha256=sha(a.trace),
                       kernel_sha256=sha(a.kernel / "zImage"), swap_configured_mib=a.swap_mib,
-                      auto_state_at_exit=not a.no_auto_state,
+                      audio_capture_enabled=a.audio, auto_state_at_exit=not a.no_auto_state,
                       qemu=sp.check_output([a.qemu, "--version"], text=True).splitlines()[0])
         if a.core_override:
             result["core_override_sha256"] = sha(a.core_override)
         output = json.dumps(result, indent=2) + "\n"
         (report / "report.json").write_text(output)
         print(output, end="")
-        return 0 if result["exit_status"] == 0 else 1
+        if not result["sdl_trace_valid"]:
+            print("Invalid benchmark: expected at least two strictly increasing SDL presentation timestamps.",
+                  file=sys.stderr)
+        return 0 if result["exit_status"] == 0 and result["sdl_trace_valid"] else 1
 
 
 if __name__ == "__main__":

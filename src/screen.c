@@ -393,7 +393,7 @@ static void battery_icon(int bars, bool charging)
     }
 }
 
-static void render_launcher(unsigned selected, bool opened, int charge, bool charging)
+static void render_launcher(unsigned selected, bool opened, int charge, bool charging, bool data_refused)
 {
     static const char *const labels[] = {"SETTINGS", "APPS", "GAMES"};
     if (opened)
@@ -427,6 +427,8 @@ static void render_launcher(unsigned selected, bool opened, int charge, bool cha
         }
         const char *label = labels[selected];
         text((WIDTH - strlen(label) * 12) / 2, 170, label, 2, CITRUS);
+        if (data_refused)
+            text(52, 200, "DATA NOT MOUNTED. CHECK FLIPBOOT.TXT", 1, CITRUS);
     } else {
         const char *line = selected == HOME_GAMES ? "GB AND GBC" : "NO APPS INSTALLED";
         text((WIDTH - strlen(line) * 12) / 2, 116, line, 2, WHITE);
@@ -442,11 +444,11 @@ static void render_launcher(unsigned selected, bool opened, int charge, bool cha
     }
 }
 
-bool screen_launcher(unsigned selected, bool opened, int charge, bool charging)
+bool screen_launcher(unsigned selected, bool opened, int charge, bool charging, bool data_refused)
 {
     if (!fb)
         return false;
-    render_launcher(selected, opened, charge, charging);
+    render_launcher(selected, opened, charge, charging, data_refused);
     return present();
 }
 
@@ -1116,17 +1118,19 @@ int screen_preview(const char *state, const char *path)
     else if (!strcmp(state, "usb"))
         render_usb(0, "SERIAL TRUSTED HOST ONLY");
     else if (!strcmp(state, "home"))
-        render_launcher(0, false, 4, false);
+        render_launcher(0, false, 4, false, false);
+    else if (!strcmp(state, "home-data-refused"))
+        render_launcher(0, false, 4, false, true);
     else if (!strcmp(state, "home-empty"))
-        render_launcher(0, false, 0, false);
+        render_launcher(0, false, 0, false, false);
     else if (!strcmp(state, "home-unknown"))
-        render_launcher(0, false, -1, false);
+        render_launcher(0, false, -1, false, false);
     else if (!strcmp(state, "home-charging"))
-        render_launcher(0, false, 4, true);
+        render_launcher(0, false, 4, true, false);
     else if (!strcmp(state, "home-apps"))
-        render_launcher(1, false, 4, false);
+        render_launcher(1, false, 4, false, false);
     else if (!strcmp(state, "home-games"))
-        render_launcher(2, false, 4, false);
+        render_launcher(2, false, 4, false, false);
     else if (!strcmp(state, "sound"))
         render_sound(SOUND_DEFAULT, "USE WHEEL FOR EVERYDAY VOLUME");
     else if (!strcmp(state, "display"))
@@ -1153,7 +1157,7 @@ int screen_preview(const char *state, const char *path)
                     "Hello from an app folder!");
     }
     else if (!strcmp(state, "games-empty"))
-        render_launcher(HOME_GAMES, true, 4, false);
+        render_launcher(HOME_GAMES, true, 4, false, false);
     else if (!strncmp(state, "welcome-", 8) && strlen(state) == 9 &&
              state[8] >= '1' && state[8] - '1' < WELCOME_PAGES)
         render_welcome((unsigned)(state[8] - '1'));
@@ -1165,7 +1169,7 @@ int screen_preview(const char *state, const char *path)
         render_theme((unsigned)theme_find(state + 6), 0, false);
     else if (!strncmp(state, "home-", 5) && theme_find(state + 5) >= 0) {
         screen_set_theme((unsigned)theme_find(state + 5));
-        render_launcher(0, false, 4, false);
+        render_launcher(0, false, 4, false, false);
     }
     else if (!strcmp(state, "setup-finalize"))
         render_setup(SETUP_FORMAT_BEFORE);

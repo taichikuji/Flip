@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as work:
                 if source.stem in ("homebrew", "launcher", "games"):
                     aliases = [f"-D{fn}=__wrap_{fn}" for fn in wrapped if fn != "stat"]
                 if source.stem == "games_helper_devices":
-                    aliases = ["-D__real_open=open", "-DFLIP_ARM_TEST"]
+                    aliases = ["-D__real_open=open", "-D__real_write=write", "-DFLIP_ARM_TEST"]
                 sp.run([*compiler, *defines, *aliases, *[f for f in flags if f.startswith("-D")], "-c", source, "-o", obj], check=True)
                 objects.append(obj)
             libs = [f for f in flags if not f.startswith(("-Wl,", "-D"))]
@@ -92,11 +92,33 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
           [f'-DGAME_SCRIPT="{tmp}/runner"', "-lz",
            "-Wl," + ",".join("--wrap=" + f for f in (
                "getuid", "getgid", "setuid", "setgid", "setgroups", "tcgetattr", "tcsetattr",
-               "ioctl", "mount", "umount2", "chmod", "chown", "open", "stat"))])
+               "ioctl", "mount", "umount2", "chmod", "chown", "open", "stat", "write"))])
 
     helper = bin_dir / "flip-helper"
+    clock.write_text("720\n")
     console = sp.run([helper, "--app=terminal"], text=True, capture_output=True, timeout=15)
     assert console.returncode == 0 and console.stdout == "literal $(false)\n", console
+    assert clock.read_text() == "0\n", "Terminal inherited a game clock"
+    clock.write_text("720\n")
+    blocked = sp.run([helper, "--app=terminal"], text=True, capture_output=True, timeout=15,
+                     env={**os.environ, "CLOCK_FAULT": "stale-lease"})
+    assert blocked.returncode == 1 and not blocked.stdout and "RESTART" in blocked.stderr, blocked
+    assert clock.read_text() == "720\n"
+    lock = tmp / "flip-usb.lock"
+    lock.mkdir()
+    blocked = sp.run([helper, "--app=terminal"], text=True, capture_output=True, timeout=15)
+    assert blocked.returncode == 1 and not blocked.stdout and clock.read_text() == "720\n", blocked
+    lock.rmdir()
+    # Exercise the IPK helper's real descriptor entry point too. A malformed
+    # package must never get as far as the importer with a stale lease.
+    archive = tmp / "invalid.ipk"
+    archive.write_bytes(b"not an IPK")
+    invoke_ipk = ["sh", "-c", 'exec 3<"$1"; shift; exec "$@"', "sh", archive, helper]
+    blocked = sp.run(invoke_ipk, text=True, capture_output=True, timeout=15,
+                     env={**os.environ, "CLOCK_FAULT": "stale-lease"})
+    assert blocked.returncode == 1 and "RESTART" in blocked.stderr and clock.read_text() == "720\n", blocked
+    invalid = sp.run(invoke_ipk, text=True, capture_output=True, timeout=15)
+    assert invalid.returncode != 0 and clock.read_text() == "0\n", invalid
     forbidden = sp.run([helper, "--app=explorer"], timeout=15)
     assert forbidden.returncode == 1
     print("PASS: helper uses the SYSTEM target and passes user arguments literally without gaining privileges")
@@ -124,12 +146,12 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     -E LD_PRELOAD={tmp}/keys.so "{root}/bin/retroarch" -v "$@" >"{tmp}/log" 2>&1
 ''')
 
-    def launch(expected):
+    def launch(expected, *, fault="", clock_after="0"):
         (tmp / "opens").unlink(missing_ok=True)
         (tmp / "helper-pid").unlink(missing_ok=True)
         # Resume without a needless scan: then actually launch the cached game.
         run = sp.Popen([bin_dir / "flip-launcher", "--resume-game", name, "0"],
-                       cwd=tmp, env=dict(os.environ, FIRST_KEYS="A", RETURN_KEYS="BBL"),
+                       cwd=tmp, env=dict(os.environ, FIRST_KEYS="A", RETURN_KEYS="BBL", CLOCK_FAULT=fault),
                        text=True, stdout=sp.PIPE, stderr=sp.PIPE)
         stdout, stderr = run.communicate(timeout=40)
         assert run.returncode == 1 and stdout.endswith("tile 2\ntile 1\n"), (stdout, stderr)
@@ -137,7 +159,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
         assert len(game_frames) >= 2 and expected in game_frames[1], (
             stdout, stderr, (tmp / "log").read_text() if (tmp / "log").exists() else "")
         assert not (tmp / "flip-usb.lock").exists()
-        assert clock.read_text().splitlines()[0] == "0"
+        assert clock.read_text().splitlines()[0] == clock_after
         pids = (tmp / "opens").read_text().splitlines()
         assert pids == [str(run.pid), str(run.pid)], (pids, stdout, stderr)
         if (tmp / "helper-pid").exists():
@@ -146,12 +168,22 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
             log = (tmp / "log").read_text()
             assert "Content ran for" in log and "Initialized PLAYBACK" in log, log
 
+    clock.write_text("720\n")
     launch("Game Boy: Probe (1) (-)")
+    assert (tmp / "clock-in-game").read_text().strip() == "0"
     assert "gambatte_libretro.so" in (tmp / "log").read_text()
     assert (home / "states/.cores/gambatte" / name / "Probe (1).state.auto").stat().st_size
     profiles.write_text(f"[{name}]\ncore=gearboy\n[core:gearboy]\ncpu_mhz=720\n")
     launch("Game Boy: Probe (1) (-)")
     assert (tmp / "clock-in-game").read_text().strip() == "720"
+    launch("CPU SPEED COULD NOT BE SET", fault="partial-set")
+    assert not (tmp / "helper-pid").exists()
+    clock.write_text("720\n")
+    launch("CPU CLOCK NOT RESTORED; RESTART", fault="stale-lease", clock_after="720")
+    assert not (tmp / "helper-pid").exists()
+    launch("Game Boy: Probe (1) (-)", fault="restore-once")
+    assert (tmp / "clock-in-game").read_text().strip() == "720"
+    print("PASS: failed boost rollback, stale clock lease rejection, and transient restore retry")
     config = home / "retroarch.cfg"
     config.write_text(config.read_text().replace('savestate_auto_load = "false"', 'savestate_auto_load = "true"'))
     before = config.read_bytes()

@@ -16,13 +16,13 @@
 #define FLIP_SYSTEM_MIB 128
 #endif
 
-enum { SECTOR = 512, TABLE = 446, BOOT_LEN = 16384, ROOT_START = 18432,
+enum { SECTOR = 512, HEADER = 4096, TABLE = 446, BOOT_LEN = 16384, ROOT_START = 18432,
        ROOT_LEN = FLIP_SYSTEM_MIB * 2048, SWAP_START = ROOT_START + ROOT_LEN,
        SWAP_LEN = 256 * 2048, DATA_START = SWAP_START + SWAP_LEN,
        MIN_DATA = 131072, PENDING = 0xda, FAT32_LBA = 0x0c };
 // Coupled to build.py’s MBR signature; a previous Flip release is not a blank installer.
 static const char marker[] = "FLPA";
-static const unsigned char blank[SECTOR];
+static const unsigned char blank[HEADER];
 
 static uint32_t get32(const unsigned char *p)
 {
@@ -65,21 +65,30 @@ static bool save_sector(int fd, const unsigned char *s, off_t off)
     return pwrite(fd, s, SECTOR, off) == SECTOR && fsync(fd) == 0;
 }
 
-static bool read_fat(int fd, const char *path, bool fixture,
-                     unsigned char *fat, off_t off)
+static bool flip_swap(const unsigned char *header)
 {
-    if (fixture)
-        return pread(fd, fat, SECTOR, off) == SECTOR;
+    static const char label[16] = "FLIPSWAP";
+    // Match the page produced by mkswap --pagesize 4096 --uuid clear.
+    return !memcmp(header + HEADER - 10, "SWAPSPACE2", 10) &&
+           get32(header + 1024) == 1 &&
+           get32(header + 1028) == SWAP_LEN * SECTOR / HEADER - 1 &&
+           get32(header + 1032) == 0 &&
+           !memcmp(header + 1036, blank, 16) &&
+           !memcmp(header + 1052, label, sizeof label);
+}
 
-    // mkfs writes via P4. A buffered read of the parent disk can still see
-    // the zero sector cached before formatting, even after sync.
+static bool read_data_header(int fd, const char *path, bool fixture,
+                             unsigned char *header)
+{
+    const off_t off = (off_t)DATA_START * SECTOR;
+    if (fixture)
+        return pread(fd, header, HEADER, off) == HEADER;
+
+    // mkfs writes via P4. Bypass the parent disk's stale page cache.
     int direct = open(path, O_RDONLY | O_NOFOLLOW | O_DIRECT);
     if (direct < 0)
         return false;
-    _Alignas(4096) unsigned char sector[SECTOR];
-    bool ok = pread(direct, sector, SECTOR, off) == SECTOR;
-    if (ok)
-        memcpy(fat, sector, SECTOR);
+    bool ok = pread(direct, header, HEADER, off) == HEADER;
     close(direct);
     return ok;
 }
@@ -133,7 +142,8 @@ static bool run(const char *action, const char *path, bool fixture)
         total < (swap ? DATA_START : DATA_START + MIN_DATA) || total > UINT32_MAX)
         goto done;
 
-    unsigned char mbr[SECTOR], fat[SECTOR];
+    unsigned char mbr[SECTOR];
+    _Alignas(HEADER) unsigned char header[HEADER];
     if (pread(fd, mbr, SECTOR, 0) != SECTOR || !recognizable(mbr) ||
         memcmp(mbr + 440, marker, 4) ||
         !extent(mbr + TABLE, 0x80, 0x0b, 2048, BOOT_LEN) ||
@@ -144,22 +154,24 @@ static bool run(const char *action, const char *path, bool fixture)
     const uint32_t length = (uint32_t)((total - DATA_START) & ~UINT64_C(1));
     if (swap) {
         // Never hand the caller a swap extent overlapping an unexpected P4.
-        if (!memcmp(p, blank, 16) || extent(p, 0, PENDING, DATA_START, length) ||
-            extent(p, 0, FAT32_LBA, DATA_START, length)) {
+        if ((!memcmp(p, blank, 16) || extent(p, 0, PENDING, DATA_START, length) ||
+             extent(p, 0, FAT32_LBA, DATA_START, length)) &&
+            pread(fd, header, HEADER, (off_t)SWAP_START * SECTOR) == HEADER &&
+            flip_swap(header)) {
             printf("%u %u\n", SWAP_START, SWAP_LEN);
             ok = true;
         }
         goto done;
     }
-    const off_t data_off = (off_t)DATA_START * SECTOR;
+    if (!read_data_header(fd, path, fixture, header))
+        goto done;
+    const bool empty = !memcmp(header, blank, HEADER);
     if (!memcmp(p, blank, 16)) {
-        if (finish || activate)
+        // A missing entry is not evidence that the disk is empty. Check
+        // through the standard FAT32 backup boot sector (sector 6).
+        if (finish || activate || !empty)
             goto done;
         if (prepare) {
-            // Clear only the first unallocated sector, before committing the new entry.
-            // That zero sector is the explicit authorization for the one-time formatter.
-            if (!save_sector(fd, blank, data_off))
-                goto done;
             p[1] = p[5] = 0xfe; p[2] = p[3] = p[6] = p[7] = 0xff;
             p[4] = PENDING;
             put32(p + 8, DATA_START);
@@ -174,18 +186,17 @@ static bool run(const char *action, const char *path, bool fixture)
         goto done;
     }
 
-    if ((!extent(p, 0, PENDING, DATA_START, length) &&
-         !extent(p, 0, FAT32_LBA, DATA_START, length)) ||
-        !read_fat(fd, path, fixture, fat, data_off))
+    if (!extent(p, 0, PENDING, DATA_START, length) &&
+        !extent(p, 0, FAT32_LBA, DATA_START, length))
         goto done;
     if (activate) {
-        if (p[4] == PENDING && (flip_fat(fat, length) || !memcmp(fat, blank, SECTOR)))
+        if (p[4] == PENDING && (flip_fat(header, length) || empty))
             ok = activate_partition(fd, length, fixture);
         goto done;
     }
     // A recognized pending filesystem can be mounted after an interrupted setup.
     // A finalized volume is never eligible for formatting, even if its header is damaged.
-    if (flip_fat(fat, length)) {
+    if (flip_fat(header, length)) {
         if (finish && p[4] == PENDING) {
             p[4] = FAT32_LBA;
             if (!save_sector(fd, mbr, 0))
@@ -193,7 +204,7 @@ static bool run(const char *action, const char *path, bool fixture)
         }
         printf("%s %u %u\n", p[4] == PENDING ? "formatted" : "ready", DATA_START, length);
         ok = true;
-    } else if (!finish && !memcmp(fat, blank, SECTOR) && p[4] == PENDING) {
+    } else if (!finish && empty && p[4] == PENDING) {
         printf("blank %u %u\n", DATA_START, length);
         ok = true;
     }

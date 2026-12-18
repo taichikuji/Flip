@@ -191,8 +191,34 @@ static bool set_cpu_clock(unsigned int mhz)
     char value[12];
     int size = snprintf(value, sizeof value, "%u\n", mhz);
     ssize_t written = write(fd, value, size);
+    int failure = written < 0 ? errno : EIO;
     close(fd);
-    return written == size;
+    if (written == size) return true;
+    errno = failure;
+    return false;
+}
+
+static bool restore_cpu_clock(void)
+{
+    if (set_cpu_clock(0)) return true;
+    usleep(10000);
+    if (set_cpu_clock(0)) return true;
+    perror("Cannot restore CPU clock");
+    return false;
+}
+
+// A supervised app must not cancel an active game's lease.
+static bool restore_before_app(void)
+{
+    if (access(FLIP_CPU_CLOCK_RATE, F_OK) && errno == ENOENT) return true;
+    if (mkdir(USB_LOCK, 0700)) {
+        fputs("DATA BUSY; TRY AGAIN\n", stderr);
+        return false;
+    }
+    bool ok = restore_cpu_clock();
+    rmdir(USB_LOCK);
+    if (!ok) fputs("CPU CLOCK NOT RESTORED; RESTART\n", stderr);
+    return ok;
 }
 
 static int devices(struct app_profile *console_app, char *const game[], unsigned int mhz,
@@ -214,7 +240,7 @@ static int devices(struct app_profile *console_app, char *const game[], unsigned
         return 1;
     }
     int result = 1, keyboard = -1;
-    bool clock_changed = false, clock_restore_failed = false;
+    const char *clock_error = NULL;
     struct termios console;
     struct fb_var_screeninfo mode;
     int keys = keypad_open();
@@ -249,17 +275,24 @@ static int devices(struct app_profile *console_app, char *const game[], unsigned
     // Don't hand the importer a privileged framebuffer descriptor.
     close(fb);
     fb = -1;
-    if (mhz && !(clock_changed = set_cpu_clock(mhz))) {
-        snprintf(message, cap, "CPU SPEED COULD NOT BE SET");
+    // Only --game reaches here with the exclusive launch/USB lock held.
+    bool has_clock = game && (access(FLIP_CPU_CLOCK_RATE, F_OK) == 0 || errno != ENOENT);
+    if (has_clock && !restore_cpu_clock()) {
+        clock_error = "CPU CLOCK NOT RESTORED; RESTART";
         goto done;
     }
-    if (!interrupted)
-        result = supervise(saved[0].st_rdev, console_app, game, message, cap);
-    if (clock_changed && !set_cpu_clock(0)) {
-        fprintf(stderr, "Cannot restore CPU clock\n");
-        result = 1;
-        clock_restore_failed = true;
-        snprintf(message, cap, "CPU CLOCK NOT RESTORED; RESTART");
+    if (!interrupted) {
+        if (mhz && !set_cpu_clock(mhz)) {
+            perror("Cannot set CPU clock");
+            clock_error = "CPU SPEED COULD NOT BE SET";
+        } else {
+            result = supervise(saved[0].st_rdev, console_app, game, message, cap);
+        }
+        // A failed sysfs write can have changed the PLL before returning an error.
+        if (mhz && has_clock && !restore_cpu_clock()) {
+            result = 1;
+            clock_error = "CPU CLOCK NOT RESTORED; RESTART";
+        }
     }
     ioctl(0, VT_ACTIVATE, 1);
     ioctl(0, KDSKBMODE, keyboard);
@@ -280,7 +313,9 @@ done:
         }
     }
     if (keys >= 0) close(keys);
-    if (game && result && !clock_restore_failed) {
+    if (clock_error) {
+        snprintf(message, cap, "%s", clock_error);
+    } else if (game && result) {
         int error = open(GAME_ERROR, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
         struct stat st;
         if (error >= 0) {
@@ -307,10 +342,11 @@ int main(int argc, char **argv)
     struct app_profile profile;
     if (argc == 2 && !strncmp(argv[1], "--app=", 6)) {
         if (!app_profile_builtin(argv[1] + 6, &profile) || !profile.supervised) return 1;
-        return devices(&profile, NULL, 0, NULL, 0);
+        return restore_before_app() ? devices(&profile, NULL, 0, NULL, 0) : 1;
     }
     bool game = argc == 7 && !strcmp(argv[1], "--game");
-    if (argc == 1 && fcntl(ARCHIVE, F_GETFD) >= 0) return devices(NULL, NULL, 0, NULL, 0);
+    if (argc == 1 && fcntl(ARCHIVE, F_GETFD) >= 0)
+        return restore_before_app() ? devices(NULL, NULL, 0, NULL, 0) : 1;
     if (!game) return 1;
     unsigned int mhz;
     char extra;

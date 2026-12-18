@@ -121,20 +121,28 @@ python3 tests/v90-vm/bench.py --image ~/Downloads/Flip-v90-dev23.img.xz \
   --rom celeste.cue --core pcsx_rearmed --report out-celeste
 ```
 
-Repeat with a new report directory and **one change**: `--swap-mib 64` tests
-virtual disk swap, `--no-auto-state` isolates the cost of serializing on exit,
-and `--core-override` selects a rebuilt core. `--bios-dir` selects local BIOS
+The benchmark defaults to 256 MiB of disposable virtual swap, matching
+Flip's capacity, not its microSD bus or partition layout. Keep that fixed
+when comparing profiles. Repeat with a new report directory and **one
+change**: `--no-auto-state` isolates the cost of serializing on exit, and
+`--core-override` selects a rebuilt core. `--bios-dir` selects local BIOS
 fixtures; the same files or the same HLE configuration must be used across an
 A/B. `--keys` replays ranges of SDL key codes, one
 `first_frame last_frame keycode` per line (e.g. `120 128 13` for Start).
-Without a script this is an idle/boot test, not gameplay. `--audio` writes
-PCM to a file, adding memory and I/O pressure; compare it only against
-another capture-on run. Use the same host and QEMU version, run one guest at
-a time and do at least three repeats before ranking timing.
+Without a script this is an idle/boot test, not gameplay. For timing and
+memory comparisons leave `--audio` off (the default). In a separate pass,
+repeat the same inputs and settings with `--audio` to inspect PCM. Capture
+writes PCM to the guest FAT payload; it adds I/O and memory pressure, so use
+these runs for audio analysis, not for ranking frame timings. Use the same
+host and QEMU version, run one guest at a time and do at least three repeats
+before ranking timing.
 
 The report records exit status, OOM, RSS, available memory, swap counters,
-SDL presentation intervals and optional PCM format/frame counts. Keep games,
-BIOS, saves and recordings out of Git. The QEMU shell is for controlled test
+SDL presentation intervals and optional PCM format/frame counts. It exits
+nonzero if RetroArch fails, the SDL trace contains fewer than two
+presentations, or its timestamps do not strictly increase. The JSON and
+logs are retained for diagnosis. Keep games, BIOS, saves and recordings
+out of Git. The QEMU shell is for controlled test
 images, not a sandbox for running untrusted binaries.
 
 ## What matches the hardware

@@ -54,7 +54,7 @@ ssize_t __wrap_pread(int fd, void *buf, size_t size, off_t off)
             memset(buf, 0, size);
             return (ssize_t)size;
         }
-        if ((uintptr_t)buf % 512 || size != 512)
+        if ((uintptr_t)buf % 512 || size != 4096)
             abort();
     }
     return __real_pread(fd, buf, size, off);

@@ -1,7 +1,11 @@
 /* Simulate device grants and mounts; keep real fork/exec, lock and subreaper. */
 #include "keypad.h"
+#include "cpu-clock-rates.h"
+#include <errno.h>
+#include <stdlib.h>
 #include <fcntl.h>
 #include <stdarg.h>
+#include <stdbool.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -27,6 +31,35 @@ int __wrap_chmod(const char *p, mode_t mode) { (void)p; (void)mode; return 0; }
 int __wrap_chown(const char *p, uid_t u, gid_t g) { (void)p; (void)u; (void)g; return 0; }
 
 int __real_open(const char *, int, ...);
+ssize_t __real_write(int, const void *, size_t);
+static int clock_fd = -1;
+static bool clock_boosted;
+
+ssize_t __wrap_write(int fd, const void *buf, size_t count)
+{
+    if (fd == clock_fd) {
+        const char *fault = getenv("CLOCK_FAULT");
+        if (count == 4 && !memcmp(buf, "720\n", 4)) {
+            clock_boosted = true;
+            if (fault && !strcmp(fault, "partial-set")) {
+                if (__real_write(fd, buf, count) != (ssize_t)count) return -1;
+                errno = EIO;
+                return -1;
+            }
+        } else if (count == 2 && !memcmp(buf, "0\n", 2) && fault) {
+            if (!strcmp(fault, "stale-lease") ||
+                (clock_boosted && !strcmp(fault, "restore-once"))) {
+                clock_boosted = false;
+                errno = EIO;
+                return -1;
+            }
+        }
+        // Model the sysfs store, not an ordinary file with trailing bytes.
+        return ftruncate(fd, 0) ? -1 : __real_write(fd, buf, count);
+    }
+    return __real_write(fd, buf, count);
+}
+
 int __wrap_open(const char *p, int flags, ...)
 {
     if (!strcmp(p, "/dev/fb0")) return __real_open("/dev/zero", flags);
@@ -37,7 +70,9 @@ int __wrap_open(const char *p, int flags, ...)
         va_end(args);
         return __real_open(p, flags, mode);
     }
-    return __real_open(p, flags);
+    int fd = __real_open(p, flags);
+    clock_fd = !strcmp(p, FLIP_CPU_CLOCK_RATE) ? fd : -1;
+    return fd;
 }
 
 #ifdef FLIP_ARM_TEST

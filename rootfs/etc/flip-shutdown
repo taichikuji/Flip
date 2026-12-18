@@ -7,6 +7,12 @@ stage() {
         /bin/flip-menu --shutdown-stage "$1"
 }
 
+# Best effort only; a forced cut or reset does not run this hook.
+clock=/sys/kernel/flip_cpu_clock/rate
+if [ -e "$clock" ] && ! printf '0\n' > "$clock"; then
+    echo "Cannot restore CPU clock during shutdown" >&2
+fi
+
 stage usb
 # Do not remount the boot volume just to save the USB log during shutdown.
 FLIP_SHUTDOWN=1 /etc/flip-usb off || true
