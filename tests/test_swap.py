@@ -7,7 +7,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from build import BOOT_SECTORS, ROOT_LBA, SECTOR, SWAP_PAGE, SWAP_SECTORS, write_disk
+from build import (BOOT_SECTORS, DATA_HEADER_BYTES, ROOT_LBA, SECTOR,
+                   SWAP_PAGE, SWAP_SECTORS, write_disk)
 
 with tempfile.TemporaryDirectory() as work:
     tmp = Path(work)
@@ -31,8 +32,16 @@ with tempfile.TemporaryDirectory() as work:
             header = fd.read(SWAP_PAGE)
             assert header[-10:] == b"SWAPSPACE2"
             assert struct.unpack_from("<III", header, 1024) == (1, SWAP_SECTORS // 8 - 1, 0)
-        assert image.stat().st_size == (start + SWAP_SECTORS) * SECTOR
-    print("PASS: standard and parity images contain 256 MiB swap, before unallocated DATA")
+            data_start = (start + SWAP_SECTORS) * SECTOR
+            fd.seek(data_start)
+            # Simulate what flashing overwrites on a reused card; bytes
+            # beyond the image's EOF retain the previous card contents.
+            old_header = bytearray(b"\xff" * 4096)
+            written = fd.read(4096)
+            old_header[:len(written)] = written
+            assert old_header == bytes(4096), "flash left stale DATA header bytes"
+        assert image.stat().st_size == data_start + DATA_HEADER_BYTES
+    print("PASS: standard and parity flash images clear the DATA guard span after swap")
 
     source = (ROOT / "rootfs/etc/flip-swap").read_text()
     entries = (ROOT / "rootfs/etc/inittab").read_text().splitlines()

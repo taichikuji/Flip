@@ -53,12 +53,15 @@ serial path or enables low-battery shutdown.
 
 ## Reusing a microSD card
 
-A normal flash overwrites only the image length. A quick format or a reflash
-does not guarantee that the first 4 KiB beyond the image are zero. With no
-DATA entry, Flip checks these bytes before creating a partition. This covers
-the usual FAT32 backup boot sector and also refuses unrecognized bytes. A
-refusal leaves the area intact, shows **DATA NOT MOUNTED** on Home and records
-the refusal in `FLIPBOOT.TXT`.
+New clean-install images include 4 KiB of zeros after swap. Flashing the full
+image overwrites that span, including any old FAT32 backup boot sector at
+the proposed DATA start. Partition offsets and the installer check are
+unchanged. Back up the entire old card first: this is not an in-place update.
+
+Older images (including dev24) end at swap. A normal flash only overwrites
+the image length, so they can leave stale DATA header bytes on reused cards.
+Flip refuses to format if those bytes are nonzero, shows **DATA NOT MOUNTED**
+on Home and records the refusal in `FLIPBOOT.TXT`.
 
 Use a fresh card, or **back up the entire old card first**. For a deliberate
 clean install to a backed-up card, append 4 KiB of zeros to a **copy of the

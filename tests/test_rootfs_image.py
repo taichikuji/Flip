@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from build import SCRIPTS, SWAP_PAGE, SWAP_SECTORS, boot_script, copy_bytes
+from build import DATA_HEADER_BYTES, SCRIPTS, SWAP_PAGE, SWAP_SECTORS, boot_script, copy_bytes
 
 with tempfile.TemporaryDirectory() as work:
     boot, partition, script = (Path(work) / name for name in
@@ -25,7 +25,10 @@ with tempfile.TemporaryDirectory() as work:
         assert length in (128 * 2048, 320 * 2048)
         p3 = mbr[478:494]
         assert (p3[0], p3[4], *struct.unpack_from("<II", p3, 8)) == (0, 0x82, start + length, SWAP_SECTORS)
-        assert image_path.stat().st_size == (start + length + SWAP_SECTORS) * 512
+        data_start = (start + length + SWAP_SECTORS) * 512
+        assert image_path.stat().st_size == data_start + DATA_HEADER_BYTES
+        image.seek(data_start)
+        assert image.read(DATA_HEADER_BYTES) == bytes(DATA_HEADER_BYTES)
         image.seek((start + length) * 512)
         header = image.read(SWAP_PAGE)
         assert header[-10:] == b"SWAPSPACE2"

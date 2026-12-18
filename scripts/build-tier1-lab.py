@@ -14,7 +14,7 @@ import tempfile
 from zipfile import ZipFile
 
 from build import BOOT_LBA, BOOT_SECTORS, IMG, KIT, RELEASE_SHA, ROOT_LBA, SCRIPTS
-from build import SECTOR, SWAP_PAGE, SWAP_SECTORS, check_hash
+from build import DATA_HEADER_BYTES, SECTOR, SWAP_PAGE, SWAP_SECTORS, check_hash
 
 MIX_SHA = "3e96b95c149db285b2986baa8e22c3c1acbb9e9b77f4311d35cf8966381caf15"
 GPSP_SHA = "b0235cc22d23420d7cdd496f2bda5a3d4a18bc0bca5aec0d12a04a25c0069f7d"
@@ -201,7 +201,7 @@ def build(mix, beta2, output):
             src.seek(FIRST_SWAP)
             dst.seek(FIRST_SWAP)
             sparse_copy(src, dst, END_IMAGE - FIRST_SWAP)
-            dst.truncate(END_IMAGE)
+            dst.truncate(END_IMAGE + DATA_HEADER_BYTES)
         digest = sha(staged)
         os.link(staged, output)  # Atomic and refuses an existing output, including a symlink.
     print(f"{digest}  {output}")

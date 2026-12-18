@@ -20,6 +20,7 @@ SECTOR = 512
 BOOT_LBA, BOOT_SECTORS, ROOT_LBA = 2048, 16384, 18432
 SWAP_SECTORS = 256 * 2048
 SWAP_PAGE = 4096
+DATA_HEADER_BYTES = 4096  # storage.c checks this span, including the FAT32 backup.
 RELEASE_SHA = "901aa22f7c672df97cf33c2ec58d594058c64c634b4c050edbc00919453891c7"
 BUSYBOX_DEB_SHA = "f1fe993c6f6e36bef6e8bee505d04681661635c4c917e9d33b56984ebd9f9d31"
 IMG = "build image (musl)/miyoo-cfw-2.0.0-67298a0_musl-BETAv2.img"
@@ -324,7 +325,9 @@ def write_disk(out, mbr, gap, boot, system, system_size, work):
         shutil.copyfileobj(p1, disk)
         shutil.copyfileobj(p2, disk)
         copy_bytes(p3, disk, SWAP_PAGE)
-        disk.truncate((swap_start + SWAP_SECTORS) * SECTOR)
+        # A clean flash must overwrite stale DATA headers on reused cards.
+        # Leave P4 absent; first boot still creates it with the existing checks.
+        disk.truncate((swap_start + SWAP_SECTORS) * SECTOR + DATA_HEADER_BYTES)
 
 
 def main():
