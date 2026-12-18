@@ -51,15 +51,40 @@ int main(int argc, char **argv)
                 assert((pixels[14+y][14+x] == WHITE) == (x*x+y*y <= r*r));
     }
 
-    // A wide shortcut row must leave the entire Select hint visible.
-    const struct app_entry app = {.title = "Music", .icon = APP_MUSIC};
-    render_apps(&app, 1, 0, APPS_LIST, 0, 0, 4, false, NULL, NULL);
-    uint8_t footer[24][WIDTH];
-    memcpy(footer, pixels + 216, sizeof footer);
-    rect(0, 216, WIDTH, 24, INK);
-    unsigned x = ui_hint(back_hint(), "A", "Run");
-    assert(ui_hint(x, "Select", "Options") - 13 <= WIDTH - 10);
-    assert(!memcmp(footer, pixels + 216, sizeof footer));
+    // The highlight follows the glyph line, not the height of the list row.
+    for (unsigned height = 24; height <= 28; height += 2) {
+        rect(0, 0, WIDTH, HEIGHT, INK);
+        row(40, height, "Ágyp", 276, true);
+        unsigned first = HEIGHT, last = 0;
+        for (unsigned y = 30; y < 70; ++y)
+            if (memchr(pixels[y], CITRUS, WIDTH)) {
+                if (y < first) first = y;
+                last = y;
+            }
+        assert(first < last && first + last == 100);
+    }
+
+    // Apps uses badge hints on both lines, including on a paginated list.
+    const struct app_entry apps[APP_ROWS + 1] = {
+        {.title = "Music", .description = "Local music player", .icon = APP_MUSIC},
+    };
+    for (unsigned count = 1; count <= APP_ROWS + 1; count += APP_ROWS) {
+        render_apps(apps, count, 0, APPS_LIST, 0, 0, 4, false, NULL, NULL);
+        uint8_t footer[19][WIDTH], secondary[19][WIDTH];
+        memcpy(footer, pixels + 216, sizeof footer);
+        memcpy(secondary, pixels + 195, sizeof secondary);
+        rect(0, 216, WIDTH, 24, INK);
+        unsigned x = ui_hint(back_hint(), "A", "Run");
+        x = ui_hint(x, "X", "Add apps");
+        assert(ui_hint(x, "Y", "Scan") - 13 <= WIDTH - 10);
+        assert(!memcmp(footer, pixels + 216, sizeof footer));
+        rect(0, 216, WIDTH, 24, INK);
+        x = ui_hint(12, "Select", "Options");
+        if (count > APP_ROWS)
+            x = ui_hint(ui_hint(x, "< >", "Page"), "L1/R1", "Initial");
+        assert(x - 13 <= WIDTH - 10);
+        assert(!memcmp(secondary, pixels + 216, sizeof secondary));
+    }
 
     // The same palette must reach Home and native tools, including legacy IDs.
     screen_set_theme(theme_find("flip"));

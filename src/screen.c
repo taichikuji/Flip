@@ -123,16 +123,21 @@ static void ui_pill(unsigned x, unsigned y, unsigned width, unsigned height)
     ui_circle(x+width-r-1, y+r, r, CITRUS);
 }
 
-static unsigned ui_hint(unsigned x, const char *button, const char *action)
+static unsigned ui_hint_at(unsigned x, unsigned y, const char *button, const char *action)
 {
     unsigned w = ui_width(button, true);
     unsigned badge = w > 10 ? w + 10 : 19;
-    if (badge == 19) ui_circle(x+9, 225, 9, CITRUS);
-    else ui_pill(x, 216, badge, 18);
-    ui_text(x+(badge-w)/2, 216, button, w, true, INK);
+    if (badge == 19) ui_circle(x+9, y+9, 9, CITRUS);
+    else ui_pill(x, y, badge, 18);
+    ui_text(x+(badge-w)/2, y, button, w, true, INK);
     x += badge + 4;
-    if (x < WIDTH-10) ui_text(x, 216, action, WIDTH-10-x, true, WHITE);
+    if (x < WIDTH-10) ui_text(x, y, action, WIDTH-10-x, true, WHITE);
     return x + ui_width(action, true) + 13;
+}
+
+static unsigned ui_hint(unsigned x, const char *button, const char *action)
+{
+    return ui_hint_at(x, 216, button, action);
 }
 
 static unsigned back_hint(void)
@@ -157,13 +162,18 @@ static void file_text(unsigned x, unsigned y, const char *s, unsigned limit, uns
     }
 }
 
-static void note(const char *message)
+static void note_at(unsigned y, const char *message)
 {
     if (!message) return;
     // Keep diagnostics readable in full, including a trailing error code.
     if (ui_width(message, true) > 296 && strlen(message) <= 49)
-        file_text(12, 201, message, 49, WHITE);
-    else ui_text(12, 195, message, 296, true, WHITE);
+        file_text(12, y+6, message, 49, WHITE);
+    else ui_text(12, y, message, 296, true, WHITE);
+}
+
+static void note(const char *message)
+{
+    note_at(195, message);
 }
 
 static void row(unsigned y, unsigned height, const char *label, unsigned limit, bool active)
@@ -171,7 +181,8 @@ static void row(unsigned y, unsigned height, const char *label, unsigned limit, 
     if (active) {
         unsigned w = ui_width(label, false);
         if (w > limit) w = limit;
-        ui_pill(10, y, w + 24, height - 2);
+        // The large font occupies rows 0–20, regardless of the list spacing.
+        ui_pill(10, y + 10 - (height - 2) / 2, w + 24, height - 2);
     }
     ui_text(22, y, label, limit, false, active ? INK : WHITE);
 }
@@ -500,7 +511,7 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
     if (!count) {
         ui_text(22, 70, "No apps yet", 276, false, WHITE);
         note(status ? status : "Copy apps to DATA/Apps");
-        ui_hint(ui_hint(x, "A", "Add apps"), "Y", "Refresh");
+        ui_hint(ui_hint(x, "A", "Add apps"), "Y", "Scan");
         return;
     }
     size_t first = selected - selected % APP_ROWS;
@@ -510,12 +521,13 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
         app_icon(286, y+6, apps[i].icon, WHITE);
         if (apps[i].favorite) ui_text(265, y+5, "*", 15, true, CITRUS);
     }
+    note_at(174, status ? status : apps[selected].description);
+    unsigned more = ui_hint_at(12, 195, "Select", "Options");
     if (count > APP_ROWS)
-        file_text(12, 179, "X Add   Y Scan   Left/Right Page   L1/R1 Initial", 48, WHITE);
-    else ui_text(12, 174, "X Add apps    Y Scan", 296, true, WHITE);
-    note(status ? status : apps[selected].description);
+        ui_hint_at(ui_hint_at(more, 195, "< >", "Page"), 195, "L1/R1", "Initial");
     x = ui_hint(x, "A", "Run");
-    ui_hint(x, "Select", "Options");
+    x = ui_hint(x, "X", "Add apps");
+    ui_hint(x, "Y", "Scan");
 }
 
 void screen_apps(const struct app_entry *apps, size_t count, size_t selected, enum apps_view view,
