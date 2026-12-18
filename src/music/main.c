@@ -44,7 +44,7 @@ static uint64_t millis(void)
 
 static void read_track_labels(const struct music_track *track)
 {
-    music_label(track_title, sizeof(track_title) - 1, track->name, strlen(track->name) - 4);
+    title_length = music_label(track_title, sizeof(track_title) - 1, track->name, strlen(track->name) - 4);
     const char *album = library.albums[track->album];
     music_label(track_artist, sizeof(track_artist) - 1, album, strlen(album));
     mpg123_id3v1 *v1;
@@ -52,9 +52,11 @@ static void read_track_labels(const struct music_track *track)
     if (mpg123_id3(player.mp3, &v1, &v2) == MPG123_OK && v2) {
         char tagged[MUSIC_NAME];
         if (v2->title && v2->title->p && v2->title->fill) {
-            music_label(tagged, sizeof(tagged) - 1, v2->title->p, v2->title->fill - 1);
-            if (*tagged)
+            size_t cells = music_label(tagged, sizeof(tagged) - 1, v2->title->p, v2->title->fill - 1);
+            if (cells) {
                 strcpy(track_title, tagged);
+                title_length = cells;
+            }
         }
         if (v2->artist && v2->artist->p && v2->artist->fill) {
             music_label(tagged, sizeof(track_artist) - 1, v2->artist->p, v2->artist->fill - 1);
@@ -62,7 +64,10 @@ static void read_track_labels(const struct music_track *track)
                 strcpy(track_artist, tagged);
         }
     }
-    title_length = strlen(track_title);
+    if (!title_length) {
+        strcpy(track_title, "Untitled");
+        title_length = strlen(track_title);
+    }
     title_started = millis();
 }
 
@@ -81,7 +86,7 @@ static bool start(unsigned track)
     if (ok)
         read_track_labels(item);
     view = ok ? PLAYING : LIBRARY;
-    notice = ok ? NULL : "CANNOT PLAY THIS FILE";
+    notice = ok ? NULL : "Cannot play this file";
     dirty = true;
     return ok;
 }
@@ -136,7 +141,7 @@ static void draw(size_t offset)
         const char *album = library.count ? library.albums[library.tracks[selected].album] : "";
         screen_music_library(lines, first, selected, library.count, *album ? album : "Music", notice);
     } else {
-        char title[TITLE_CELLS + 1];
+        char title[TITLE_BYTES];
         music_title_window(title, track_title, offset);
         unsigned duration = player.duration > 0 ? (unsigned)(player.duration / player.rate) : 0;
         screen_music_now(title, track_artist, selected, library.count,
@@ -166,7 +171,11 @@ static bool dim(int light, int restore)
         return false;
     dark = !dark;
     if (!dark)
-        title_started = millis();
+        if (!title_length) {
+        strcpy(track_title, "Untitled");
+        title_length = strlen(track_title);
+    }
+    title_started = millis();
     dirty = true;
     return true;
 }
@@ -250,7 +259,7 @@ static int run(int keypad, int light, int level)
                     }
                 } else if (status == PLAYER_ERROR) {
                     player_close(&player);
-                    notice = "AUDIO ERROR";
+                    notice = "Audio error";
                     view = LIBRARY;
                     dirty = true;
                 }

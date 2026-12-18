@@ -4,26 +4,30 @@
 #include <stdbool.h>
 #include <string.h>
 
-void music_label(char *dst, size_t width, const char *src, size_t limit)
+size_t music_label(char *dst, size_t width, const char *src, size_t limit)
 {
-    size_t n = 0;
+    size_t n = 0, cells = 0;
     bool separator = false;
     for (size_t i = 0; i < limit && src[i] && n < width; ++i) {
         unsigned char c = (unsigned char)src[i];
-        if (c < 128 && isalnum(c)) {
-            // Compress spaces and unsupported glyphs, rather than scrolling a gap.
-            if (separator && n) {
-                if (width - n < 2)
-                    break;
-                dst[n++] = ' ';
-            }
-            dst[n++] = (char)c;
-            separator = false;
-        } else {
-            separator = true;
+        // The native font also contains two-byte Latin letters such as ñ and é.
+        bool latin = c == 0xc3 && i + 1 < limit && ((unsigned char)src[i+1] & 0xc0) == 0x80;
+        if (!latin && !(c < 128 && isalnum(c))) {
+            separator = n != 0;
+            continue;
         }
+        if (width - n < 1u + latin + separator) break;
+        if (separator) {
+            dst[n++] = ' ';
+            ++cells;
+        }
+        dst[n++] = (char)c;
+        if (latin) dst[n++] = src[++i];
+        ++cells;
+        separator = false;
     }
     dst[n] = '\0';
+    return cells;
 }
 
 size_t music_title_offset(size_t length, uint64_t elapsed)
@@ -42,9 +46,17 @@ size_t music_title_offset(size_t length, uint64_t elapsed)
     return (size_t)((phase - lead) / TITLE_STEP_MS);
 }
 
-void music_title_window(char dst[TITLE_CELLS + 1], const char *title, size_t offset)
+// music_label emits only ASCII and complete two-byte sequences.
+static const char *advance(const char *s, size_t cells)
 {
-    size_t n = strnlen(title + offset, TITLE_CELLS);
-    memcpy(dst, title + offset, n);
+    while (*s && cells--) s += (unsigned char)*s == 0xc3 ? 2 : 1;
+    return s;
+}
+
+void music_title_window(char dst[TITLE_BYTES], const char *title, size_t offset)
+{
+    const char *first = advance(title, offset);
+    size_t n = advance(first, TITLE_CELLS) - first;
+    memcpy(dst, first, n);
     dst[n] = '\0';
 }

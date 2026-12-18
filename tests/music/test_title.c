@@ -6,7 +6,7 @@
 
 int main(void)
 {
-    char title[256], window[TITLE_CELLS + 1];
+    char title[256], window[TITLE_BYTES];
     const char raw[] = "  Justice.\t      Flower In A Hurricane  ";
     music_label(title, sizeof(title) - 1, raw, sizeof(raw) - 1);
     assert(!strcmp(title, "Justice Flower In A Hurricane"));
@@ -29,5 +29,12 @@ int main(void)
     assert(!strcmp(title, "abcd"));
     music_label(title, 5, "    !!!", 7);
     assert(!*title);
+    const char accents[] = "Árbol Niño Música Única";
+    assert(music_label(title, sizeof title - 1, accents, strlen(accents)) == 23);
+    music_title_window(window, title, 6);
+    assert(!strcmp(window, "Niño Música Única"));
+    assert(music_label(title, 4, "a  ñ", 5) == 3 && !strcmp(title, "a ñ"));
+    assert(music_label(title, 3, "a  ñ", 5) == 1 && !strcmp(title, "a"));
+    assert(music_label(title, 8, "niño", 3) == 2 && !strcmp(title, "ni"));
     puts("PASS: long title reaches the full ending and loops; short titles stay still");
 }

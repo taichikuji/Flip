@@ -4,6 +4,7 @@
 #include "file-font.h"
 #include "ui-font.h"
 #include "sound.h"
+#include "music/title.h"
 #include "theme.h"
 #include "battery.h"
 
@@ -850,8 +851,9 @@ bool screen_music_now(const char *title, const char *artist, unsigned index,
     rect(22, 67, 26, 4, INK);
     ui_text(70, 45, paused ? "Paused" : "Now playing", 170, false, WHITE);
     if (shuffle) ui_text(248, 49, "Shuffle", 62, true, CITRUS);
-    // Keep every character of the scrolling window, even for wide glyphs.
-    ui_text(12, 89, title, 296, ui_width(title, false) > 296, WHITE);
+    // A scrolling window must keep the same font as wider letters enter.
+    bool compact = strlen(title) >= TITLE_CELLS || ui_width(title, false) > 296;
+    ui_text(12, 89, title, 296, compact, WHITE);
     ui_text(12, 117, artist, 296, true, WHITE);
     rect(12, 154, 296, 6, MUTED);
     if (length) {
@@ -1029,10 +1031,10 @@ int screen_preview(const char *state, const char *path)
         const char *const tracks[] = {"All Star", "Night Drive", "Sunday Morning",
             "Flower in a Hurricane", "The Last Track"
         };
-        screen_music_library(tracks, 0, 0, MUSIC_LIBRARY_ROWS, "MUSIC", NULL);
+        screen_music_library(tracks, 0, 0, MUSIC_LIBRARY_ROWS, "Music", NULL);
     }
     else if (!strcmp(state, "music-playing"))
-        screen_music_now("All Star", "Smash Mouth", 0, 3, 55, 200, false, false);
+        screen_music_now("Música del mar", "Luna Azul", 0, 3, 55, 200, false, false);
     else if (!strcmp(state, "music-options"))
         screen_music_options(1, false);
     else if (!strcmp(state, "music-mapping")) {
