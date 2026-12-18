@@ -5,27 +5,39 @@ import struct
 from pathlib import Path
 
 WIDTH, HEIGHT = 320, 240
-PAPER, INK, LIME = (244, 241, 223), (23, 39, 31), (169, 197, 60)
+PAPER, INK = (240, 238, 226), (18, 46, 151)
 
-# Original lettering, drawn on an upright grid before the forward slant.
-LETTERS = (
-    (0, ((0, 0), (37, 0), (37, 8), (11, 8), (11, 16), (31, 16),
-         (31, 24), (11, 24), (11, 40), (0, 40))),
-    (47, ((0, 0), (11, 0), (11, 32), (35, 32), (35, 40), (0, 40))),
-    (92, ((0, 0), (11, 0), (11, 40), (0, 40))),
-    (113, ((0, 0), (33, 0), (41, 7), (41, 20), (33, 27),
-           (11, 27), (11, 40), (0, 40))),
+# Outlines traced from the 4:3 artwork in screen coordinates. The last
+# contour is the counter of the P; its curve shares the same rasterizer.
+CONTOURS = (
+    ((73.59, 69.69), (121.72, 69.69), (118.59, 87.19), (89.22, 87.19),
+     (86.41, 102.81), (112.66, 102.81), (109.69, 119.53), (83.59, 119.53),
+     (78.13, 150.94), (59.38, 150.94)),
+    ((127.34, 69.69), (146.09, 69.69), (135.00, 133.28), (164.69, 133.28),
+     (161.72, 150.94), (113.13, 150.94)),
+    ((181.25, 69.69), (200.16, 69.69), (185.94, 150.94), (167.03, 150.94)),
+    ((207.34, 70.00), (213.43, 69.38), (219.14, 68.98), (224.38, 68.77),
+     (229.01, 68.72), (232.92, 68.80), (236.00, 68.98), (238.13, 69.22),
+     (243.91, 70.33), (248.80, 72.12), (252.83, 74.52), (256.01, 77.46),
+     (258.36, 80.86), (259.91, 84.65), (260.66, 88.77), (260.66, 93.14),
+     (259.91, 97.69), (258.44, 102.34), (256.78, 106.53), (254.56, 110.30),
+     (251.82, 113.64), (248.61, 116.53), (244.97, 118.97), (240.95, 120.95),
+     (236.58, 122.43), (231.92, 123.42), (226.99, 123.90), (221.86, 123.86),
+     (216.56, 123.28), (212.03, 150.94), (193.44, 150.94)),
+    ((223.28, 85.78), (226.46, 85.46), (229.56, 85.38), (232.52, 85.57),
+     (235.23, 86.09), (237.61, 86.98), (239.57, 88.28), (241.02, 90.05),
+     (241.87, 92.32), (242.03, 95.16), (241.57, 97.92), (240.58, 100.32),
+     (239.11, 102.34), (237.23, 104.01), (234.96, 105.31), (232.37, 106.26),
+     (229.49, 106.85), (226.39, 107.10), (223.11, 107.00), (219.69, 106.56)),
 )
 
 
 def splash_indices():
     bitmap = bytearray(WIDTH * HEIGHT)
-
-    def shape(offset, points, color):
-        vertices = [(71 + offset + x + (40 - y) / 5, 100 + y)
-                    for x, y in points]
-        edges = tuple(zip(vertices, (*vertices[1:], vertices[0])))
-        for y in range(100, 140):
+    for points, color in zip(CONTOURS, (1, 1, 1, 1, 0)):
+        edges = tuple(zip(points, (*points[1:], points[0])))
+        for y in range(int(min(y for _, y in points)),
+                       int(max(y for _, y in points)) + 1):
             scan = y + 0.5
             intersections = sorted(
                 x1 + (scan - y1) * (x2 - x1) / (y2 - y1)
@@ -33,23 +45,17 @@ def splash_indices():
                 if min(y1, y2) <= scan < max(y1, y2)
             )
             for left, right in zip(intersections[::2], intersections[1::2]):
-                for x in range(int(left), int(right)):
+                for x in range(int(left), int(right) + 1):
                     if left <= x + 0.5 < right:
                         bitmap[y * WIDTH + x] = color
-
-    for offset, points in LETTERS:
-        shape(offset, points, 1)
-    shape(113, ((11, 8), (28, 8), (30, 10), (30, 17), (28, 19), (11, 19)), 0)
-    shape(165, ((0, 32), (13, 32), (13, 40), (0, 40)), 2)
-
     return bitmap
 
 
 def splash_bmp():
     bitmap = splash_indices()
     # Match the stock splash format: uncompressed, 256-entry palette, bottom-up.
-    palette = b"".join(bytes((b, g, r, 0)) for r, g, b in (PAPER, INK, LIME))
-    palette += bytes(4 * (256 - 3))
+    palette = b"".join(bytes((b, g, r, 0)) for r, g, b in (PAPER, INK))
+    palette += bytes(4 * (256 - 2))
     offset = 14 + 40 + len(palette)
     header = struct.pack("<2sIII", b"BM", offset + len(bitmap), 0, offset)
     dib = struct.pack("<IiiHHIIiiII", 40, WIDTH, HEIGHT, 1, 8, 0, len(bitmap),
@@ -62,7 +68,7 @@ def splash_bmp():
 def splash_header():
     # Carry exactly the U-Boot artwork into the panel's first RGB565 frame.
     colors = [((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
-              for r, g, b in (PAPER, INK, LIME)]
+              for r, g, b in (PAPER, INK)]
     runs = []
     for index, group in groupby(splash_indices()):
         count = sum(1 for _ in group)
