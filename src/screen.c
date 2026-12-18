@@ -24,7 +24,7 @@ enum { WIDTH = 320, HEIGHT = 240 };
 // welcome illustration and two swatches per visible row in the theme picker.
 enum { INK, MUTED, WHITE, CITRUS, EDGE, BEZEL, SWATCH, COLORS = SWATCH + 2 * THEME_ROWS };
 static uint8_t pixels[HEIGHT][WIDTH];
-static uint32_t rgb[COLORS] = { [EDGE] = 0x9cad52, [BEZEL] = 0x2a382c };
+static uint32_t rgb[COLORS] = { [EDGE] = 0xa2a2a2, [BEZEL] = 0x303030 };
 
 static const struct flip_theme *theme = themes;
 
@@ -714,24 +714,28 @@ bool screen_guide(unsigned page)
 static void welcome_handheld(void)
 {
     // Match the near-vertical front silhouette of the open V90 (66 × 120).
-    rect(223, 65, 58, 53, CITRUS);
-    rect(219, 69, 66, 45, CITRUS);
-    rect(224, 114, 56, 4, EDGE);
-    rect(225, 72, 54, 39, INK);
-    rect(228, 75, 48, 33, MUTED);
+    rect(223, 65, 58, 4, CITRUS);
+    rect(221, 67, 62, 3, CITRUS);
+    rect(219, 69, 66, 50, CITRUS);
+    rect(224, 116, 56, 2, EDGE);
+    rect(225, 72, 54, 42, INK);
+    rect(228, 75, 48, 36, MUTED);
     file_text(240, 88, "Flip", 4, WHITE);
     rect(240, 99, 23, 1, CITRUS);
 
-    // Recessed hinge, equally tall lower shell, and real V90 control positions.
-    rect(223, 118, 58, 8, EDGE);
-    rect(235, 119, 34, 5, CITRUS);
-    rect(219, 126, 66, 55, CITRUS);
+    // The full-width hinge touches both shells; its seams are the only breaks.
+    rect(219, 119, 66, 6, EDGE);
+    rect(222, 120, 60, 2, CITRUS);
+    rect(228, 120, 1, 4, EDGE);
+    rect(250, 120, 1, 4, EDGE);
+    rect(274, 120, 1, 4, EDGE);
+    rect(219, 125, 66, 56, CITRUS);
     rect(223, 181, 58, 4, CITRUS);
     rect(223, 128, 58, 36, EDGE);
     rect(224, 129, 56, 34, CITRUS);
-    rect(230, 134, 6, 18, INK);
-    rect(224, 140, 18, 6, INK);
-    rect(232, 141, 2, 4, MUTED);
+    rect(232, 134, 6, 18, BEZEL);
+    rect(226, 140, 18, 6, BEZEL);
+    rect(234, 142, 2, 2, EDGE);
     rect(249, 133, 4, 4, BEZEL);
     static const unsigned buttons[][2] = {{267,134},{261,140},{273,140},{267,146}};
     for (unsigned i = 0; i < sizeof(buttons) / sizeof(*buttons); ++i) {
@@ -747,7 +751,6 @@ static void welcome_handheld(void)
     for (unsigned y = 169; y < 179; y += 3)
         for (unsigned x = 225; x < 280; x += 3)
             rect(x, y, 1, 1, (x < 239 || x > 265) ? BEZEL : EDGE);
-    rect(251, 174, 2, 2, WHITE);
 }
 
 static void render_welcome(unsigned page, bool clean_install)
