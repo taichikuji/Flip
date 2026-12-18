@@ -324,7 +324,9 @@ done
 **Experimental PS1 on dev.27 (original V90):** Resident Evil 3: Nemesis ran
 without an official BIOS using PCSX ReARMed's HLE fallback. At the system clock
 it had sustained slowdown. A 600 MHz per-core setting made it noticeably
-faster and closer to playable, but slowdowns remained. The default stays
+faster and closer to playable, but slowdowns remained. The improvement was
+still observed after power cycling and relaunching the game. PS1 memory-card
+save and reload were not tested in this run. The default stays
 **System Default (core)**. The 600–720 MHz settings are optional experiments,
 not a validated range for this game; 720 MHz was not tested in this run.
 **Expect bugs and slowdowns.**

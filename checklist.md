@@ -405,6 +405,8 @@ Evidence: [dev22/dev23 hardware runs](docs/V90-HARDWARE-VALIDATION.md).
 - [x] Run Resident Evil 3: Nemesis without an official BIOS. At 600 MHz it
   ran noticeably better but still slowed down. PS1 remains experimental;
   expect bugs. See [the dev.27 PS1 notes](docs/RETROARCH.md#cpu-frequency-by-core-original-v90-family).
+- [x] Power off and back on, then relaunch Nemesis. The observed performance
+  improvement with the saved 600 MHz setting persisted.
 - [ ] Validate PCSX ReARMed with real PS1 content on the V90, including
   streaming, audio, exit and memory-card persistence.
 
