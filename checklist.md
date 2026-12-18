@@ -404,6 +404,14 @@ Evidence: [dev22/dev23 hardware runs](docs/V90-HARDWARE-VALIDATION.md).
 - [ ] Validate PCSX ReARMed with real PS1 content on the V90, including
   streaming, audio, exit and memory-card persistence.
 
+### Physical smoke checks already confirmed
+
+Maintainer observations on development builds, 2026-12-18. These are smoke checks, not a sign-off for the exact release candidate.
+
+- [x] Play Pokémon Emerald on the original V90. Gameplay was noticeably better, with occasional slowdowns.
+- [x] Save an in-game Pokémon Emerald save on the original V90. Save worked; persistence across a full power cycle was not separately recorded in this check.
+- [x] Play music in Flip Music on the original V90. Basic playback worked.
+
 ## Cloud follow-up from 1cc5899764ec95279ee02c817a7ccd4fd4958f3a
 
 [Whole-tree audit, exact evidence, limits and remaining gates](docs/CLOUD-1.0-AUDIT.md).

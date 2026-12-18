@@ -91,6 +91,16 @@ core and BIOS mode. Use the [VM suite](V90-VM.md) first for catalog, storage,
 save fixtures and bad-input regressions. Use the physical V90 for timing,
 audio, input, USB and power. Test a fresh spare card, not the only copy of DATA.
 
+### Physical smoke checks already confirmed
+
+Maintainer observations on development builds, 2026-12-18. These are smoke checks, not a sign-off for the exact release candidate.
+
+- [x] Play Pokémon Emerald on the original V90. Gameplay was noticeably better, with occasional slowdowns.
+- [x] Save an in-game Pokémon Emerald save on the original V90. Save worked; persistence across a full power cycle was not separately recorded in this check.
+- [x] Play music in Flip Music on the original V90. Basic playback worked.
+
+### Remaining release-candidate checks
+
 - [ ] **Boot/storage/USB:** first boot and subsequent boot; DATA persists
   across clean shutdown; MTP copy then Games refresh; serial still answers
   after three game exits and a cable reconnect; verify wrong or ambiguous
