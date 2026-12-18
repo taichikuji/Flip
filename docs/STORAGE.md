@@ -30,7 +30,7 @@ screens. USB and storage diagnostics stay in FLIPBOOT.TXT.
    there. The read-only Linux system partition may prompt macOS to initialize
    it; choose **Ignore**. You can also reach the same volume via **USB Tools → File Transfer** with an MTP client.
 
-New images ship with 256 MiB of dedicated microSD swap. **FLIPSWAP** is
+Flip reserves 256 MiB of dedicated microSD swap on the card. **FLIPSWAP** is
 partition 3, immediately after SYSTEM. DATA is partition 4 and occupies
 the remaining space through the end of the card. Flip checks the partition table and the live device geometry
 before activating swap. Missing or invalid swap is logged without blocking
@@ -53,8 +53,9 @@ serial path or enables low-battery shutdown.
 
 ## Compact clean install
 
-Set `FLIP_COMPACT=1` when building to omit the unused swap area from the
-image file. The MBR still reserves the same P3 extent. On a card with that
+By default the image ends immediately after SYSTEM. The MBR reserves P3
+at its final size, so the card needs room for swap and at least 64 MiB
+of DATA beyond the image. On a card with that
 exact layout and no P4, the compact first-boot welcome asks you to confirm a
 clean install. Only after confirmation does Flip initialize the swap header
 and clear the first 4 KiB of the future DATA extent. It flushes both writes
@@ -63,14 +64,19 @@ its existing checks. A power cut before the layout is committed leaves the
 card eligible for the same confirmation on retry; an existing P4 is never
 eligible for the compact initialization step.
 
-## Reusing a microSD card
+After the power cycle, check `/proc/swaps` over USB serial for
+`/dev/mmcblk0p3` and verify that DATA is mounted. The early swap check
+can log “not enabled” before confirmation. Setup retries activation after
+initializing P3. A normal boot never repeats this initialization.
 
-New clean-install images include 4 KiB of zeros after swap. Flashing the full
+## Full and older images
+
+Full images built with `FLIP_COMPACT=0` include 4 KiB of zeros after swap. Flashing the full
 image overwrites that span, including any old FAT32 backup boot sector at
 the proposed DATA start. Partition offsets and the installer check are
 unchanged. Back up the entire old card first: this is not an in-place update.
 
-Older images (including dev24) end at swap. A normal flash only overwrites
+Some older images (including dev24) end at swap. A normal flash only overwrites
 the image length, so they can leave stale DATA header bytes on reused cards.
 Flip refuses to format if those bytes are nonzero, shows **DATA NOT MOUNTED**
 on Home and records the refusal in `FLIPBOOT.TXT`.

@@ -57,7 +57,12 @@ with tempfile.TemporaryDirectory() as work:
     with image.open("rb") as f:
         f.seek(swap_start * sector)
         swap_header = f.read(4096)
-    assert swap_header[-10:] == b"SWAPSPACE2"
+    compact = mbr[440:444] == b"FLPC"
+    if compact:
+        assert image.stat().st_size == swap_start * sector
+    else:
+        assert swap_header[-10:] == b"SWAPSPACE2"
+    initialized = mbr[:440] + b"FLPA" + mbr[444:]
     for size, label in ((2_000_000_000, "DATA"), (16_000_000_000, "DATA"),
                         (64_000_000_000, "DATA"), (2_000_000_000, "FLIPDATA")):
         disk = tmp / "test.img"
@@ -68,8 +73,27 @@ with tempfile.TemporaryDirectory() as work:
             for x, msg in ((8192, b"bootloader stays"), (boot_region, b"root stays")):
                 f.seek(x); f.write(msg)
             f.seek(swap_start * sector)
-            f.write(swap_header)
+            if compact:
+                # A flash stops at SYSTEM and leaves a reused card's tail intact.
+                f.write(b"X" * 4096)
+                f.seek(data_offset)
+                f.write(b"Y" * 4096)
+            else:
+                f.write(swap_header)
             f.truncate(size // sector * sector)
+        if compact:
+            cmd(disk, "probe", "compact")
+            cmd(disk, "swap", rc=1)
+            cmd(disk, "prepare", rc=1)
+            cmd(disk, "initialize")
+            with disk.open("rb") as f:
+                assert f.read(512) == initialized
+                f.seek(swap_start * sector)
+                swap_header = f.read(4096)
+                assert swap_header[-10:] == b"SWAPSPACE2"
+                f.seek(data_offset)
+                assert f.read(4096) == bytes(4096)
+        cmd(disk, "initialize", rc=1)
         cmd(disk, "swap", f"{swap_start} {swap_length}")
         cmd(disk, "probe", "new")
         cmd(disk, "activate", rc=1)
@@ -80,7 +104,7 @@ with tempfile.TemporaryDirectory() as work:
         cmd(disk, "finish", rc=1)
         with disk.open("rb") as f:
             staged = f.read(512)
-            assert staged[:494] == mbr[:494] and staged[510:] == mbr[510:]
+            assert staged[:494] == initialized[:494] and staged[510:] == mbr[510:]
             assert staged[498] == 0xDA
             assert struct.unpack_from("<II", staged, 502) == (data_start, n)
             assert staged[478:494] == mbr[478:494]
@@ -104,6 +128,8 @@ with tempfile.TemporaryDirectory() as work:
         cmd(disk, "probe", f"formatted {data_start} {n}")
         cmd(disk, "finish", f"ready {data_start} {n}")
         cmd(disk, "activate", rc=1)
+        cmd(disk, "initialize", rc=1)
+        cmd(disk, "swap", f"{swap_start} {swap_length}")
         cmd(disk, "prepare", f"ready {data_start} {n}")
         cmd(disk, "finish", f"ready {data_start} {n}")
         got = subprocess.check_output([mtools / "mtype", "-i", fs, "::Music/keep.txt"])

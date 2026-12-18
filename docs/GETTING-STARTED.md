@@ -3,7 +3,8 @@
 ## 1. First boot
 
 Flash the image to a spare or backed-up microSD card: flashing erases it.
-Follow the setup on the V90. When the screen says it is safe, move the
+On a compact image, press **A** at **Erase old DATA?** only after backing
+up the card. Flip initializes 256 MiB of swap and sets up DATA automatically. When the screen says it is safe, move the
 power switch **OFF**, then **ON**. Flip uses the card's free space for
 **DATA**, the volume you can open on your computer. Leave **BOOT**
 and **SYSTEM** alone. Existing cards keep their original names

@@ -31,15 +31,16 @@ Without `--keep-work`, the downloaded packages and build workspace are removed o
 
 1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses SPL/U-Boot and the board DTB, changing only the backlight levels to add 5% steps. [The kernel builder](../kernel/build.sh) builds Linux and matching modules with MULTIUSER enabled so apps can drop privileges. Flip packages its own boot script from `scripts/boot.cmd`, which retains the V90-specific arguments from U-Boot and sets `rootfstype=squashfs`.
 2. Assembles a new 8 MiB boot FAT with the V90 profile. Extracts the hash-checked RetroArch, Gambatte and Gearboy files from MAIN for the standard image. Builds Flip's own read-only root filesystem from `rootfs/`, using a pinned ARMv5-compatible Debian BusyBox. Builds [Flip Music](MUSIC.md) with the pinned fixed-point mpg123 decoder and the existing ALSA runtime.
-3. Packs SYSTEM as SquashFS with LZ4 and 64 KiB blocks, recording all files as root-owned without changing host ownership. Btrfs tools are only used to read the upstream Miyoo image; the Flip kernel has no Btrfs support. The loader stays at `0x2000`, BOOT at LBA 2048, and SYSTEM at LBA 18432, padded to the same 128 MiB (320 MiB with `FLIP_PARITY=1`). The image includes a dedicated 256 MiB swap partition (P3); [first boot creates DATA](STORAGE.md) as P4 after it. The full standard raw image is 412,094,464 bytes.
+3. Packs SYSTEM as SquashFS with LZ4 and 64 KiB blocks, recording all files as root-owned without changing host ownership. Btrfs tools are only used to read the upstream Miyoo image; the Flip kernel has no Btrfs support. The loader stays at `0x2000`, BOOT at LBA 2048, and SYSTEM at LBA 18432, padded to the same 128 MiB (320 MiB with `FLIP_PARITY=1`). The raw image ends at SYSTEM. The MBR reserves 256 MiB for swap (P3). [First boot](STORAGE.md) initializes swap and creates DATA (P4) after confirmation.
 
-For a **compact clean-install test image**, use `FLIP_COMPACT=1 ./build.sh`.
-The standard raw image is 137 MiB: BOOT and SYSTEM are written by the
-flasher, while the 256 MiB swap partition is initialized on the V90 after
-the user confirms the first-boot clean install. It retains the full image's
-partition offsets. Use a spare or backed-up card; never use either image as
-an in-place update. Until the compact path is validated on a physical V90,
-the full image remains the default.
+The default raw image is **137 MiB** (143,654,912 bytes), or 329 MiB with
+`FLIP_PARITY=1`. Omitting the empty swap area reduces the number of bytes to
+write. XZ already compresses zeros efficiently, so download sizes change little.
+
+For the previous full layout, run `FLIP_COMPACT=0 ./build.sh` with `mkswap`
+available. This includes the swap header and padding through the first
+4 KiB of the future DATA partition (412,094,464 bytes total for standard).
+Both variants require a clean flash to a spare or backed-up card.
 
 The build starts from a clean checkout and needs no copy of an earlier Flip image. U-Boot and BusyBox come from pinned binaries. UUIDs and timestamps vary between builds. [Corresponding upstream sources and package versions](UPSTREAM.md).
 
@@ -65,7 +66,7 @@ See [first-boot storage setup](STORAGE.md) for the manual power cycle and file-c
 
 Run `python3 tests/test_rootfs_image.py dist/Flip-v90-dev.img` with
 `mtools` and `unsquashfs` on PATH (both in the retained build tools). It
-checks the MBR, the swap header, the packed boot script, SquashFS settings, every inode owner
+checks the MBR, the swap reservation, the header on full images, the packed boot script, SquashFS settings, every inode owner
 and the modes needed by apps, without mounting the image.
 
 ## Linux host checks

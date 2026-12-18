@@ -20,7 +20,12 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
-for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison m4 bc depmod patch mkswap; do
+case ${FLIP_COMPACT-1} in
+    1) ;;
+    0) command -v mkswap >/dev/null || { echo "Missing host command: mkswap" >&2; exit 2; } ;;
+    *) echo "FLIP_COMPACT must be 0 or 1" >&2; exit 2 ;;
+esac
+for cmd in curl python3 dpkg-deb sha256sum mktemp tar xz bzip2 make gcc flex bison m4 bc depmod patch; do
     command -v "$cmd" >/dev/null || { printf 'Missing host command: %s\n' "$cmd" >&2; exit 2; }
 done
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||

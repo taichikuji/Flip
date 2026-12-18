@@ -465,3 +465,10 @@ GBA is playable in dev.27. PS1 remains experimental.
 - [x] Host suite, renderer and title sanitizer tests, ARM builds, ARM926 QEMU interaction tests and 33 matching frames.
 - [x] On the original V90, verified in order: LCD, keypad, palette persistence,
   playback with the backlight off, and the power switch sequence (maintainer, 2026-12-18).
+
+## Compact SD images by default
+
+- [x] Reserve the same 256 MiB P3 and initialize it after first-boot confirmation. Keep `FLIP_COMPACT=0` for full images.
+- [x] Repack verified dev27 BOOT and SYSTEM with the production writer. The full image compressed with `xz -T2 -6` reproduced the published SHA-256. The compact image kept both partitions byte-identical. Raw bytes fell from 412,094,464 to 143,654,912 and XZ bytes from 57,849,416 to 57,809,092.
+- [x] Host suite and compact image inspection passed. ARM926 QEMU ran dev27 storage and FAT tools on both layouts with 2, 16 and 64 GB sparse cards. DATA and legacy FLIPDATA retained the test file. Reinitialization was refused.
+- [ ] Flash a backed-up card on the original V90. Confirm setup, power cycle when prompted, check P3 in `/proc/swaps` and verify a file on DATA survives a second boot.

@@ -1,9 +1,11 @@
 """Exercise the image layout and swapon decision without any real block device."""
 from pathlib import Path
+import os
 import struct
 import subprocess
 import sys
 import tempfile
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -19,8 +21,10 @@ with tempfile.TemporaryDirectory() as work:
         with system.open("wb") as fd:
             fd.truncate(mib * 1024**2)
         image = tmp / f"card-{mib}.img"
-        write_disk(image, bytes(510) + b"\x55\xaa", bytes(2047 * SECTOR),
-                   boot, system, system.stat().st_size, tmp)
+        inputs = (bytes(510) + b"\x55\xaa", bytes(2047 * SECTOR),
+                  boot, system, system.stat().st_size, tmp)
+        with patch.dict(os.environ, FLIP_COMPACT="0"):
+            write_disk(image, *inputs)
         (tmp / "swap.img").unlink()
         start = ROOT_LBA + mib * 2048
         with image.open("rb") as fd:
@@ -42,16 +46,17 @@ with tempfile.TemporaryDirectory() as work:
             assert old_header == bytes(4096), "flash left stale DATA header bytes"
         assert image.stat().st_size == data_start + DATA_HEADER_BYTES
         image2 = tmp / f"compact-{mib}.img"
-        write_disk(image2, bytes(510) + b"\x55\xaa", bytes(2047 * SECTOR),
-                   boot, system, system.stat().st_size, tmp, compact=True)
+        with patch.dict(os.environ):
+            os.environ.pop("FLIP_COMPACT", None)
+            write_disk(image2, *inputs)
         assert image2.stat().st_size == start * SECTOR
         with image2.open("rb") as fd:
             compact_mbr = fd.read(SECTOR)
         assert compact_mbr[:440] == mbr[:440] and compact_mbr[440:444] == b"FLPC"
         assert compact_mbr[444:] == mbr[444:]
         assert not (tmp / "swap.img").exists()
-    print("PASS: compact standard and parity images end before P3 with identical extents")
-    print("PASS: standard and parity flash images clear the DATA guard span after swap")
+    print("PASS: default standard and parity images end before P3 with identical extents")
+    print("PASS: full images clear the DATA guard span after swap")
 
     source = (ROOT / "rootfs/etc/flip-swap").read_text()
     entries = (ROOT / "rootfs/etc/inittab").read_text().splitlines()

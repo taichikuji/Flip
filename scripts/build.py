@@ -300,12 +300,13 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     with data.open("r+b") as stream:
         stream.truncate(system_size)
 
-    write_disk(out, mbr, gap, boot, data, system_size, work,
-               compact=os.environ.get("FLIP_COMPACT") == "1")
+    write_disk(out, mbr, gap, boot, data, system_size, work)
     print(f"{out.name}: {out.stat().st_size} bytes")
 
 
-def write_disk(out, mbr, gap, boot, system, system_size, work, *, compact=False):
+def write_disk(out, mbr, gap, boot, system, system_size, work):
+    # Reserve P3 in the MBR, but normally let confirmed setup write its header.
+    compact = os.environ.get("FLIP_COMPACT", "1") == "1"
     sectors = system_size // SECTOR
     swap_start = ROOT_LBA + sectors
     new_mbr = bytearray(mbr)
