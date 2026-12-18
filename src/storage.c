@@ -1,4 +1,4 @@
-/* First-boot storage allocator. Only edits the third MBR entry on a marked Flip card. */
+/* First-boot storage allocator. Only edits the fourth MBR entry on a marked Flip card. */
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <inttypes.h>
@@ -21,7 +21,7 @@ enum { SECTOR = 512, TABLE = 446, BOOT_LEN = 16384, ROOT_START = 18432,
        SWAP_LEN = 256 * 2048, DATA_START = SWAP_START + SWAP_LEN,
        MIN_DATA = 131072, PENDING = 0xda, FAT32_LBA = 0x0c };
 // Coupled to build.py’s MBR signature; a previous Flip release is not a blank installer.
-static const char marker[] = "FLP9";
+static const char marker[] = "FLPA";
 static const unsigned char blank[SECTOR];
 
 static uint32_t get32(const unsigned char *p)
@@ -71,7 +71,7 @@ static bool read_fat(int fd, const char *path, bool fixture,
     if (fixture)
         return pread(fd, fat, SECTOR, off) == SECTOR;
 
-    // mkfs writes via P3. A buffered read of the parent disk can still see
+    // mkfs writes via P4. A buffered read of the parent disk can still see
     // the zero sector cached before formatting, even after sync.
     int direct = open(path, O_RDONLY | O_NOFOLLOW | O_DIRECT);
     if (direct < 0)
@@ -86,11 +86,11 @@ static bool read_fat(int fd, const char *path, bool fixture,
 
 static bool activate_partition(int fd, uint32_t length, bool fixture)
 {
-    // Add only P3 to the live map, never rescan the mounted system partition.
+    // Add only P4 to the live map, never rescan the mounted system partition.
     struct blkpg_partition part = {
         .start = (long long)DATA_START * SECTOR,
         .length = (long long)length * SECTOR,
-        .pno = 3,
+        .pno = 4,
     };
     if (fixture) {
         printf("add %d %lld %lld\n", part.pno, part.start, part.length);
@@ -138,12 +138,12 @@ static bool run(const char *action, const char *path, bool fixture)
         memcmp(mbr + 440, marker, 4) ||
         !extent(mbr + TABLE, 0x80, 0x0b, 2048, BOOT_LEN) ||
         !extent(mbr + TABLE + 16, 0, 0x83, ROOT_START, ROOT_LEN) ||
-        !extent(mbr + TABLE + 48, 0, 0x82, SWAP_START, SWAP_LEN))
+        !extent(mbr + TABLE + 32, 0, 0x82, SWAP_START, SWAP_LEN))
         goto done;
-    unsigned char *p = mbr + TABLE + 32;
+    unsigned char *p = mbr + TABLE + 48;
     const uint32_t length = (uint32_t)((total - DATA_START) & ~UINT64_C(1));
     if (swap) {
-        // Never hand the caller a swap extent overlapping an unexpected P3.
+        // Never hand the caller a swap extent overlapping an unexpected P4.
         if (!memcmp(p, blank, 16) || extent(p, 0, PENDING, DATA_START, length) ||
             extent(p, 0, FAT32_LBA, DATA_START, length)) {
             printf("%u %u\n", SWAP_START, SWAP_LEN);

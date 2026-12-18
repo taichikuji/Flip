@@ -1,8 +1,8 @@
 #!/bin/sh
 # Invoked once by init, before the menu. Never run this on a user-supplied path.
 set -efu
-disk=/dev/mmcblk0p3
-sys=/sys/class/block/mmcblk0p3
+disk=/dev/mmcblk0p4
+sys=/sys/class/block/mmcblk0p4
 target=/run/flip-data
 
 if [ "${1:-}" = stop ]; then
@@ -88,7 +88,7 @@ if [ "$1" = new ]; then
         cycle_after_setup=true
     else
         # A cold boot can discover the pending entry. Never format the disk itself.
-        report "live P3 unavailable; finishing after a manual power cycle"
+        report "live P4 unavailable; finishing after a manual power cycle"
         cycle_power continue
     fi
 fi
@@ -98,7 +98,7 @@ if ! { [ "$#" -eq 3 ] && [ -b "$disk" ] &&
        [ "$(cat "$sys/start")" = "$2" ] &&
        [ "$(cat "$sys/size")" = "$3" ]; }; then
     if "$cycle_after_setup"; then
-        report "live P3 geometry unconfirmed; finishing after a manual power cycle"
+        report "live P4 geometry unconfirmed; finishing after a manual power cycle"
         cycle_power continue
     fi
     report "kernel partition map mismatch; skipped"

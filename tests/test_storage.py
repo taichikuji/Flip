@@ -74,16 +74,16 @@ with tempfile.TemporaryDirectory() as work:
         cmd(disk, "probe", "new")
         cmd(disk, "activate", rc=1)
         cmd(disk, "prepare", "reboot")
-        cmd(disk, "activate", f"add 3 {data_offset} {n * sector}")
+        cmd(disk, "activate", f"add 4 {data_offset} {n * sector}")
         cmd(disk, "probe", f"blank {data_start} {n}")
         cmd(disk, "prepare", f"blank {data_start} {n}")
         cmd(disk, "finish", rc=1)
         with disk.open("rb") as f:
             staged = f.read(512)
-            assert staged[:478] == mbr[:478] and staged[494:] == mbr[494:]
-            assert staged[482] == 0xDA
-            assert struct.unpack_from("<II", staged, 486) == (data_start, n)
-            assert staged[494:510] == mbr[494:510]
+            assert staged[:494] == mbr[:494] and staged[510:] == mbr[510:]
+            assert staged[498] == 0xDA
+            assert struct.unpack_from("<II", staged, 502) == (data_start, n)
+            assert staged[478:494] == mbr[478:494]
             f.seek(swap_start * sector); assert f.read(4096) == swap_header
             f.seek(8192); assert f.read(16) == b"bootloader stays"
             f.seek(boot_region); assert f.read(10) == b"root stays"
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory() as work:
             f.seek(swap_start * sector); assert f.read(4096) == swap_header
             f.seek(data_offset)
             assert f.read(512) == before
-        assert [i for i in range(512) if final[i] != staged[i]] == [482]
+        assert [i for i in range(512) if final[i] != staged[i]] == [498]
         print(f"PASS: {size // 1_000_000_000} GB, {label} FAT32, label and 5243007 bytes preserved")
         disk.unlink()
         fat.unlink()
@@ -121,8 +121,9 @@ with tempfile.TemporaryDirectory() as work:
     for desc, sl, replacement in (
         ("unmarked image", slice(440, 444), b"OLD!"),
         ("wrong boot extent", slice(454, 458), struct.pack("<I", 4096)),
-        ("foreign third partition", slice(482, 483), b"\x0c"),
-        ("foreign fourth partition", slice(498, 499), b"\x83"),
+        ("foreign swap partition", slice(482, 483), b"\x0c"),
+        ("foreign DATA partition", slice(498, 499), b"\x83"),
+        ("previous swap layout", slice(440, 444), b"FLP9"),
     ):
         disk = tmp / "reject.img"
         changed = bytearray(mbr)

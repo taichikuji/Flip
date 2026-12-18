@@ -22,9 +22,9 @@ with tempfile.TemporaryDirectory() as temp:
 
     paths = {
         "/proc/cmdline": root / "cmdline",
-        "/dev/mmcblk0p3": root / "disk",
+        "/dev/mmcblk0p4": root / "disk",
         "/dev/tty1": root / "tty",
-        "/sys/class/block/mmcblk0p3": root,
+        "/sys/class/block/mmcblk0p4": root,
         "/run/flip-data": root / "data",
         "/bin/flip-menu": executable("menu", 'echo "screen ${2:-welcome}" >> actions\nexit "${RENDER:-0}"\n'),
         "/etc/flip-checkpoint": executable("log", """
@@ -106,7 +106,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
         assert result.returncode == 99
         assert events == ["screen prepare", "prepare", "activate", "screen continue",
                           "waiting-for-switch"], events
-    print("PASS: cold power cycle is requested without formatting if live P3 is unconfirmed")
+    print("PASS: cold power cycle is requested without formatting if live P4 is unconfirmed")
 
     result, events = run("new", fail_format=True)
     assert result.returncode == 99

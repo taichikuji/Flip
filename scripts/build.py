@@ -312,16 +312,16 @@ def write_disk(out, mbr, gap, boot, system, system_size, work):
     run("mkswap", "--pagesize", str(SWAP_PAGE), "--label", "FLIPSWAP",
         "--uuid", "clear", swap)
     new_mbr = bytearray(mbr)
-    new_mbr[440:444] = b"FLP9"  # allocator requires the swap-aware layout
+    new_mbr[440:444] = b"FLPA"  # allocator requires the swap-aware layout
     new_mbr[446:510] = (entry(BOOT_LBA, BOOT_SECTORS, 0x0B, True)
-                       + entry(ROOT_LBA, sectors, 0x83) + bytes(16)
-                       + entry(swap_start, SWAP_SECTORS, 0x82))
-    with out.open("xb") as disk, boot.open("rb") as p1, system.open("rb") as p2, swap.open("rb") as p4:
+                       + entry(ROOT_LBA, sectors, 0x83)
+                       + entry(swap_start, SWAP_SECTORS, 0x82) + bytes(16))
+    with out.open("xb") as disk, boot.open("rb") as p1, system.open("rb") as p2, swap.open("rb") as p3:
         disk.write(new_mbr)
         disk.write(gap)
         shutil.copyfileobj(p1, disk)
         shutil.copyfileobj(p2, disk)
-        copy_bytes(p4, disk, SWAP_PAGE)
+        copy_bytes(p3, disk, SWAP_PAGE)
         disk.truncate((swap_start + SWAP_SECTORS) * SECTOR)
 
 

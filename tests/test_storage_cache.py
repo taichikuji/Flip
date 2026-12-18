@@ -12,12 +12,12 @@ with tempfile.TemporaryDirectory() as work:
     total, start = 2_000_000_000 // 512, 804864
     length = (total - start) & ~1
     mbr, fat = bytearray(512), bytearray(512)
-    mbr[440:444], mbr[510:512] = b"FLP9", b"\x55\xaa"
+    mbr[440:444], mbr[510:512] = b"FLPA", b"\x55\xaa"
     for idx, (boot, kind, offset, sectors) in enumerate((
         (0x80, 0x0B, 2048, 16384),
         (0, 0x83, 18432, 262144),
-        (0, 0xDA, start, length),
         (0, 0x82, 280576, 524288),
+        (0, 0xDA, start, length),
     )):
         pos = 446 + idx * 16
         mbr[pos], mbr[pos + 4] = boot, kind
@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory() as work:
     env = {**os.environ, "FLIP_TEST_IMAGE": str(image)}
 
     def seed(partition_type, label):
-        mbr[482], fat[71:82] = partition_type, label
+        mbr[498], fat[71:82] = partition_type, label
         with image.open("wb") as file:
             file.write(mbr)
             file.seek(start * 512)
@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as work:
 
     def verify_unchanged(expected_type):
         with image.open("rb") as file:
-            mbr[482] = expected_type
+            mbr[498] = expected_type
             assert file.read(512) == mbr
             file.seek(start * 512)
             assert file.read(512) == fat

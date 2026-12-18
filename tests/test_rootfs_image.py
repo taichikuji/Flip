@@ -16,15 +16,15 @@ with tempfile.TemporaryDirectory() as work:
     image_path = Path(sys.argv[1])
     with image_path.open("rb") as image:
         mbr = image.read(512)
-        assert mbr[440:444] == b"FLP9" and mbr[510:] == b"\x55\xaa"
-        assert mbr[478:494] == bytes(16), "DATA must be absent before first boot"
+        assert mbr[440:444] == b"FLPA" and mbr[510:] == b"\x55\xaa"
+        assert mbr[494:510] == bytes(16), "DATA must be absent before first boot"
         p1, p2 = mbr[446:462], mbr[462:478]
         assert (p1[0], p1[4], *struct.unpack_from("<II", p1, 8)) == (0x80, 0x0B, 2048, 16384)
         start, length = struct.unpack_from("<II", p2, 8)
         assert (p2[0], p2[4], start) == (0, 0x83, 18432)
         assert length in (128 * 2048, 320 * 2048)
-        p4 = mbr[494:510]
-        assert (p4[0], p4[4], *struct.unpack_from("<II", p4, 8)) == (0, 0x82, start + length, SWAP_SECTORS)
+        p3 = mbr[478:494]
+        assert (p3[0], p3[4], *struct.unpack_from("<II", p3, 8)) == (0, 0x82, start + length, SWAP_SECTORS)
         assert image_path.stat().st_size == (start + length + SWAP_SECTORS) * 512
         image.seek((start + length) * 512)
         header = image.read(SWAP_PAGE)

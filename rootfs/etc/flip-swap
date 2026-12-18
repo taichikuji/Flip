@@ -1,7 +1,7 @@
 #!/bin/sh
 set -u
-disk=/dev/mmcblk0p4
-sys=/sys/class/block/mmcblk0p4
+disk=/dev/mmcblk0p3
+sys=/sys/class/block/mmcblk0p3
 IFS= read -r cmdline < /proc/cmdline
 case " $cmdline " in
     *" root=/dev/mmcblk0p2 "*) ;;
@@ -11,7 +11,7 @@ geometry=$(/bin/flip-storage swap 2>/dev/null) || geometry=
 if [ -n "$geometry" ] && [ -b "$disk" ] &&
    [ "$geometry" = "$(cat "$sys/start" 2>/dev/null) $(cat "$sys/size" 2>/dev/null)" ] &&
    /bin/busybox swapon "$disk"; then
-    /etc/flip-checkpoint "SWAP: enabled on mmcblk0p4 (256 MiB)"
+    /etc/flip-checkpoint "SWAP: enabled on mmcblk0p3 (256 MiB)"
 else
     /etc/flip-checkpoint "SWAP: not enabled; missing, invalid or unavailable"
 fi

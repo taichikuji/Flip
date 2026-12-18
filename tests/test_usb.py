@@ -104,11 +104,11 @@ exec sleep 120
         command("files", 1)
         gadget()
         marker.touch()
-        for source, options in (("tmpfs", "rw"), (f"{temp}/dev/mmcblk0p3", "ro")):
+        for source, options in (("tmpfs", "rw"), (f"{temp}/dev/mmcblk0p4", "ro")):
             mounts.write_text(f"{source} {data} vfat {options},nosuid 0 0\n")
             command("files", 1)
             gadget()
-        mounts.write_text(f"{temp}/dev/mmcblk0p3 {data} vfat rw,nosuid 0 0\n")
+        mounts.write_text(f"{temp}/dev/mmcblk0p4 {data} vfat rw,nosuid 0 0\n")
         command("files")
         gadget("g_ffs")
         blocked = subprocess.run(["sh", gate], env=env, capture_output=True, text=True)

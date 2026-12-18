@@ -24,9 +24,9 @@ with tempfile.TemporaryDirectory() as work:
         start = ROOT_LBA + mib * 2048
         with image.open("rb") as fd:
             mbr = fd.read(SECTOR)
-            assert mbr[440:444] == b"FLP9" and mbr[478:494] == bytes(16)
-            assert mbr[498] == 0x82
-            assert struct.unpack_from("<II", mbr, 502) == (start, SWAP_SECTORS)
+            assert mbr[440:444] == b"FLPA" and mbr[494:510] == bytes(16)
+            assert mbr[482] == 0x82
+            assert struct.unpack_from("<II", mbr, 486) == (start, SWAP_SECTORS)
             fd.seek(start * SECTOR)
             header = fd.read(SWAP_PAGE)
             assert header[-10:] == b"SWAPSPACE2"
@@ -37,8 +37,8 @@ with tempfile.TemporaryDirectory() as work:
     source = (ROOT / "rootfs/etc/flip-swap").read_text()
     entries = (ROOT / "rootfs/etc/inittab").read_text().splitlines()
     assert entries.index("::sysinit:/etc/flip-init") < entries.index("::sysinit:/etc/flip-swap") < entries.index("::sysinit:/etc/flip-data")
-    for path, name in (("/proc/cmdline", "cmdline"), ("/dev/mmcblk0p4", "mmcblk0p4"),
-                       ("/sys/class/block/mmcblk0p4", "sys"), ("/bin/flip-storage", "flip-storage"),
+    for path, name in (("/proc/cmdline", "cmdline"), ("/dev/mmcblk0p3", "mmcblk0p3"),
+                       ("/sys/class/block/mmcblk0p3", "sys"), ("/bin/flip-storage", "flip-storage"),
                        ("/bin/busybox", "busybox"), ("/etc/flip-checkpoint", "flip-checkpoint")):
         source = source.replace(path, str(tmp / name))
     source = source.replace('[ -b "$disk" ]', '[ -f "$disk" ]')
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as work:
         stub.write_text("#!/bin/sh\n" + body + "\n")
         stub.chmod(0o755)
     (tmp / "sys").mkdir()
-    (tmp / "mmcblk0p4").touch()
+    (tmp / "mmcblk0p3").touch()
     (tmp / "sys/start").write_text("280576\n")
     (tmp / "sys/size").write_text("524288\n")
     for root, geometry, rc, called in (("mmcblk0p2", "280576 524288", "0", True),
@@ -63,6 +63,6 @@ with tempfile.TemporaryDirectory() as work:
             (tmp / name).write_text("")
         subprocess.run(["sh", "-c", source], cwd=tmp, check=True,
                        env={"GEOMETRY": geometry, "SWAPON_RC": rc, "PATH": "/bin:/usr/bin"})
-        assert (tmp / "calls").read_text() == (f"swapon {tmp}/mmcblk0p4\n" if called else "")
+        assert (tmp / "calls").read_text() == (f"swapon {tmp}/mmcblk0p3\n" if called else "")
         assert ("SWAP: enabled" in (tmp / "log").read_text()) == (called and rc == "0")
-    print("PASS: boot only activates the checked P4; invalid swap cannot block boot")
+    print("PASS: boot only activates the checked P3; invalid swap cannot block boot")

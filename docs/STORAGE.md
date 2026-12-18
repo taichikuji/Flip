@@ -31,8 +31,8 @@ screens. USB and storage diagnostics stay in FLIPBOOT.TXT.
    it; choose **Ignore**. You can also reach the same volume via **USB Tools → File Transfer** with an MTP client.
 
 New images ship with 256 MiB of dedicated microSD swap. **FLIPSWAP** is
-partition 4, immediately after SYSTEM. DATA remains partition 3, in the free
-space after swap. Flip checks the partition table and the live device geometry
+partition 3, immediately after SYSTEM. DATA is partition 4 and occupies
+the remaining space through the end of the card. Flip checks the partition table and the live device geometry
 before activating swap. Missing or invalid swap is logged without blocking
 boot. No swap file is created on DATA. Existing installations are not
 repartitioned in place; back up DATA before flashing a new image. The swap

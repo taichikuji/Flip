@@ -50,7 +50,7 @@ ssize_t __wrap_pread(int fd, void *buf, size_t size, off_t off)
 {
     if (off == 804864 * 512L) {
         if (fd != direct_fd) {
-            /* The old disk cache still sees the zero sector read before mkfs on P3. */
+            /* The old disk cache still sees the zero sector read before mkfs on P4. */
             memset(buf, 0, size);
             return (ssize_t)size;
         }

@@ -78,7 +78,7 @@ activate() {
       files)
         # Do not advertise an empty directory when the data volume failed to mount.
         [ -f "$data.mounted" ] && busybox awk -v target="$data" '
-            $1 == "/dev/mmcblk0p3" && $2 == target && $3 == "vfat" && $4 ~ /^rw(,|$)/ { found=1 }
+            $1 == "/dev/mmcblk0p4" && $2 == target && $3 == "vfat" && $4 ~ /^rw(,|$)/ { found=1 }
             END { exit !found }
         ' /proc/mounts || { echo "SD data partition is not mounted read-write"; return 1; }
         mkdir -p "$ffs" || return 1
