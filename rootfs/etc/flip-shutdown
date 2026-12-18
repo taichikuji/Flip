@@ -15,10 +15,13 @@ fi
 
 stage usb
 # Do not remount the boot volume just to save the USB log during shutdown.
-FLIP_SHUTDOWN=1 /etc/flip-usb off || true
+usb_ok=0
+FLIP_SHUTDOWN=1 /etc/flip-usb off && usb_ok=1
 stage data
 data_ok=0
-/etc/flip-data stop && data_ok=1
+# A failed gadget stop can leave a responder writing DATA. Do not detach it
+# or signal safe removal until that writer has been stopped.
+[ "$usb_ok" = 1 ] && /etc/flip-data stop && data_ok=1
 stage sync
 sync_ok=0
 /bin/sync && sync_ok=1
