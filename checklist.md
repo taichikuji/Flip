@@ -106,14 +106,23 @@ of 1.0.
 
 ### Before publishing any flashable prerelease
 
-- [ ] Audit the exact binaries in the image: record pinned source, redistribution
-  terms, notices and embedded ROM/BIOS data. Inclusion in MiyooCFW is not a
-  substitute. See the [dev25 SNES and PicoDrive decisions](docs/TIER1-REDISTRIBUTION.md).
-- [ ] Boot and smoke-test the exact candidate in ARM926 QEMU (32 MiB), check the
-  actual bundled cores, and state what still needs the physical V90.
-- [ ] Before publishing, attach the flashable image, matching source archives,
-  inventory and SHA-256 checksums. Verify the tag, prerelease label and live
-  download links after publishing. A source-only release does not count.
+- [ ] Compare the actual core IDs and available systems in the final image with
+  the previous public image of the same scope. The full V90 baseline is dev24
+  (the same 70 core IDs as dev23). Record removals, replacements, or lost
+  compatibility before publication and get maintainer approval for any drop.
+  A reduced lab image is not the successor to the full image.
+- [ ] Review the exact shipped binaries, source pins, notices and embedded
+  ROM/BIOS data before packaging. Flag unresolved questions early without
+  silently changing the approved catalog. See the [core audit](docs/TIER1-REDISTRIBUTION.md).
+- [ ] Smoke-test the packaged image and the affected cores on ARM926 QEMU with
+  32 MiB. State what was tested and what still needs the physical V90.
+- [ ] Publish to GitHub Releases with **one clearly named flashable `.img.xz`**
+  as the primary download and link it at the top of the release notes.
+  Keep matching sources and notices available separately from the flash
+  download. Do not substitute Library links, chat attachments or source-only releases.
+- [ ] After publishing, verify that the tag points at the intended commit, the
+  release is marked as a prerelease, and the live image SHA-256 matches what
+  was tested. Do not report the release as published until these checks pass.
 
 ## P0: drag-and-drop homebrew on the original V90
 
