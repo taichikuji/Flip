@@ -3,7 +3,11 @@
 ## Commits
 
 - Use Conventional Commits in English: `type(scope): imperative summary`. Keep unrelated changes out of the commit. Preserve real contributor attribution; do not add automatic tool attribution.
-- For maintainer-authorized changes, use the GitHub-generated noreply address for `taichikuji` as both author and committer. Set Git identity per repository or per commit, never globally. Inspect outgoing local commits before pushing. In GitHub, verify that both roles are linked to `taichikuji`. The display name does not need to match the handle. Do not put personal names or email addresses in this file. Never rewrite shared history without explicit approval.
+- For maintainer-authorized changes, use the GitHub-generated noreply address for `taichikuji` as both author and committer. Set Git identity per repository or per commit, never globally. Inspect outgoing local commits before pushing. In GitHub, verify that both roles are linked to `taichikuji`. The display name does not need to match the handle. Never rewrite shared history without explicit approval.
+
+## Privacy
+
+- Use public handles where attribution is needed. Keep personal contact details, account identifiers, local paths that identify people, and secrets out of public code, documentation, screenshots, example logs, and release assets. Check changed files and release contents before publishing. Preserve upstream license notices.
 
 ## Authorized pushes and releases
 

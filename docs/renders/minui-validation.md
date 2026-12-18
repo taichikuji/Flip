@@ -48,8 +48,7 @@ CPU ticks. Both poll observations recorded one rendered frame and a 10,000 ms ti
 ## English labels and rendering optimization
 
 - Home, ROM options, warnings and footer hints use English. Titles and catalog IDs
-  are unchanged. Git author/committer identity is the verified account's existing
-  `Iván Pérez <48720361+taichikuji@users.noreply.github.com>`.
+  are unchanged.
 - ASCII glyph lookup is direct; text clipping measures once, then draws in one pass.
 - Bitmap rows are packed into bytes, with empty trailing rows omitted. All glyph
   pixels, including supported accented ROM titles and fallback characters, retain
