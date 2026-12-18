@@ -2,6 +2,7 @@
 """Build a test-only raw SD image using the pinned MiyooCFW release hardware files."""
 import argparse
 import hashlib
+import lzma
 import os
 from pathlib import Path
 import re
@@ -80,8 +81,8 @@ def set_runtime_permissions(root):
             path.chmod(0o700 if path == root / "root" else 0o755)
         elif path.parent.name in ("bin", "sbin") or path == root / "lib/libc.so":
             path.chmod(0o755)
-        elif path.parent == root / "etc":
-            path.chmod(0o755 if path.name.startswith("flip-") else 0o644)
+        elif path.is_relative_to(root / "etc"):
+            path.chmod(0o755 if path.parent == root / "etc" and path.name.startswith("flip-") else 0o644)
         elif path.is_relative_to(root / "usr") or path.name == "libgcc_s.so.1":
             path.chmod(0o644)
 
@@ -100,7 +101,39 @@ def configure_backlight(dtc, dtb):
                    input=updated, text=True, check=True)
 
 
-def install_games(main, root, work, parity):
+# These three dev.28 binaries differ from the stock Beta 2 cores.
+DEV_CORES = {
+    "gpsp": ("b0235cc22d23420d7cdd496f2bda5a3d4a18bc0bca5aec0d12a04a25c0069f7d", None),
+    "picodrive": ("35e0ce6c960410356eed6138e5b8f887c9f3f8d715a329e65b17a8730938d16c",
+                  "Sega - PicoDrive (Cyclone + CZ80)"),
+    "snes9x2002": ("c1dd2588642009e57c577de8c342c7a65b915a01a7cae2a55792b7a827f268f0",
+                   "SNES - Snes9x 2002 (plain cartridges)"),
+}
+
+
+def extract_dev_cores(archive, work, root):
+    # Extract an allowlist into scratch space. Never use the old filesystem as a base.
+    system = work / "reference.squashfs"
+    with lzma.open(archive) as src, system.open("xb") as dst:
+        src.seek(ROOT_LBA * SECTOR)
+        copy_bytes(src, dst, 128 * 1024**2)
+    notices = Path("usr/share/licenses/retroarch")
+    names = ("gpSP-COPYING.txt", "GBA-CANDIDATE.txt")
+    licenses = notices.parent / "dev25"
+    reference = work / "reference"
+    run("unsquashfs", "-no-progress", "-d", reference, system,
+        *(f"usr/lib/libretro/{key}_libretro.so" for key in DEV_CORES),
+        licenses, *(notices / name for name in names))
+    system.unlink()
+    shutil.copytree(reference / licenses, root / licenses)
+    shutil.copyfile(KIT / "licenses/beta2-sources.tsv", root / notices / "beta2-sources.tsv")
+    shutil.copyfile(KIT / "licenses/DejaVu.txt", root / "usr/share/fonts/dejavu/DejaVu.txt")
+    for name in names:
+        shutil.copyfile(reference / notices / name, root / notices / name)
+    return reference / "usr/lib/libretro"
+
+
+def install_games(main, root, work, parity, overrides=None):
     games = work / "games"
     games.mkdir()
     records = [line.split("\t") for line in (SCRIPTS / "beta2.tsv").read_text().splitlines()]
@@ -126,6 +159,12 @@ def install_games(main, root, work, parity):
     for key, title, formats, digest, info, info_digest, *_ in selected:
         core = source / "cores" / (key + "_libretro.so")
         check_hash(core, digest)
+        if overrides and key in DEV_CORES:
+            digest, label = DEV_CORES[key]
+            title = label or title
+            core.unlink()
+            core = overrides / core.name
+            check_hash(core, digest)
         core.rename(target / core.name)
         record = source / "core_info" / (info + "_libretro.info")
         check_hash(record, info_digest)
@@ -137,6 +176,25 @@ def install_games(main, root, work, parity):
     shutil.copyfile(SCRIPTS / "consoles.tsv", metadata / "consoles")
     shutil.copyfile(SCRIPTS / "legacy-save-core.txt", metadata / "legacy-save-core")
 
+
+
+def write_manifest(output, root, boot, gap):
+    if len(list((root / "usr/lib/libretro").glob("*_libretro.so"))) != 70:
+        raise ValueError("unexpected dev core count")
+    with output.open("x") as manifest:
+        print(f"{hashlib.sha256(gap).hexdigest()}  pre-BOOT/gap.bin", file=manifest)
+        for name in ("zImage", "suniv-f1c100s-miyoo.dtb", "boot.scr"):
+            data = subprocess.check_output(["mcopy", "-i", boot, "::" + name, "-"])
+            print(f"{hashlib.sha256(data).hexdigest()}  BOOT/{name}", file=manifest)
+        for path in sorted(root.rglob("*")):
+            if path.is_symlink() or not path.is_file():
+                continue
+            with path.open("rb") as stream:
+                if stream.read(4) != b"\x7fELF":
+                    continue
+                stream.seek(0)
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            print(f"{digest}  SYSTEM/{path.relative_to(root)}", file=manifest)
 
 
 def build(release, busybox, out, menu, storage, launcher, music_source, alsa_headers, zig, kernel, tools, work):
@@ -238,13 +296,16 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     system_mib = int(os.environ.get("FLIP_SYSTEM_MIB", "128"))
     if system_mib not in (128, 320):
         raise ValueError("unexpected SYSTEM size")
-    install_games(main, root, work, system_mib == 320)
+    archive = tools / "cores.img.xz"
+    parity = system_mib == 320 or archive.is_file()
     notices = root / "usr/share/licenses/retroarch"
     notices.mkdir(parents=True)
     documents = ["RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt",
                  "RetroArch.md", "RetroArch-components.txt"]
     documents += ["libretro-core-info-MIT.txt", "Gambatte-COPYING.txt"]
-    if system_mib == 320:
+    overrides = extract_dev_cores(archive, work, root) if archive.is_file() else None
+    install_games(main, root, work, parity, overrides)
+    if parity:
         documents.append("Beta2.md")
     for name in documents:
         shutil.copyfile(KIT / "licenses" / name, notices / name)
@@ -290,6 +351,8 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         raise ValueError("the USB serial module was not extracted")
 
     set_runtime_permissions(root)
+    if overrides:
+        write_manifest(tools / "binaries", root, boot, gap)
     data = work / "root.squashfs"
     system_size = system_mib * 1024 * 1024
     run("mksquashfs", root, data, "-comp", "lz4", "-b", "65536",

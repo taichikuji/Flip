@@ -8,12 +8,12 @@ from build import set_runtime_permissions
 
 with tempfile.TemporaryDirectory() as work:
     root = Path(work) / "root"
-    for name in ("bin", "usr/share/alsa/pcm", "usr/lib", "lib", "etc", "root"):
+    for name in ("bin", "usr/share/alsa/pcm", "usr/lib", "lib", "etc/retroarch-filters", "root"):
         (root / name).mkdir(parents=True, exist_ok=True)
     for path in [root, *root.rglob("*")]:
         path.chmod(0o700)
     for name in ("usr/share/alsa/alsa.conf", "usr/share/alsa/pcm/default.conf",
-                 "usr/lib/libasound.so.2.0.0", "etc/passwd"):
+                 "usr/lib/libasound.so.2.0.0", "etc/passwd", "etc/retroarch-filters/gba-mix.filt"):
         (root / name).touch(mode=0o600)
     (root / "bin/flip-music").touch(mode=0o700)
     (root / "usr/lib/libasound.so.2").symlink_to("libasound.so.2.0.0")

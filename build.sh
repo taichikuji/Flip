@@ -2,14 +2,16 @@
 set -euo pipefail
 
 usage() {
-    printf 'Usage: %s [--keep-work] [output.img]\n' "${0##*/}"
+    printf 'Usage: %s [--keep-work] [--bundle] [output.img]\n' "${0##*/}"
     printf 'Tested host: Debian 13 x86-64. No sudo or global package installation.\n'
 }
 
 keep=0
+bundle=0
 output=
 for arg in "$@"; do
     case "$arg" in
+        --bundle) bundle=1 ;;
         --keep-work) keep=1 ;;
         -h|--help) usage; exit 0 ;;
         -*) usage >&2; exit 2 ;;
@@ -20,6 +22,9 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
+if ((bundle)); then
+    export FLIP_COMPACT=1 FLIP_PARITY=0 FLIP_PANEL_SPLASH=0
+fi
 case ${FLIP_COMPACT-1} in
     1) ;;
     0) command -v mkswap >/dev/null || { echo "Missing host command: mkswap" >&2; exit 2; } ;;
@@ -41,6 +46,11 @@ if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" 
     exit 2
 fi
 
+if ((bundle)); then
+    for extra in "$output.xz" "$output.xz.sha256" "$output.binaries"; do
+        [[ ! -e $extra && ! -L $extra ]] || { echo "Output exists: $extra" >&2; exit 2; }
+    done
+fi
 kit=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/flip-build.XXXXXXXX")
 cleanup() {
@@ -62,6 +72,12 @@ fetch() {
     curl -fsSL --retry 2 --connect-timeout 20 --max-time 300 --output "$dest" -- "$url"
     printf '%s  %s\n' "$digest" "$dest" | sha256sum -c -
 }
+
+if ((bundle)); then
+    # Only three pinned cores and their notices come from the reference.
+    fetch 'https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.28/Flip-v90-dev28.img.xz' \
+        dfcc82f3deb15cacce1a8324c23827bc06c359b0a7966c44e4ee9118f85502f2 "$work/tools/cores.img.xz"
+fi
 
 pool=https://deb.debian.org/debian/pool/main
 tool() {
@@ -135,3 +151,9 @@ with src.open("rb") as source, target.open("xb") as dest:
     dest.truncate(src.stat().st_size)
 PY
 sha256sum -- "$output"
+if ((bundle)); then
+    python3 "$kit/tests/test_rootfs_image.py" "$output"
+    xz -T2 -6 -k -- "$output"
+    (set -C; cd -- "${output%/*}"; sha256sum -- "${output##*/}.xz" > "${output##*/}.xz.sha256")
+    (set -C; cat "$work/tools/binaries" > "$output.binaries")
+fi

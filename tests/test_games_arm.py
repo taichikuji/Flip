@@ -23,11 +23,23 @@ else:
     assert {p.name for p in core.parent.iterdir()} == {f"{key}_libretro.so" for key in selected}
 for name in required:
     assert (notices / name).read_bytes() == (tests.parent / "licenses" / name).read_bytes(), name
+overrides = {}
+if (notices / "GBA-CANDIDATE.txt").is_file():
+    sys.path.insert(0, str(tests.parent / "scripts"))
+    from build import DEV_CORES
+    assert selected is None and len(records) == 70
+    assert all((notices / name).is_file() for name in ("gpSP-COPYING.txt", "beta2-sources.tsv"))
+    for folder in ("gpsp", "picodrive", "snes9x2002"):
+        assert any((notices.parent / "dev25" / folder).iterdir())
+    overrides = DEV_CORES
 catalog = []
 for line in records:
     key, title, formats, digest, _, info_digest, *_ = line.split("\t")
     if selected is not None and key not in selected:
         continue
+    if key in overrides:
+        digest, label = overrides[key]
+        title = label or title
     catalog.append("\t".join((key, title, formats)))
     for folder, suffix, expected in ((core.parent, "so", digest), (meta, "info", info_digest)):
         assert hashlib.sha256((folder / f"{key}_libretro.{suffix}").read_bytes()).hexdigest() == expected

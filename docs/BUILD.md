@@ -27,6 +27,51 @@ The script downloads and checks SHA-256 for each input, extracts the image tools
 
 Without `--keep-work`, the downloaded packages and build workspace are removed on exit, including on failure. With the flag the script prints the directory it kept. If `/tmp` is small, set `TMPDIR` to an existing directory on a larger disk.
 
+## Compact V90 bundle for private testing
+
+From the checkout root, with the prerequisites above, run one command.
+
+```sh
+./build.sh --bundle
+```
+
+This checks the raw image with `tests/test_rootfs_image.py` and leaves four
+files under `dist/`. Use an empty destination or pass a new `.img` filename.
+
+| File | Contents |
+| --- | --- |
+| `Flip-v90-dev.img` | 137 MiB compact image for a clean install |
+| `Flip-v90-dev.img.xz` | The same image compressed with XZ |
+| `Flip-v90-dev.img.xz.sha256` | Verify with `(cd dist && sha256sum -c Flip-v90-dev.img.xz.sha256)` |
+| `Flip-v90-dev.img.binaries` | SHA-256 per ELF file, including modules, libraries and cores, plus kernel, DTB, boot script and the loader gap (bytes 512 through 1048575). Symlinks are omitted. |
+
+The bundle fixes the compact 128 MiB SYSTEM layout and the normal panel
+configuration. It builds the kernel, Flip programs, BOOT and SYSTEM from
+the checkout and pinned inputs. The 70-core selection matches dev.28.
+67 cores come from MiyooCFW Beta 2. The builder downloads the
+[dev.28 archive](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.28),
+checks its SHA-256 and extracts only gpSP, PicoDrive, Snes9x 2002 and the
+accompanying license notices. Those binaries differ from stock. Each core is
+checked before packaging. The build still requires that archive to be
+available. Keep this bundle private per the [distribution notes](../licenses/Beta2.md).
+Plain `./build.sh` still builds the standard two-core image.
+
+To exercise the compressed result, install `mtools` and follow the
+[VM prerequisites](V90-VM.md#1-build-the-lab-kernel-once). Use a new directory
+for the test cards, UART logs, boot checkpoints and screen captures.
+
+```sh
+tests/v90-vm/build-kernel.sh .vm-squashfs squashfs  # once
+python3 tests/v90-vm/compact.py dist/Flip-v90-dev.img.xz .vm-squashfs /tmp/flip-cycles
+```
+
+The runner boots normal init on a 512 MiB virtual card and checks the blank
+P3 header before the final A press. It boots the saved card again, checks
+active swap in the guest kernel log, types a file in Explorer and shuts down
+from Home. It boots that card a third time and checks the bytes after another
+shutdown. The lab kernel replaces U-Boot and the device kernel in QEMU only.
+Physical SD, LCD, audio and power behavior still need a V90.
+
 ## What the build does
 
 1. Reads the pinned MiyooCFW Beta 2 musl image and verifies the MBR layout and SPL signature. Reuses SPL/U-Boot and the board DTB, changing only the backlight levels to add 5% steps. [The kernel builder](../kernel/build.sh) builds Linux and matching modules with MULTIUSER enabled so apps can drop privileges. Flip packages its own boot script from `scripts/boot.cmd`, which retains the V90-specific arguments from U-Boot and sets `rootfstype=squashfs`.
