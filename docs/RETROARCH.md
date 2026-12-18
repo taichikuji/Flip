@@ -321,6 +321,14 @@ done
 
 ## CPU frequency by core (original V90 family)
 
+**Experimental PS1 on dev.27 (original V90):** Resident Evil 3: Nemesis ran
+without an official BIOS using PCSX ReARMed's HLE fallback. At the system clock
+it had sustained slowdown. A 600 MHz per-core setting made it noticeably
+faster and closer to playable, but slowdowns remained. The default stays
+**System Default (core)**. The 600–720 MHz settings are optional experiments,
+not a validated range for this game; 720 MHz was not tested in this run.
+**Expect bugs and slowdowns.**
+
 In **Games**, highlight any game or system and press **X**. Choose the
 core, then **CPU**, and press **Start** to save. The MHz setting follows
 the selected core, not the ROM or console: choosing 720 MHz for gpSP
