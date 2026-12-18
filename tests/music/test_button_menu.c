@@ -10,10 +10,12 @@
 #include <unistd.h>
 
 static bool saw_failure;
+static unsigned frames;
 
 bool screen_music_mapping(const char *const labels[8], unsigned selected, bool failed)
 {
     assert(selected < 8 && labels[selected]);
+    ++frames;
     saw_failure |= failed;
     return true;
 }
@@ -57,5 +59,23 @@ int main(int argc, char **argv)
     const unsigned short failed[] = {KEY_DOWN, KEY_RIGHT, KEY_LEFTALT, KEY_LEFTCTRL, KEY_ENTER};
     run(-1, &map, failed, sizeof failed / sizeof failed[0]);
     assert(saw_failure && !memcmp(&map, &music_default_map, sizeof map));
+    saw_failure = false;
+    unsigned before = frames;
+    int p[2];
+    assert(!pipe(p));
+    const struct flip_event lost[] = {
+        {.type = EV_SYN, .code = SYN_DROPPED},
+        {.type = EV_KEY, .code = KEY_LEFTALT, .value = 1},
+        {.type = EV_KEY, .code = KEY_DOWN, .value = 1},
+        {.type = EV_SYN, .code = SYN_REPORT},
+        {.type = EV_KEY, .code = KEY_LEFTCTRL, .value = 1},
+        {.type = EV_KEY, .code = KEY_ENTER, .value = 1},
+    };
+    assert(write(p[1], lost, sizeof lost) == (ssize_t)sizeof lost);
+    close(p[1]);
+    music_map_menu(p[0], -1, &map);
+    close(p[0]);
+    assert(!saw_failure && !memcmp(&map, &music_default_map, sizeof map));
+    assert(frames == before + 1); // Ignored sync/keys do not repaint the framebuffer.
     close(d);
 }

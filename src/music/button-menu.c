@@ -10,14 +10,17 @@ void music_map_menu(int keypad, int folder, struct music_map *current)
 {
     struct music_map draft = *current;
     unsigned row = 0, col = 0;
-    bool save_failed = false;
+    bool save_failed = false, dropped = false, dirty = true;
     for (;;) {
-        const char *labels[MUSIC_KEY_COUNT * MUSIC_GESTURES];
-        for (unsigned k = 0; k < MUSIC_KEY_COUNT; ++k)
-            for (unsigned g = 0; g < MUSIC_GESTURES; ++g)
-                labels[k * MUSIC_GESTURES + g] = music_action_label[draft.action[k][g]];
-        if (!screen_music_mapping(labels, row * MUSIC_GESTURES + col, save_failed))
-            return;
+        if (dirty) {
+            const char *labels[MUSIC_KEY_COUNT * MUSIC_GESTURES];
+            for (unsigned k = 0; k < MUSIC_KEY_COUNT; ++k)
+                for (unsigned g = 0; g < MUSIC_GESTURES; ++g)
+                    labels[k * MUSIC_GESTURES + g] = music_action_label[draft.action[k][g]];
+            if (!screen_music_mapping(labels, row * MUSIC_GESTURES + col, save_failed))
+                return;
+            dirty = false;
+        }
 
         struct flip_event event;
         ssize_t size;
@@ -26,7 +29,9 @@ void music_map_menu(int keypad, int folder, struct music_map *current)
         } while (size < 0 && errno == EINTR);
         if (size != (ssize_t)sizeof event)
             return;
-        if (event.type != EV_KEY || event.value != 1)
+        if (event.type == EV_SYN && event.code == SYN_DROPPED) dropped = true;
+        if (event.type == EV_SYN && event.code == SYN_REPORT) dropped = false;
+        if (dropped || event.type != EV_KEY || event.value != 1)
             continue;
         switch (event.code) {
         case KEY_UP: row = (row + MUSIC_KEY_COUNT - 1) % MUSIC_KEY_COUNT; break;
@@ -49,7 +54,9 @@ void music_map_menu(int keypad, int folder, struct music_map *current)
         case KEY_ENTER:
             if (save_failed)
                 return; /* Leave with the previous mapping if DATA is unwritable. */
-            break;
+            continue;
+        default: continue;
         }
+        dirty = true;
     }
 }
