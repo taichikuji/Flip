@@ -78,6 +78,8 @@ static unsigned ui_width(const char *s, bool small)
 
 static void ui_text(unsigned x, unsigned y, const char *s, unsigned limit, bool small, unsigned color)
 {
+    if (x >= WIDTH || y >= HEIGHT) return;
+    if (limit > WIDTH - x) limit = WIDTH - x;
     bool clipped = ui_width(s, small) > limit;
     unsigned dots = clipped ? ui_width("...", small) : 0;
     if (dots > limit) return;
@@ -87,12 +89,14 @@ static void ui_text(unsigned x, unsigned y, const char *s, unsigned limit, bool 
         if (x + g->width > end) break;
         const unsigned char *bits = ui_bits + g->offset;
         unsigned stride = (g->width + 7) / 8;
-        for (unsigned r = 0; r < g->height; ++r, bits += stride) {
+        // Clip once per glyph so lit pixels can go straight into the canvas.
+        unsigned h = g->height < HEIGHT-y ? g->height : HEIGHT-y;
+        for (unsigned r = 0; r < h; ++r, bits += stride) {
             unsigned row = bits[0];
             if (stride > 1) row |= (unsigned)bits[1] << 8;
             if (stride > 2) row |= (unsigned)bits[2] << 16;
             for (unsigned col = 0; col < g->width; ++col)
-                if (row & (1u << col)) rect(x + col, y + r, 1, 1, color);
+                if (row & (1u << col)) pixels[y+r][x+col] = color;
         }
         x += g->width;
     }
@@ -101,9 +105,12 @@ static void ui_text(unsigned x, unsigned y, const char *s, unsigned limit, bool 
 
 static void ui_circle(int cx, int cy, int r, unsigned color)
 {
-    for (int y = -r; y <= r; ++y)
-        for (int x = -r; x <= r; ++x)
-            if (x*x + y*y <= r*r) rect(cx+x, cy+y, 1, 1, color);
+    int x = r;
+    for (int y = 0; y <= r; ++y) {
+        while (x*x + y*y > r*r) --x;
+        rect(cx-x, cy+y, 2*x+1, 1, color);
+        if (y) rect(cx-x, cy-y, 2*x+1, 1, color);
+    }
 }
 
 static void ui_pill(unsigned x, unsigned y, unsigned width, unsigned height)
@@ -119,7 +126,8 @@ static unsigned ui_hint(unsigned x, const char *button, const char *action)
 {
     unsigned w = ui_width(button, true);
     unsigned badge = w > 10 ? w + 10 : 19;
-    ui_pill(x, 216, badge, 18);
+    if (badge == 19) ui_circle(x+9, 225, 9, CITRUS);
+    else ui_pill(x, 216, badge, 18);
     ui_text(x+(badge-w)/2, 216, button, w, true, INK);
     x += badge + 4;
     if (x < WIDTH-10) ui_text(x, 216, action, WIDTH-10-x, true, WHITE);
@@ -976,14 +984,28 @@ int screen_preview(const char *state, const char *path)
     else if (!strcmp(state, "editor")) {
         static const char keys[KEY_ROWS][KEY_COLS + 1] = {
             "1234567890-=", "qwertyuiop[]", "asdfghjkl;'\\", "zxcvbnm,./` "};
-        struct file_view v = {.mode = EDIT, .document = "notes.txt", .input = "Music",
-            .length = 5, .cursor = 5, .dirty = true, .keys = keys, .x = 4, .y = 2};
+        struct file_view v = {0};
+        v.mode = EDIT;
+        v.length = v.cursor = 5;
+        v.dirty = true;
+        v.keys = keys;
+        v.x = 4;
+        v.y = 2;
+        strcpy(v.document, "notes.txt");
+        strcpy(v.input, "Music");
         screen_files(&v);
     }
     else if (!strcmp(state, "explorer")) {
-        struct file_view v = {.folder = "DATA", .count = 3, .selected = 1,
-            .rows = {{.name = "Apps", .folder = true}, {.name = "Music", .folder = true},
-                     {.name = "notes.txt", .size = 128}}};
+        // Avoid embedding a full zero-padded editor buffer in every binary.
+        struct file_view v = {0};
+        v.folder = "DATA";
+        v.count = 3;
+        v.selected = 1;
+        strcpy(v.rows[0].name, "Apps");
+        strcpy(v.rows[1].name, "Music");
+        strcpy(v.rows[2].name, "notes.txt");
+        v.rows[0].folder = v.rows[1].folder = true;
+        v.rows[2].size = 128;
         screen_files(&v);
     }
     else if (!strncmp(state, "welcome-", 8) && strlen(state) == 9 &&

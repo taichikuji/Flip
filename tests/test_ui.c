@@ -37,6 +37,20 @@ int main(int argc, char **argv)
                     if (x < 12 || x >= 12 + limit) assert(pixels[y][x] == INK);
         }
     }
+    // Rendering at the bottom right may only touch the remaining canvas.
+    rect(0, 0, WIDTH, HEIGHT, INK);
+    ui_text(WIDTH-24, HEIGHT-7, "WWWW", WIDTH, false, WHITE);
+    for (unsigned y = 0; y < HEIGHT; ++y)
+        for (unsigned x = 0; x < WIDTH; ++x)
+            if (x < WIDTH-24 || y < HEIGHT-7) assert(pixels[y][x] == INK);
+    for (int r = 1; r <= 13; ++r) {
+        rect(0, 0, 29, 29, INK);
+        ui_circle(14, 14, r, WHITE);
+        for (int y = -14; y <= 14; ++y)
+            for (int x = -14; x <= 14; ++x)
+                assert((pixels[14+y][14+x] == WHITE) == (x*x+y*y <= r*r));
+    }
+
     // A wide shortcut row must leave the entire Select hint visible.
     const struct app_entry app = {.title = "Music", .icon = APP_MUSIC};
     render_apps(&app, 1, 0, APPS_LIST, 0, 0, 4, false, NULL, NULL);
