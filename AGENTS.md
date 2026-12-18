@@ -2,6 +2,10 @@
 
 ## Commits
 
-- Use Conventional Commits in English: `type(scope): imperative summary` (for example, `fix(storage): preserve DATA on first boot`). Keep unrelated changes out of the commit.
-- For maintainer-authorized changes, use `taichikuji <48720361+taichikuji@users.noreply.github.com>` for both author and committer. Set it per repository or per commit, never globally. Do not inherit the environment's default name or personal email, or add automatic tool attribution trailers. Preserve real contributor attribution.
-- Inspect every outgoing commit with `git log --format=fuller origin/main..HEAD`. If the approved identity cannot be used, do not push with defaults. Never rewrite shared history to fix attribution without explicit approval.
+- Use Conventional Commits in English: `type(scope): imperative summary`. Keep unrelated changes out of the commit. Preserve real contributor attribution; do not add automatic tool attribution.
+- For maintainer-authorized changes, use `48720361+taichikuji@users.noreply.github.com` for author and committer. Set Git identity per repository or per commit, never globally. Inspect outgoing local commits before pushing. In GitHub, verify that both roles are linked to `taichikuji`. A display name such as **Iván Pérez** is valid with the correct email and GitHub attribution. Do not block a push or rewrite history just to change that name. Never rewrite shared history without explicit approval.
+
+## Authorized pushes and releases
+
+- When the maintainer asks you to push or publish, missing local Git credentials are not a reason to stop. Use the authenticated GitHub connector where it supports the action, or the signed-in GitHub browser for release creation and asset uploads. Verify the resulting commit or tag and any uploaded asset in GitHub. Report a blocker only after checking the available authorized routes. Do not push, tag, or publish beyond what the maintainer requested.
+- Compare bundled cores and firmware against the last published release by checksum. If the bundle is unchanged, carry the prior release decision forward and test what changed; do not reopen the same discussion or silently drop cores. If the bundle changed, verify and describe the exact difference before raising any new blocker. Keep private test fixtures, personal ROM dumps, and personal BIOS files out of releases.
