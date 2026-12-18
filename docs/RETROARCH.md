@@ -72,11 +72,11 @@ dialogue and while moving:
   Mix but fractional scaling can make thin strokes uneven.
 - **Native Pixels**: 240×160 for GBA, centered without resampling. Text has
   clean pixel edges; the image is smaller.
-- **GBA Mix (3:2)**: the RetroArch built-in
+- **GBA Mix (3:2)** (default for GBA): the RetroArch built-in
   [240×160 Mix filter](https://github.com/TriForceX/MiyooCFW/wiki/RetroArch-Setup#configuration)
   blends pixels at 320×213 and adds bars without stretching. It is included
-  with Flip; no filter download is needed. It remains optional until text,
-  motion and audio are compared on a real V90.
+  with Flip; no filter download is needed. If motion stutters or audio
+  breaks up, compare the same scene with Core Aspect to rule out the filter.
 - **Fill Screen** stretches to 4:3 on the V90. **RetroArch Default** keeps
   your RetroArch settings.
 

@@ -717,8 +717,10 @@ static struct profile effective(const struct games *g, int sys, const char *path
     if (game_ok && game.bios[0]) strcpy(result.bios, game.bios);
     else if (base_ok && !strcmp(id, base_core)) strcpy(result.bios, base.bios);
     if (!result.bios[0]) strcpy(result.bios, "@");
-    result.aspect = game.aspect >= 0 ? game.aspect : base.aspect >= 0 ? base.aspect : DISPLAY_DEFAULT;
-    if (result.aspect > last_display_mode(sys)) result.aspect = DISPLAY_KEEP;
+    int last = last_display_mode(sys);
+    int display = last == DISPLAY_MIX ? DISPLAY_MIX : DISPLAY_DEFAULT;
+    result.aspect = game.aspect >= 0 ? game.aspect : base.aspect >= 0 ? base.aspect : display;
+    if (result.aspect > last) result.aspect = DISPLAY_KEEP;
     return result;
 }
 

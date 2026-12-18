@@ -109,7 +109,8 @@ int main(int argc, char **argv)
     assert(seen.count == 2 && !strcmp(seen.rows[1].name, "pokemon emerald"));
     press(g, KEY_DOWN);
     press(g, KEY_LEFTALT);
-    assert(launches == 1 && !strcmp(args[0], "gba/pokemon emerald.gba") && !strcmp(args[1], "mgba"));
+    assert(launches == 1 && !strcmp(args[0], "gba/pokemon emerald.gba") &&
+           !strcmp(args[1], "mgba") && !strcmp(args[3], "4"));
     press(g, KEY_LEFTSHIFT);
     press(g, KEY_DOWN); // BIOS
     press(g, KEY_RIGHT); // default BIOS
@@ -131,7 +132,7 @@ int main(int argc, char **argv)
     press(g, KEY_UP);
     press(g, KEY_LEFTALT);
     assert(launches == 3 && !strcmp(args[0], "gba/Other.GBA") &&
-           !strcmp(args[2], "@") && !strcmp(args[3], "0") && !strcmp(args[4], "720"));
+           !strcmp(args[2], "@") && !strcmp(args[3], "4") && !strcmp(args[4], "720"));
 
     press(g, KEY_SPACE); // manual rescan
     file(DATA "/ROMs/Test.nes", "rom");
