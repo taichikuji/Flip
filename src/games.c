@@ -24,6 +24,8 @@
 #define MTP FLIP_RUN "/flip-usb.ffs"
 #define GENERATION FLIP_RUN "/flip-games.rescan"
 #define CACHE DATA "/.flip-games-v1"
+#define RECENT DATA "/.flip-recent-v1"
+#define RECENT_LIMIT 12
 #define CONFIG DATA "/Config"
 #define PROFILES CONFIG "/Games.ini"
 #define OLD_PROFILES DATA "/.flip-game-profiles-v1"
@@ -48,6 +50,10 @@ struct games {
     unsigned ncores;
     struct rom *roms;
     unsigned nroms, index, option, choices[72], npacks;
+    unsigned recent[RECENT_LIMIT], nrecent; // indices into the existing catalog
+    bool recent_view;
+    int charge;
+    bool charging;
     int sys; // -1: system list
     bool editing, system_options;
     pid_t scanner;
@@ -344,12 +350,75 @@ static void restore(struct games *g)
     for (unsigned i = 0; i < g->nroms; ++i)
         if (!strcmp(g->resume, g->roms[i].path)) {
             g->sys = g->roms[i].sys;
+            if (g->recent_view) {
+                g->index = 0;
+                while (g->index < g->nrecent && g->recent[g->index] != i) ++g->index;
+                if (g->index == g->nrecent) g->index = 0;
+                free(g->resume);
+                g->resume = NULL;
+                return;
+            }
             g->index = 0;
             while (i && g->roms[i - 1].sys == g->sys) { --i; ++g->index; }
             free(g->resume);
             g->resume = NULL;
             return;
         }
+}
+
+// A bounded path journal, never a second ROM scan or catalog.
+static void load_recent(struct games *g)
+{
+    g->nrecent = 0;
+    if (access(MOUNTED, F_OK)) return;
+    FILE *f = read_file(RECENT);
+    if (!f) return;
+    char path[PATH_CAP];
+    unsigned lines = 0;
+    while (lines++ < RECENT_LIMIT && fgets(path, sizeof path, f)) {
+        char *end = strchr(path, '\n');
+        if (!end) break;
+        *end = 0;
+        for (unsigned i = 0; i < g->nroms; ++i) {
+            if (strcmp(path, g->roms[i].path)) continue;
+            char full[sizeof DATA + 6 + PATH_CAP];
+            snprintf(full, sizeof full, DATA "/ROMs/%s", path);
+            struct stat st;
+            if (stat(full, &st) || !S_ISREG(st.st_mode)) break;
+            bool duplicate = false;
+            for (unsigned j = 0; j < g->nrecent; ++j)
+                if (g->recent[j] == i) duplicate = true;
+            if (!duplicate) g->recent[g->nrecent++] = i;
+            break;
+        }
+    }
+    fclose(f);
+}
+
+static bool write_recent(FILE *out, void *ctx)
+{
+    const struct games *g = ctx;
+    for (unsigned i = 0; i < g->nrecent; ++i)
+        if (fprintf(out, "%s\n", g->roms[g->recent[i]].path) < 0) return false;
+    return true;
+}
+
+static void remember(struct games *g, const char *path)
+{
+    if (!lock_data()) return;
+    load_recent(g);
+    unsigned rom = 0;
+    while (rom < g->nroms && strcmp(path, g->roms[rom].path)) ++rom;
+    if (rom < g->nroms) {
+        unsigned at = 0;
+        while (at < g->nrecent && g->recent[at] != rom) ++at;
+        if (at == g->nrecent && g->nrecent < RECENT_LIMIT) ++g->nrecent;
+        if (at == RECENT_LIMIT) --at;
+        memmove(g->recent + 1, g->recent, at * sizeof *g->recent);
+        g->recent[0] = rom;
+        atomic_save(RECENT, write_recent, g);
+    }
+    rmdir(USB_LOCK);
 }
 
 static void load_cache(struct games *g)
@@ -378,6 +447,7 @@ static void load_cache(struct games *g)
     }
     fclose(f);
     qsort(g->roms, g->nroms, sizeof *g->roms, compare_rom);
+    load_recent(g);
     restore(g);
 }
 
@@ -388,6 +458,7 @@ struct games *games_open(void)
     g->roms = calloc(ROM_LIMIT, sizeof *g->roms);
     if (!g->roms) { free(g); return NULL; }
     g->sys = -1;
+    g->charge = -1;
     g->refresh = true;
     system_count = 0;
     FILE *f = read_file(FLIP_LIBRETRO "/consoles");
@@ -464,6 +535,7 @@ static unsigned visible(const struct games *g, int *out)
 
 static const char *selected(const struct games *g)
 {
+    if (g->recent_view) return g->index < g->nrecent ? g->roms[g->recent[g->index]].path : NULL;
     unsigned start;
     return g->sys >= 0 && g->index < range(g, g->sys, &start) ?
            g->roms[start + g->index].path : NULL;
@@ -477,7 +549,7 @@ void games_release_cache(struct games *g)
     for (unsigned i = 0; i < g->nroms; ++i) free(g->roms[i].path);
     free(g->roms);
     g->roms = NULL;
-    g->nroms = 0;
+    g->nroms = g->nrecent = 0;
 }
 
 bool games_update(struct games *g)
@@ -785,9 +857,10 @@ static void find_packs(struct games *g, const char *core)
     qsort(g->packs, g->npacks, sizeof g->packs[0], pack_sort);
 }
 
-static const char *const aspects[] = {"RETROARCH DEFAULT", "CORE ASPECT", "FILL SCREEN", "NATIVE PIXELS", "GBA MIX (3:2)", "SOFT ASPECT"};
+static const char *const aspects[] = {"Default", "Core aspect", "Fill screen", "Native pixels", "GBA Mix (3:2)", "Soft aspect"};
 static int option_sys(const struct games *g, const int *systems_shown, unsigned n)
 {
+    if (g->recent_view) return g->index < g->nrecent ? g->roms[g->recent[g->index]].sys : -1;
     return g->sys >= 0 ? g->sys : g->index < n ? systems_shown[g->index] : -1;
 }
 
@@ -810,48 +883,54 @@ void games_show(struct games *g)
     }
     int rows[SYSTEM_COUNT];
     unsigned n = visible(g, rows), first = 0;
-    struct file_view v = {.games = true, .systems = true,
+    struct file_view v = {.games = true, .systems = true, .options = g->editing,
+                          .charge = g->charge, .charging = g->charging,
                           .notice = g->notice ? g->notice : g->scanner ? "SCANNING DATA/ROMS..." : NULL};
     if (g->editing) {
         int sys = option_sys(g, rows, n);
         if (sys < 0) return;
         struct profile p = effective(g, sys, selected(g), &g->draft, g->system_options);
         int i = core_index(g, p.core);
-        v.folder = g->system_options ? "SYSTEM OPTIONS" : "GAME OPTIONS";
+        v.folder = g->system_options ? "Options" : selected(g);
+        if (!g->system_options && v.folder) {
+            const char *base = strrchr(v.folder, '/');
+            v.folder = base ? base + 1 : v.folder;
+        }
         v.help = "LEFT/RIGHT CHANGE   START SAVE   B CANCEL";
         v.selected = g->option;
         char value[NAME_SIZE];
-        snprintf(value, sizeof value, "CORE: %s%s", g->draft.core[0] ? "" : "* ",
+        snprintf(value, sizeof value, "Core: %s%s", g->draft.core[0] ? "" : "* ",
                  i >= 0 ? g->cores[i].title : "UNAVAILABLE");
         add_row(&v, value);
         snprintf(value, sizeof value, "BIOS: %s%.220s", g->draft.bios[0] ? "" : "* ",
                  !strcmp(p.bios, "@") ? "DATA/BIOS" : p.bios);
         add_row(&v, value);
-        snprintf(value, sizeof value, "DISPLAY: %s%s", g->draft.aspect < 0 ? "* " : "",
+        snprintf(value, sizeof value, "Display: %s%s", g->draft.aspect < 0 ? "* " : "",
                  aspects[p.aspect < 0 ? 0 : p.aspect]);
         add_row(&v, value);
         int mhz = g->draft_cpu < 0 ? core_cpu_mhz(p.core) : g->draft_cpu;
         if (access(FLIP_CPU_CLOCK_RATE, R_OK))
-            snprintf(value, sizeof value, "CPU: UNAVAILABLE");
+            snprintf(value, sizeof value, "CPU: Unavailable");
         else if (mhz)
-            snprintf(value, sizeof value, "CPU: %d MHZ (CORE)", mhz);
+            snprintf(value, sizeof value, "CPU: %d MHz (core)", mhz);
         else
-            snprintf(value, sizeof value, "CPU: SYSTEM DEFAULT (CORE)");
+            snprintf(value, sizeof value, "CPU: System (core)");
         add_row(&v, value);
-        add_row(&v, "SAVE OPTIONS");
-        add_row(&v, "RESET TO DEFAULTS");
+        add_row(&v, "Save options");
+        add_row(&v, "Reset to defaults");
     } else {
-        if (g->sys >= 0) n = range(g, g->sys, &first);
+        if (g->recent_view) n = g->nrecent;
+        else if (g->sys >= 0) n = range(g, g->sys, &first);
         if (g->index >= n) g->index = n ? n - 1 : 0;
         unsigned start = g->index / FILE_ROWS * FILE_ROWS;
-        v.folder = g->sys < 0 ? "SYSTEMS" : systems[g->sys].title;
+        v.folder = g->recent_view ? "Recently Played" : g->sys < 0 ? "Consoles" : systems[g->sys].title;
         v.help = g->sys < 0 ? "X SYSTEM OPTIONS    Y RESCAN" : "X GAME OPTIONS    Y RESCAN";
         v.selected = g->index - start;
         v.previous = start != 0;
         v.more = start + FILE_ROWS < n;
         for (unsigned i = start; i < n && v.count < FILE_ROWS; ++i) {
-            if (g->sys < 0) { add_row(&v, systems[rows[i]].title); continue; }
-            const char *path = g->roms[first + i].path;
+            if (!g->recent_view && g->sys < 0) { add_row(&v, systems[rows[i]].title); continue; }
+            const char *path = g->roms[g->recent_view ? g->recent[i] : first + i].path;
             const char *name = strrchr(path, '/');
             name = name ? name + 1 : path;
             const char *dot = strrchr(name, '.');
@@ -930,6 +1009,7 @@ static bool edit_key(struct games *g, int key, int sys)
 void games_resume(struct games *g, const char *path, const char *status)
 {
     if (!g) return;
+    g->recent_view = getenv("FLIP_RECENT_VIEW") != NULL;
     if (relative(path)) g->resume = strdup(path);
     g->refresh = !g->nroms && access(CACHE, F_OK) != 0;
     // A resumed launcher must still notice an unacknowledged transfer.
@@ -954,17 +1034,20 @@ bool games_key(struct games *g, int key)
     if (g->editing) return sys < 0 || edit_key(g, key, sys);
     if (key == KEY_SPACE) { g->refresh = true; return true; }
     if (key == KEY_LEFTCTRL) {
+        if (g->recent_view) { g->recent_view = false; g->sys = -1; return false; }
         if (g->sys < 0) return false;
         g->index = 0;
         while (g->index < n && rows[g->index] != g->sys) ++g->index;
         g->sys = -1;
-        return true;
+        return false;
     }
-    if (g->sys >= 0) n = range(g, g->sys, &first);
+    if (g->recent_view) n = g->nrecent;
+    else if (g->sys >= 0) n = range(g, g->sys, &first);
     if (key == KEY_UP && g->index) --g->index;
     if (key == KEY_DOWN && g->index + 1 < n) ++g->index;
     if (key == KEY_LEFT) g->index = g->index > FILE_ROWS ? g->index - FILE_ROWS : 0;
     if (key == KEY_RIGHT && n) g->index = g->index + FILE_ROWS < n ? g->index + FILE_ROWS : n - 1;
+    sys = option_sys(g, rows, visible(g, rows));
     if (sys < 0) return true;
     const char *path = selected(g);
     if (key == KEY_LEFTSHIFT) {
@@ -979,7 +1062,7 @@ bool games_key(struct games *g, int key)
         }
     }
     if (key == KEY_LEFTALT) {
-        if (g->sys < 0) { g->sys = sys; g->index = 0; return true; }
+        if (!g->recent_view && g->sys < 0) { g->sys = sys; g->index = 0; return true; }
         if (!path) return true;
         if (!access(MTP, F_OK) || g->scanner) {
             g->notice = "WAIT FOR SCAN OR TURN USB OFF";
@@ -996,6 +1079,13 @@ bool games_key(struct games *g, int key)
         snprintf(clock, sizeof clock, "%d",
                  access(FLIP_CPU_CLOCK_RATE, R_OK) ? 0 : core_cpu_mhz(p.core));
         char *args[] = {FLIP_BIN "/flip-helper", "--game", (char *)path, p.core, p.bios, aspect, clock, NULL};
+        remember(g, path);
+        if (g->recent_view) {
+            for (unsigned i = 0; i < g->nrecent; ++i)
+                if (!strcmp(path, g->roms[g->recent[i]].path)) { g->index = i; break; }
+            setenv("FLIP_RECENT_VIEW", "1", 1);
+        }
+        else unsetenv("FLIP_RECENT_VIEW");
         screen_status("GAMES", "STARTING GAME...");
         screen_close();
         FLIP_EXEC_GAME(args[0], args);
@@ -1003,4 +1093,86 @@ bool games_key(struct games *g, int key)
         g->notice = "CANNOT START FLIP HELPER";
     }
     return true;
+}
+
+static unsigned home_titles(struct games *g, const char **titles)
+{
+    unsigned count = 0;
+    if (g && !access(MOUNTED, F_OK)) {
+        if (!g->roms) {
+            g->roms = calloc(ROM_LIMIT, sizeof *g->roms);
+            if (g->roms) load_cache(g);
+        }
+        if (g->nrecent) {
+            if (titles) titles[count] = "Recently Played";
+            ++count;
+        }
+        int rows[SYSTEM_COUNT];
+        unsigned n = visible(g, rows);
+        if (titles)
+            for (unsigned i = 0; i < n; ++i) titles[count + i] = systems[rows[i]].title;
+        count += n;
+    }
+    if (titles) {
+        titles[count] = "Apps";
+        titles[count + 1] = "Settings";
+    }
+    return count + 2;
+}
+
+unsigned games_home_count(struct games *g)
+{
+    return home_titles(g, NULL);
+}
+
+const char *games_home_title(struct games *g, unsigned index)
+{
+    const char *titles[SYSTEM_COUNT + 3];
+    unsigned count = home_titles(g, titles);
+    return titles[index < count ? index : count - 1];
+}
+
+void games_home_show(struct games *g, unsigned index, int charge, bool charging, bool refused)
+{
+    const char *titles[SYSTEM_COUNT + 3];
+    unsigned count = home_titles(g, titles);
+    if (index >= count) index = count - 1;
+    unsigned start = index / FILE_ROWS * FILE_ROWS;
+    struct file_view v = {.games = true, .home = true, .systems = true,
+        .selected = index - start, .charge = charge, .charging = charging,
+        .notice = refused ? "DATA unavailable" : NULL};
+    for (unsigned i = start; i < count && v.count < FILE_ROWS; ++i)
+        add_row(&v, titles[i]);
+    screen_files(&v);
+}
+
+bool games_home_enter(struct games *g, unsigned index)
+{
+    unsigned count = games_home_count(g);
+    if (!g || index >= count - 2) return false;
+    int rows[SYSTEM_COUNT];
+    visible(g, rows);
+    g->recent_view = g->nrecent && !index;
+    g->sys = g->recent_view ? -1 : rows[index - (g->nrecent != 0)];
+    g->index = 0;
+    g->editing = false;
+    g->notice = NULL;
+    return true;
+}
+
+unsigned games_home_focus(struct games *g)
+{
+    if (!g) return 0;
+    if (g->recent_view) return 0;
+    int rows[SYSTEM_COUNT];
+    unsigned n = visible(g, rows), i = 0;
+    while (i < n && rows[i] != g->sys) ++i;
+    return i < n ? i + (g->nrecent != 0) : 0;
+}
+
+void games_battery(struct games *g, int charge, bool charging)
+{
+    if (!g) return;
+    g->charge = charge;
+    g->charging = charging;
 }

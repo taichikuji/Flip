@@ -154,7 +154,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
                        cwd=tmp, env=dict(os.environ, FIRST_KEYS="A", RETURN_KEYS="BBL", CLOCK_FAULT=fault),
                        text=True, stdout=sp.PIPE, stderr=sp.PIPE)
         stdout, stderr = run.communicate(timeout=40)
-        assert run.returncode == 1 and stdout.endswith("tile 2\ntile 1\n"), (stdout, stderr)
+        assert run.returncode == 1 and stdout.endswith("home: Game Boy\nhome: Recently Played\n"), (stdout, stderr)
         game_frames = [line for line in stdout.splitlines() if line.startswith("Game Boy: Probe (1)")]
         assert len(game_frames) >= 2 and expected in game_frames[1], (
             stdout, stderr, (tmp / "log").read_text() if (tmp / "log").exists() else "")

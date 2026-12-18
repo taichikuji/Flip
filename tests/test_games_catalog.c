@@ -124,13 +124,13 @@ int main(int argc, char **argv)
     press(g, KEY_LEFT); // inherited -> Soft Aspect
     assert(g->draft.aspect == DISPLAY_SOFT);
     press(g, KEY_LEFT); // Mix (GBA only)
-    assert(g->draft.aspect == DISPLAY_MIX && !strcmp(seen.rows[2].name, "DISPLAY: GBA MIX (3:2)"));
+    assert(g->draft.aspect == DISPLAY_MIX && !strcmp(seen.rows[2].name, "Display: GBA Mix (3:2)"));
     press(g, KEY_LEFT); // native pixels
     assert(g->draft.aspect == DISPLAY_PIXEL);
     press(g, KEY_LEFT); // fill
     press(g, KEY_DOWN); // shared core CPU
     press(g, KEY_LEFT); // system -> 720
-    assert(!strcmp(seen.rows[3].name, "CPU: 720 MHZ (CORE)"));
+    assert(!strcmp(seen.rows[3].name, "CPU: 720 MHz (core)"));
     press(g, KEY_ENTER);
     assert(core_cpu_mhz("mgba") == 720 && core_cpu_mhz("gpsp") == 0);
     press(g, KEY_LEFTALT);
@@ -234,6 +234,73 @@ int main(int argc, char **argv)
     assert(g->nroms == 13 && !strcmp(selected(g), "gba/pokemon emerald.gba"));
     assert(!strcmp(get_profile("gba").core, "mgba"));
     games_close(g);
+    // Home uses only the existing catalog: no empty systems or dead collections.
+    file(RECENT, "");
+    g = games_open();
+    int consoles[SYSTEM_COUNT];
+    unsigned nc = visible(g, consoles);
+    assert(games_home_count(g) == nc + 2);
+    assert(!strcmp(games_home_title(g, nc), "Apps"));
+    assert(!strcmp(games_home_title(g, nc + 1), "Settings"));
+    assert(strcmp(games_home_title(g, 0), "Recently Played"));
+    assert(games_home_enter(g, 0));
+    games_show(g);
+    assert(!strcmp(seen.folder, "Game Boy") && seen.count);
+    unsigned focus = games_home_focus(g);
+    assert(!games_key(g, KEY_LEFTCTRL) && focus == 0);
+
+    // Journal bound, deduplication and launch order survive a fresh process.
+    for (unsigned i = 0; i < g->nroms; ++i) remember(g, g->roms[i].path);
+    assert(g->nrecent == RECENT_LIMIT);
+    remember(g, "Sample.gb");
+    remember(g, "Sample.gb");
+    assert(g->nrecent == RECENT_LIMIT && !strcmp(g->roms[g->recent[0]].path, "Sample.gb"));
+    games_close(g);
+    g = games_open();
+    assert(g->nrecent == RECENT_LIMIT && !strcmp(games_home_title(g, 0), "Recently Played"));
+    assert(games_home_enter(g, 0) && !strcmp(selected(g), "Sample.gb"));
+    games_show(g);
+    assert(!strcmp(seen.folder, "Recently Played") && !strcmp(seen.rows[0].name, "Sample"));
+    press(g, KEY_DOWN);
+    char recent_path[PATH_CAP];
+    strcpy(recent_path, selected(g));
+    press(g, KEY_LEFTALT); // actual argv capture; exec failure remains on that ROM
+    assert(!strcmp(selected(g), recent_path) && g->index == 0);
+    assert(!strcmp(seen.notice, "CANNOT START FLIP HELPER"));
+    games_close(g);
+    g = games_open();
+    games_resume(g, recent_path, "0");
+    assert(g->recent_view && !strcmp(selected(g), recent_path) && g->index == 0);
+    assert(!games_key(g, KEY_LEFTCTRL));
+    assert(games_home_enter(g, 0));
+    games_close(g);
+    g = games_open();
+    games_resume(g, recent_path, "RETROARCH STOPPED: SIGNAL 11");
+    assert(!strcmp(selected(g), recent_path) && !strcmp(g->notice, "RETROARCH STOPPED: SIGNAL 11"));
+    games_close(g);
+    unsetenv("FLIP_RECENT_VIEW");
+
+    // Missing files are omitted even with a stale catalog and no scan.
+    assert(!unlink(DATA "/ROMs/Sample.gb"));
+    g = games_open();
+    for (unsigned i = 0; i < g->nrecent; ++i)
+        assert(strcmp(g->roms[g->recent[i]].path, "Sample.gb"));
+    assert(g->nrecent == RECENT_LIMIT - 1);
+    games_close(g);
+
+    // Absent DATA must not create fallback history outside the mounted volume.
+    struct stat journal;
+    assert(!stat(RECENT, &journal) && !unlink(MOUNTED));
+    g = games_open();
+    assert(!g->nroms && !g->nrecent && games_home_count(g) == 2);
+    assert(!strcmp(games_home_title(g, 0), "Apps"));
+    assert(!strcmp(games_home_title(g, 1), "Settings"));
+    assert(!games_home_enter(g, 0));
+    remember(g, recent_path);
+    assert(!stat(RECENT, &reopened) && journal.st_ino == reopened.st_ino);
+    games_close(g);
+    puts("PASS: Home navigation, bounded persistent recents, dedup/order, missing ROMs and absent DATA");
+    puts("PASS: console/recents selection restored after normal return, signal and exec failure");
     puts("PASS: installed folders preserve existing paths; only complete CUEs hide their BIN tracks");
     puts("PASS: console-first cache, rescan, MTP, profiles, BIOS compatibility, restore and launch args");
 }

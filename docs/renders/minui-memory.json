@@ -1,0 +1,427 @@
+{
+  "baseline_commit": "d97a096c23754b71fcac2d70c41ee867f5aa0ce3",
+  "before": {
+    "platform": "Compare a waiting Home using the real renderer and identical cached catalogs.\n\nOnly framebuffer mapping and keypad hardware are simulated. RSS is Linux host\nmemory with an anonymous RGB565 framebuffer; it is not a V90 measurement.\n",
+    "binary_bytes": 117984,
+    "binary_sha256": "06ef3603687017b1e45798def273caf43f48daeec08df5b3c3f873ae95546e41",
+    "sources_sha256": {
+      "src/launcher.c": "d3a19b095aedddf0399bc41786710e7ef4b1604b67ba35d689bd7c64f6faa79b",
+      "src/games.c": "ab6d10102fc1ceb614838e60b7d6a6942cf777482ef7aed3cd41b62108a9a1fa",
+      "src/apps.c": "37ea92c4dc8a2cb36994cb6e3a4c6d36f1691752f6dc18cea75eba60465b9955",
+      "src/app-profile.c": "dabbd143213f7374514a0c907833846b6a68569bca9164854f577391af175f78",
+      "src/theme.c": "ddcb36defba3a2a7b3842e530110eb71c53dd80dde1ba78388a4b76ff6460863",
+      "src/battery.c": "fbf7ec4f345bf4bb605e0ab44a657c1cc2afa656f11d9e7599cbfbdc666401e9",
+      "src/screen.c": "02b02a0a3929536a2e7202d9ee1cc45b669c2959fbcd723d7f38fcbb3cd715fd",
+      "src/explorer.h": "5aef0fc5ccf447b55401517f7994974633e74816c746e2b07379552a6bc07a3b",
+      "src/games.h": "dd194bd2a23bdf8ce75c975abb937db2666d7b090143714151c37e65a63cc266",
+      "src/ui-font.h": "91db330f31da6c2a35221fab11ce492944b90e6dfdb1984f6317720cc32432e4"
+    },
+    "catalogs": {
+      "0": {
+        "catalog_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "median_kib": {
+          "Rss": 1180,
+          "Pss": 615,
+          "Pss_Anon": 460,
+          "Private_Dirty": 560
+        },
+        "runs": [
+          {
+            "Rss": 1180,
+            "Pss": 615,
+            "Pss_Anon": 460,
+            "Private_Dirty": 560
+          },
+          {
+            "Rss": 1180,
+            "Pss": 615,
+            "Pss_Anon": 460,
+            "Private_Dirty": 560
+          },
+          {
+            "Rss": 1180,
+            "Pss": 615,
+            "Pss_Anon": 460,
+            "Private_Dirty": 560
+          },
+          {
+            "Rss": 1180,
+            "Pss": 615,
+            "Pss_Anon": 460,
+            "Private_Dirty": 560
+          },
+          {
+            "Rss": 1180,
+            "Pss": 615,
+            "Pss_Anon": 460,
+            "Private_Dirty": 560
+          },
+          {
+            "Rss": 1184,
+            "Pss": 619,
+            "Pss_Anon": 464,
+            "Private_Dirty": 564
+          },
+          {
+            "Rss": 1180,
+            "Pss": 615,
+            "Pss_Anon": 460,
+            "Private_Dirty": 560
+          }
+        ]
+      },
+      "256": {
+        "catalog_sha256": "08c3788d0bea49112d9b65570cf614cdfa0afa9a1e5f3343a64e7d17d6801905",
+        "median_kib": {
+          "Rss": 1232,
+          "Pss": 643,
+          "Pss_Anon": 484,
+          "Private_Dirty": 584
+        },
+        "runs": [
+          {
+            "Rss": 1232,
+            "Pss": 643,
+            "Pss_Anon": 484,
+            "Private_Dirty": 584
+          },
+          {
+            "Rss": 1228,
+            "Pss": 639,
+            "Pss_Anon": 480,
+            "Private_Dirty": 580
+          },
+          {
+            "Rss": 1236,
+            "Pss": 643,
+            "Pss_Anon": 484,
+            "Private_Dirty": 584
+          },
+          {
+            "Rss": 1232,
+            "Pss": 643,
+            "Pss_Anon": 484,
+            "Private_Dirty": 584
+          },
+          {
+            "Rss": 1232,
+            "Pss": 643,
+            "Pss_Anon": 484,
+            "Private_Dirty": 584
+          },
+          {
+            "Rss": 1232,
+            "Pss": 643,
+            "Pss_Anon": 484,
+            "Private_Dirty": 584
+          },
+          {
+            "Rss": 1232,
+            "Pss": 643,
+            "Pss_Anon": 484,
+            "Private_Dirty": 584
+          }
+        ]
+      },
+      "4096": {
+        "catalog_sha256": "7f7d144bd2117ae7bd65eefd8c67f626391d08ef8c3b2b5b73be3a4dcd54c4e8",
+        "median_kib": {
+          "Rss": 1628,
+          "Pss": 1039,
+          "Pss_Anon": 880,
+          "Private_Dirty": 980
+        },
+        "runs": [
+          {
+            "Rss": 1628,
+            "Pss": 1039,
+            "Pss_Anon": 880,
+            "Private_Dirty": 980
+          },
+          {
+            "Rss": 1628,
+            "Pss": 1039,
+            "Pss_Anon": 880,
+            "Private_Dirty": 980
+          },
+          {
+            "Rss": 1628,
+            "Pss": 1039,
+            "Pss_Anon": 880,
+            "Private_Dirty": 980
+          },
+          {
+            "Rss": 1632,
+            "Pss": 1039,
+            "Pss_Anon": 880,
+            "Private_Dirty": 980
+          },
+          {
+            "Rss": 1628,
+            "Pss": 1039,
+            "Pss_Anon": 880,
+            "Private_Dirty": 980
+          },
+          {
+            "Rss": 1628,
+            "Pss": 1039,
+            "Pss_Anon": 880,
+            "Private_Dirty": 980
+          },
+          {
+            "Rss": 1624,
+            "Pss": 1035,
+            "Pss_Anon": 876,
+            "Private_Dirty": 976
+          }
+        ]
+      }
+    },
+    "idle": {
+      "seconds": 10.5,
+      "cpu_ticks": 0,
+      "ticks_per_second": 100,
+      "frame_counts_and_poll_ms": [
+        "1 10000",
+        "1 10000"
+      ]
+    }
+  },
+  "after": {
+    "platform": "Compare a waiting Home using the real renderer and identical cached catalogs.\n\nOnly framebuffer mapping and keypad hardware are simulated. RSS is Linux host\nmemory with an anonymous RGB565 framebuffer; it is not a V90 measurement.\n",
+    "binary_bytes": 105664,
+    "binary_sha256": "fee282d5a3587082a51487aebfc43408ec353c064b1e247b8250da6d48ea1a5e",
+    "sources_sha256": {
+      "src/launcher.c": "d3a19b095aedddf0399bc41786710e7ef4b1604b67ba35d689bd7c64f6faa79b",
+      "src/games.c": "e67638fe25d47d26b7d9bc8fc0695fc5b78eca39b3263bdc3034d2484683db50",
+      "src/apps.c": "37ea92c4dc8a2cb36994cb6e3a4c6d36f1691752f6dc18cea75eba60465b9955",
+      "src/app-profile.c": "dabbd143213f7374514a0c907833846b6a68569bca9164854f577391af175f78",
+      "src/theme.c": "ddcb36defba3a2a7b3842e530110eb71c53dd80dde1ba78388a4b76ff6460863",
+      "src/battery.c": "fbf7ec4f345bf4bb605e0ab44a657c1cc2afa656f11d9e7599cbfbdc666401e9",
+      "src/screen.c": "004754f25837fb8972a8329349e820764cc019507935a582b8a05b2ce1927a04",
+      "src/explorer.h": "5aef0fc5ccf447b55401517f7994974633e74816c746e2b07379552a6bc07a3b",
+      "src/games.h": "dd194bd2a23bdf8ce75c975abb937db2666d7b090143714151c37e65a63cc266",
+      "src/ui-font.h": "df62323d25e9673428b8a6a2a3d56d31c907c7d7588f1a54683cb448bb185856"
+    },
+    "catalogs": {
+      "0": {
+        "catalog_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "median_kib": {
+          "Rss": 1168,
+          "Pss": 617,
+          "Pss_Anon": 460,
+          "Private_Dirty": 548
+        },
+        "runs": [
+          {
+            "Rss": 1168,
+            "Pss": 617,
+            "Pss_Anon": 460,
+            "Private_Dirty": 548
+          },
+          {
+            "Rss": 1168,
+            "Pss": 617,
+            "Pss_Anon": 460,
+            "Private_Dirty": 548
+          },
+          {
+            "Rss": 1172,
+            "Pss": 621,
+            "Pss_Anon": 464,
+            "Private_Dirty": 552
+          },
+          {
+            "Rss": 1168,
+            "Pss": 617,
+            "Pss_Anon": 460,
+            "Private_Dirty": 548
+          },
+          {
+            "Rss": 1168,
+            "Pss": 617,
+            "Pss_Anon": 460,
+            "Private_Dirty": 548
+          },
+          {
+            "Rss": 1168,
+            "Pss": 617,
+            "Pss_Anon": 460,
+            "Private_Dirty": 548
+          },
+          {
+            "Rss": 1168,
+            "Pss": 617,
+            "Pss_Anon": 460,
+            "Private_Dirty": 548
+          }
+        ]
+      },
+      "256": {
+        "catalog_sha256": "08c3788d0bea49112d9b65570cf614cdfa0afa9a1e5f3343a64e7d17d6801905",
+        "median_kib": {
+          "Rss": 1220,
+          "Pss": 646,
+          "Pss_Anon": 484,
+          "Private_Dirty": 572
+        },
+        "runs": [
+          {
+            "Rss": 1220,
+            "Pss": 646,
+            "Pss_Anon": 484,
+            "Private_Dirty": 572
+          },
+          {
+            "Rss": 1220,
+            "Pss": 646,
+            "Pss_Anon": 484,
+            "Private_Dirty": 572
+          },
+          {
+            "Rss": 1220,
+            "Pss": 646,
+            "Pss_Anon": 484,
+            "Private_Dirty": 572
+          },
+          {
+            "Rss": 1220,
+            "Pss": 646,
+            "Pss_Anon": 484,
+            "Private_Dirty": 572
+          },
+          {
+            "Rss": 1220,
+            "Pss": 646,
+            "Pss_Anon": 484,
+            "Private_Dirty": 572
+          },
+          {
+            "Rss": 1220,
+            "Pss": 646,
+            "Pss_Anon": 484,
+            "Private_Dirty": 572
+          },
+          {
+            "Rss": 1224,
+            "Pss": 646,
+            "Pss_Anon": 484,
+            "Private_Dirty": 572
+          }
+        ]
+      },
+      "4096": {
+        "catalog_sha256": "7f7d144bd2117ae7bd65eefd8c67f626391d08ef8c3b2b5b73be3a4dcd54c4e8",
+        "median_kib": {
+          "Rss": 1616,
+          "Pss": 1042,
+          "Pss_Anon": 880,
+          "Private_Dirty": 968
+        },
+        "runs": [
+          {
+            "Rss": 1616,
+            "Pss": 1042,
+            "Pss_Anon": 880,
+            "Private_Dirty": 968
+          },
+          {
+            "Rss": 1616,
+            "Pss": 1042,
+            "Pss_Anon": 880,
+            "Private_Dirty": 968
+          },
+          {
+            "Rss": 1616,
+            "Pss": 1042,
+            "Pss_Anon": 880,
+            "Private_Dirty": 968
+          },
+          {
+            "Rss": 1616,
+            "Pss": 1042,
+            "Pss_Anon": 880,
+            "Private_Dirty": 968
+          },
+          {
+            "Rss": 1620,
+            "Pss": 1042,
+            "Pss_Anon": 880,
+            "Private_Dirty": 968
+          },
+          {
+            "Rss": 1612,
+            "Pss": 1038,
+            "Pss_Anon": 876,
+            "Private_Dirty": 964
+          },
+          {
+            "Rss": 1616,
+            "Pss": 1042,
+            "Pss_Anon": 880,
+            "Private_Dirty": 968
+          }
+        ]
+      }
+    },
+    "idle": {
+      "seconds": 10.5,
+      "cpu_ticks": 0,
+      "ticks_per_second": 100,
+      "frame_counts_and_poll_ms": [
+        "1 10000",
+        "1 10000"
+      ]
+    }
+  },
+  "active_renderer": {
+    "host": {
+      "before": {
+        "cpu_ms_200_frames": [
+          125.269,
+          107.91,
+          111.641,
+          106.909,
+          151.178
+        ],
+        "median": 111.641
+      },
+      "after": {
+        "cpu_ms_200_frames": [
+          16.359,
+          16.292,
+          15.389,
+          16.481,
+          15.828
+        ],
+        "median": 16.292
+      }
+    },
+    "arm926-qemu": {
+      "before": {
+        "cpu_ms_200_frames": [
+          459.895,
+          440.156,
+          456.965,
+          448.317,
+          458.507
+        ],
+        "median": 456.965
+      },
+      "after": {
+        "cpu_ms_200_frames": [
+          114.27,
+          112.127,
+          123.423,
+          115.514,
+          117.109
+        ],
+        "median": 115.514
+      }
+    }
+  },
+  "arm_binary_bytes": {
+    "before": 160188,
+    "after": 147412
+  }
+}

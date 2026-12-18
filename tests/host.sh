@@ -28,6 +28,9 @@ python3 tests/test_storage_cache.py "$work/storage-cache"
 shared=(src/{screen,theme,battery,keypad}.c)
 compile launcher -D_GNU_SOURCE src/{launcher,games,apps,app-profile}.c "${shared[@]}"
 python3 tests/test_launcher.py "$work/launcher"
+compile ui -D_GNU_SOURCE tests/test_ui.c src/{theme,battery}.c
+"$work/ui"
+python3 tests/test_launcher_exec.py
 compile games-catalog tests/test_games_catalog.c
 mkdir "$work/games"
 "$work/games-catalog" "$work/games"

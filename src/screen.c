@@ -2,6 +2,7 @@
 #include "apps.h"
 #include "explorer.h"
 #include "file-font.h"
+#include "ui-font.h"
 #include "sound.h"
 #include "theme.h"
 #include "battery.h"
@@ -22,9 +23,9 @@ enum { WIDTH = 320, HEIGHT = 240 };
 enum { FOOTER_LINE = 219, FOOTER_PAD = 220, FOOTER_BUTTON = 222, FOOTER_TEXT = 226 };
 // Keep one byte per pixel while composing. The only extra colors are the
 // welcome illustration and two swatches per visible row in the theme picker.
-enum { INK, MUTED, WHITE, CITRUS, EDGE, BEZEL, SWATCH, COLORS = SWATCH + 2 * THEME_ROWS };
+enum { INK, MUTED, WHITE, CITRUS, EDGE, BEZEL, SWATCH, UI_BLACK = SWATCH + 2 * THEME_ROWS, UI_WHITE, UI_DARK, COLORS };
 static uint8_t pixels[HEIGHT][WIDTH];
-static uint32_t rgb[COLORS] = { [EDGE] = 0x9cad52, [BEZEL] = 0x2a382c };
+static uint32_t rgb[COLORS] = { [EDGE] = 0x9cad52, [BEZEL] = 0x2a382c, [UI_BLACK] = 0x000000, [UI_WHITE] = 0xf5f7f3, [UI_DARK] = 0x242824 };
 
 static const struct flip_theme *theme = themes;
 
@@ -95,14 +96,6 @@ static void text(unsigned x, unsigned y, const char *s, unsigned scale, uint8_t 
                 if (glyph[row] & (16u >> col))
                     rect(x + col * scale, y + row * scale, scale, scale, c);
     }
-}
-
-static void flip_header(void)
-{
-    rect(0, 0, WIDTH, HEIGHT, INK);
-    rect(12, 14, 4, 18, CITRUS);
-    text(24, 16, "FLIP", 2, WHITE);
-    rect(12, 42, 296, 1, MUTED);
 }
 
 static void frame(const char *section)
@@ -336,42 +329,6 @@ bool screen_theme(unsigned selected, unsigned saved, bool save_failed)
     return present();
 }
 
-// Original pixel masks: one ink (#) with details cut out (.).
-enum { ICON_W = 15, ICON_H = 13 };
-static const char icons[HOME_TILE_COUNT][ICON_H][ICON_W + 1] = {
-    [HOME_SETTINGS] = {
-        "......###......",
-        "......###......",
-        "..##.#####.##..",
-        "..###########..",
-        "...###...###...",
-        "..###.....###..",
-        "#####.....#####",
-        "..###.....###..",
-        "...###...###...",
-        "..###########..",
-        "..##.#####.##..",
-        "......###......",
-        "......###......",
-    },
-    [HOME_GAMES] = {
-        "...............",
-        "...###...###...",
-        "..###########..",
-        "..###########..",
-        ".#############.",
-        ".###.#####.###.",
-        ".##...###.#.##.",
-        "####.#####.####",
-        "#####.....#####",
-        "#####.....#####",
-        ".###.......###.",
-        "..#.........#..",
-        "...............",
-    },
-};
-// Preserve the original four squares at their original sizes.
-static const unsigned char apps_icon[] = {0, 0x77, 0x55, 0x77, 0, 0x77, 0x55, 0x77, 0};
 static void battery_icon(int bars, bool charging)
 {
     rect(265, 16, 34, 13, WHITE);
@@ -393,55 +350,17 @@ static void battery_icon(int bars, bool charging)
     }
 }
 
+static void render_games(const struct file_view *v);
+
 static void render_launcher(unsigned selected, bool opened, int charge, bool charging, bool data_refused)
 {
-    static const char *const labels[] = {"SETTINGS", "APPS", "GAMES"};
-    if (opened)
-        frame(labels[selected]);
-    else
-        flip_header();
-    battery_icon(charge, charging);
-    if (!opened) {
-        for (unsigned tile = 0; tile < 3; ++tile) {
-            unsigned size = tile == selected ? 3 : 2;
-            unsigned x = 56 + tile * 104, y = 110;
-            unsigned tile_width = tile == selected ? 86 : 68;
-            rect(x - tile_width / 2, y - tile_width / 2, tile_width, tile_width,
-                tile == selected ? CITRUS : MUTED);
-            uint8_t ink = tile == selected ? INK : WHITE;
-            if (tile == HOME_APPS) {
-                unsigned step = tile == selected ? 4 : 3;
-                for (unsigned row = 0; row < sizeof(apps_icon); ++row)
-                    for (unsigned col = 0; col < 7; ++col)
-                        if (apps_icon[row] & (1u << (6 - col)))
-                            rect(x - 3 * step + col * step, y - 4 * step + row * step,
-                                 step, step, ink);
-                continue;
-            }
-            for (unsigned row = 0; row < ICON_H; ++row)
-                for (unsigned col = 0; col < ICON_W; ++col) {
-                    if (icons[tile][row][col] == '#')
-                        rect(x - ICON_W * size / 2 + col * size,
-                             y - ICON_H * size / 2 + row * size, size, size, ink);
-                }
-        }
-        const char *label = labels[selected];
-        text((WIDTH - strlen(label) * 12) / 2, 170, label, 2, CITRUS);
-        if (data_refused)
-            text(52, 200, "DATA NOT MOUNTED. CHECK FLIPBOOT.TXT", 1, CITRUS);
-    } else {
-        const char *line = selected == HOME_GAMES ? "GB AND GBC" : "NO APPS INSTALLED";
-        text((WIDTH - strlen(line) * 12) / 2, 116, line, 2, WHITE);
-    }
-    if (opened) {
-        footer("B BACK", NULL, NULL);
-    } else {
-        rect(12, FOOTER_LINE, 296, 1, MUTED);
-        hint(14, "A OPEN", false);
-        hint(77, "LEFT RIGHT BROWSE", false);
-        hint(147, "START POWER", false);
-        hint(306, "CENTER SCREEN", true);
-    }
+    (void)opened;
+    struct file_view v = {.games = true, .home = true, .systems = true,
+        .count = 6, .selected = selected, .charge = charge, .charging = charging,
+        .notice = data_refused ? "DATA unavailable" : NULL};
+    const char *names[] = {"Recently Played", "Game Boy", "Game Boy Advance", "Game Boy Color", "Apps", "Settings"};
+    for (unsigned i = 0; i < v.count; ++i) strcpy(v.rows[i].name, names[i]);
+    render_games(&v);
 }
 
 bool screen_launcher(unsigned selected, bool opened, int charge, bool charging, bool data_refused)
@@ -714,8 +633,135 @@ static void document_text(const struct file_view *v)
     }
 }
 
+// Native 320x240 layout. Fixed bitmap glyphs; no font engine or idle animation.
+static unsigned ui_code(const char **s)
+{
+    unsigned c = (unsigned char)*(*s)++;
+    if (c >= 0xc2 && c <= 0xc3 && ((unsigned char)**s & 0xc0) == 0x80)
+        c = ((c & 31) << 6) | ((unsigned char)*(*s)++ & 63);
+    return c;
+}
+
+static const struct ui_glyph *ui_glyph(unsigned code, bool small)
+{
+    const struct ui_glyph *font = small ? ui_small : ui_large;
+    if (code >= 32 && code <= 126) return &font[code - 32];
+    for (unsigned i = 95; i < sizeof ui_large / sizeof *ui_large; ++i)
+        if (font[i].code == code) return &font[i];
+    return &font['?' - 32];
+}
+
+static unsigned ui_width(const char *s, bool small)
+{
+    unsigned width = 0;
+    while (*s) width += ui_glyph(ui_code(&s), small)->width;
+    return width;
+}
+
+static void ui_text(unsigned x, unsigned y, const char *s, unsigned limit, bool small, unsigned color)
+{
+    bool clipped = ui_width(s, small) > limit;
+    unsigned dots = clipped ? ui_width("...", small) : 0;
+    if (dots > limit) return;
+    unsigned end = x + limit - dots;
+    while (*s) {
+        const struct ui_glyph *g = ui_glyph(ui_code(&s), small);
+        if (x + g->width > end) break;
+        const unsigned char *bits = ui_bits + g->offset;
+        unsigned stride = (g->width + 7) / 8;
+        for (unsigned r = 0; r < g->height; ++r, bits += stride) {
+            unsigned row = bits[0];
+            if (stride > 1) row |= (unsigned)bits[1] << 8;
+            if (stride > 2) row |= (unsigned)bits[2] << 16;
+            for (unsigned col = 0; col < g->width; ++col)
+                if (row & (1u << col)) rect(x + col, y + r, 1, 1, color);
+        }
+        x += g->width;
+    }
+    if (clipped) ui_text(x, y, "...", dots, small, color);
+}
+
+static void ui_circle(int cx, int cy, int r, unsigned color)
+{
+    for (int y = -r; y <= r; ++y)
+        for (int x = -r; x <= r; ++x)
+            if (x*x + y*y <= r*r) rect(cx+x, cy+y, 1, 1, color);
+}
+
+static void ui_pill(unsigned x, unsigned y, unsigned width, unsigned height)
+{
+    unsigned r = height / 2;
+    rect(x+r, y, width-2*r, height, UI_WHITE);
+    ui_circle(x+r, y+r, r, UI_WHITE);
+    ui_circle(x+width-r-1, y+r, r, UI_WHITE);
+}
+
+static unsigned ui_hint(unsigned x, const char *button, const char *action)
+{
+    ui_circle(x+9, 225, 9, UI_WHITE);
+    ui_text(x+9-ui_width(button, true)/2, 216, button, 16, true, UI_BLACK);
+    ui_text(x+23, 216, action, 100, true, UI_WHITE);
+    return x + 23 + ui_width(action, true) + 13;
+}
+
+static void render_games(const struct file_view *v)
+{
+    rect(0, 0, WIDTH, HEIGHT, UI_BLACK);
+    // Quiet battery, never a power/suspend instruction.
+    rect(289, 8, 21, 10, UI_WHITE);
+    rect(291, 10, 17, 6, UI_BLACK);
+    rect(310, 11, 2, 4, UI_WHITE);
+    if (v->charge >= 0) rect(292, 11, v->charge * 3, 4, UI_WHITE);
+    else ui_text(296, 4, "?", 12, true, UI_WHITE);
+    if (v->charging) ui_text(278, 4, "+", 10, true, UI_WHITE);
+    unsigned top = 28, height = 28;
+    if (!v->home && v->folder) {
+        if (v->options) {
+            // Two static lines retain context for long ROM names.
+            const char *s = v->folder, *end = s;
+            unsigned width = 0;
+            while (*end) {
+                const char *next = end;
+                unsigned w = ui_glyph(ui_code(&next), true)->width;
+                if (width + w > 264) break;
+                width += w; end = next;
+            }
+            char title[NAME_SIZE];
+            snprintf(title, sizeof title, "%.*s", (int)(end-s), s);
+            ui_text(12, 1, title, 264, true, UI_WHITE);
+            if (*end) ui_text(12, 16, end, 296, true, UI_WHITE);
+            top = 48; height = 24;
+        } else ui_text(12, 2, v->folder, 260, true, UI_WHITE);
+    }
+    for (unsigned i = 0; i < v->count; ++i) {
+        const char *label = v->rows[i].name;
+        unsigned y = top + height*i;
+        bool selected = i == v->selected;
+        if (selected) {
+            unsigned w = ui_width(label, false) + 24;
+            if (w > 300) w = 300;
+            if (w < height) w = height;
+            ui_pill(10, y, w, height-2);
+        }
+        ui_text(22, y, label, 276, false, selected ? UI_BLACK : UI_WHITE);
+    }
+    if (!v->count) ui_text(22, 70, "No games", 276, false, UI_WHITE);
+    if (v->notice) ui_text(12, 195, v->notice, 296, true, UI_WHITE);
+    else if (v->options && v->count && ui_width(v->rows[v->selected].name, false) > 276)
+        ui_text(12, 195, v->rows[v->selected].name, 296, true, UI_WHITE);
+    unsigned x = 12;
+    if (!v->home) x = ui_hint(x, "B", "Back");
+    if (v->count) x = ui_hint(x, "A", v->options ? "Okay" : "Open");
+    if (!v->home && !v->options && v->count) ui_hint(x, "X", "Options");
+}
+
 void screen_files(const struct file_view *v)
 {
+    if (v->games) {
+        render_games(v);
+        present();
+        return;
+    }
     static const char *const titles[] = {"EXPLORER", "NEW FILE", "NEW FOLDER", "RENAME", "EDITOR"};
     frame(v->games ? "GAMES" : titles[v->mode]);
     if (v->mode == BROWSE) {
@@ -1163,6 +1209,16 @@ int screen_preview(const char *state, const char *path)
                     view == APPS_RESULT ? "APP FINISHED" : NULL,
                     view == APPS_MANUAL ? "This app reads message.txt from its own folder." :
                     "Hello from an app folder!");
+    }
+    else if (!strcmp(state, "games-list") || !strcmp(state, "games-options")) {
+        bool options = !strcmp(state, "games-options");
+        struct file_view v = {.games = true, .systems = true, .options = options,
+            .folder = options ? "Dragon Warrior I & II - The Legendary Adventure.gb" : "Game Boy",
+            .count = 6, .selected = options ? 4 : 1, .charge = 4};
+        const char *titles[] = {"Alleyway", "Dragon Warrior I & II", "Kirby's Dream Land", "Super Mario Land", "Tetris", "The Legend of Zelda"};
+        const char *rows[] = {"Core: * Gambatte", "BIOS: * DATA/BIOS", "Display: * Soft aspect", "CPU: System (core)", "Save options", "Reset to defaults"};
+        for (unsigned i = 0; i < v.count; ++i) strcpy(v.rows[i].name, options ? rows[i] : titles[i]);
+        render_games(&v);
     }
     else if (!strcmp(state, "games-empty"))
         render_launcher(HOME_GAMES, true, 4, false, false);

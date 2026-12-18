@@ -17,8 +17,6 @@
 #include <time.h>
 #include <unistd.h>
 
-static const char *const names[] = {"SETTINGS", "APPS", "GAMES"};
-
 static long long now_ms(void)
 {
     struct timespec time;
@@ -67,14 +65,15 @@ static bool write_level(int value, bool preview)
     return true;
 }
 
-static void draw(unsigned selected, bool opened, int charge, bool charging, bool preview)
+static void draw(struct games *games, unsigned home_index, int charge, bool charging, bool preview)
 {
     if (preview) {
-        printf("page %s %s\n", names[selected], opened ? "open" : "focus");
+        printf("home %s\n", games_home_title(games, home_index));
         return;
     }
-    screen_launcher(selected, opened, charge, charging,
-                    access(FLIP_RUN "/flip-data.refused", F_OK) == 0);
+    games_home_show(games, home_index, charge, charging,
+                    access(FLIP_RUN "/flip-data.refused", F_OK) == 0 ||
+                    access(FLIP_RUN "/flip-data.mounted", F_OK) != 0);
 }
 
 struct apps_page {
@@ -283,14 +282,18 @@ int main(int argc, char **argv)
     }
 
     bool dropped = false;
-    unsigned selected = resumed ? HOME_GAMES : HOME_SETTINGS;
+    unsigned selected = resumed ? HOME_GAMES : HOME_APPS;
     int max = preview ? 5 : screen_light(true);
     int level = preview ? 3 : screen_light(false);
     if (max <= 0 || level <= 0 || level > max)
         max = -1;
     bool blank = false, opened = resumed;
     struct games *games = preview ? NULL : games_open();
-    if (resumed) games_resume(games, argv[2], argv[3]);
+    unsigned home_index = 0;
+    if (resumed) {
+        games_resume(games, argv[2], argv[3]);
+        home_index = games_home_focus(games);
+    }
     struct apps_page apps = {.folder = -1};
     const bool app_ui = !preview || apps_preview;
     const bool music_available = apps_preview || (!preview && access("/bin/flip-music", X_OK) == 0);
@@ -298,12 +301,15 @@ int main(int argc, char **argv)
     struct battery_filter battery = {0};
     int charge = preview ? -1 : battery_smooth(&battery, battery_mv());
     bool charging = !preview && battery_charging();
+    games_battery(games, charge, charging);
     if (resumed) games_show(games);
-    else draw(selected, opened, charge, charging, preview);
+    else draw(games, home_index, charge, charging, preview);
     long long refresh = preview ? -1 : now_ms() + 10000;
     for (;;) {
-        if (!preview && games_update(games) && !blank && opened && selected == HOME_GAMES)
-            games_show(games);
+        if (!preview && games_update(games) && !blank) {
+            if (opened && selected == HOME_GAMES) games_show(games);
+            else if (!opened) draw(games, home_index, charge, charging, false);
+        }
         long long deadline = refresh;
         if (!preview && games_scan_pending(games)) {
             long long scan = now_ms() + 250;
@@ -315,13 +321,14 @@ int main(int argc, char **argv)
         if (!preview && now_ms() >= refresh) {
             int next = battery_smooth(&battery, battery_mv());
             bool plugged = battery_charging();
+            games_battery(games, next, plugged);
             if ((next != charge || plugged != charging) && !blank) {
                 if (opened && selected == HOME_APPS)
                     show_apps(false, &apps, next, plugged);
                 else if (opened && selected == HOME_GAMES)
                     games_show(games);
                 else
-                    draw(selected, opened, next, plugged, false);
+                    draw(games, home_index, next, plugged, false);
             }
             charge = next;
             charging = plugged;
@@ -341,7 +348,7 @@ int main(int argc, char **argv)
                     else if (opened && selected == HOME_GAMES)
                         games_show(games);
                     else
-                        draw(selected, opened, charge, charging, false);
+                        draw(games, home_index, charge, charging, false);
                 }
             }
             continue;
@@ -349,16 +356,18 @@ int main(int argc, char **argv)
         if (blank)
             continue;
         if (!preview && opened && selected == HOME_GAMES) {
+            unsigned focus = games_home_focus(games);
             if (games_key(games, key)) {
                 games_show(games);
             } else {
                 opened = false;
-                draw(selected, false, charge, charging, false);
+                home_index = focus;
+                draw(games, home_index, charge, charging, false);
             }
             continue;
         }
         const bool quick_power = key == KEY_ENTER;
-        if (quick_power || (!opened && selected == HOME_SETTINGS && key == KEY_LEFTALT)) {
+        if (quick_power || (!opened && home_index == games_home_count(games) - 1 && key == KEY_LEFTALT)) {
             leave_apps(&apps);
             opened = false;
             if (preview)
@@ -485,19 +494,19 @@ int main(int argc, char **argv)
             } else {
                 continue;
             }
-        } else if (key == KEY_LEFT || key == KEY_RIGHT) {
-            selected = (selected + (key == KEY_LEFT ? HOME_TILE_COUNT - 1 : 1)) % HOME_TILE_COUNT;
+        } else if (key == KEY_UP || key == KEY_DOWN || key == KEY_LEFT || key == KEY_RIGHT) {
+            unsigned count = games_home_count(games);
+            if (home_index >= count) home_index = count - 1;
+            if ((key == KEY_UP || key == KEY_LEFT) && home_index) --home_index;
+            if ((key == KEY_DOWN || key == KEY_RIGHT) && home_index + 1 < count) ++home_index;
         } else if (key == KEY_LEFTALT) {
-            if (selected == HOME_GAMES) {
-                if (preview) {
-                    puts("run Games");
-                    draw(selected, false, charge, charging, true);
-                } else {
-                    opened = true;
-                    games_show(games);
-                }
+            if (games_home_enter(games, home_index)) {
+                selected = HOME_GAMES;
+                opened = true;
+                games_show(games);
                 continue;
             }
+            selected = HOME_APPS;
             opened = true;
             if (selected == HOME_APPS && app_ui) {
                 refresh_apps(&apps, app_path, music_available);
@@ -509,7 +518,7 @@ int main(int argc, char **argv)
         } else {
             continue;
         }
-        draw(selected, opened, charge, charging, preview);
+        draw(games, home_index, charge, charging, preview);
     }
     leave_apps(&apps);
     games_close(games);

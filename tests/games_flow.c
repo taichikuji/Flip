@@ -41,6 +41,11 @@ void __wrap_screen_close(void) {}
 void __wrap_screen_files(const struct file_view *v)
 {
     assert(v->games);
+    if (v->home) {
+        printf("home: %s\n", v->rows[v->selected].name);
+        fflush(stdout);
+        return;
+    }
     printf("%s: %s (%s)\n", v->folder, v->count ? v->rows[v->selected].name : "-", v->notice ? v->notice : "-");
     fflush(stdout);
 }
