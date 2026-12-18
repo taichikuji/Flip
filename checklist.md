@@ -471,4 +471,7 @@ GBA is playable in dev.27. PS1 remains experimental.
 - [x] Reserve the same 256 MiB P3 and initialize it after first-boot confirmation. Keep `FLIP_COMPACT=0` for full images.
 - [x] Repack verified dev27 BOOT and SYSTEM with the production writer. The full image compressed with `xz -T2 -6` reproduced the published SHA-256. The compact image kept both partitions byte-identical. Raw bytes fell from 412,094,464 to 143,654,912 and XZ bytes from 57,849,416 to 57,809,092.
 - [x] Host suite and compact image inspection passed. ARM926 QEMU ran dev27 storage and FAT tools on both layouts with 2, 16 and 64 GB sparse cards. DATA and legacy FLIPDATA retained the test file. Reinitialization was refused.
-- [ ] Flash a backed-up card on the original V90. Confirm setup, power cycle when prompted, check P3 in `/proc/swaps` and verify a file on DATA survives a second boot.
+- [x] Flash the compact dev.28 image and reach Home on the original V90.
+- [x] Check `/proc/swaps`: `/dev/mmcblk0p3` active with 262,140 KiB of usable swap.
+- [x] Check `df -h`: `/dev/mmcblk0p4` mounted at `/run/flip-data` with 14.4 GiB total.
+- [ ] On this compact install, verify a file written to DATA survives another power cycle.

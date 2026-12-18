@@ -103,6 +103,8 @@ Maintainer observations on development builds, 2026-12-18. These are smoke check
   Shift, Backspace, Enter, and return of the screen and controls after exit.
 - [x] Verify, in order, the LCD, keypad, palette persistence, playback with the
   backlight off, and the power switch sequence on the original V90.
+- [x] Boot the compact dev.28 image on the original V90 with P3 swap active
+  (262,140 KiB usable) and P4 DATA mounted at 14.4 GiB.
 
 ### Remaining release-candidate checks
 
