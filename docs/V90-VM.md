@@ -190,3 +190,57 @@ they are separate from the [in-game save and reload](V90-HARDWARE-VALIDATION.md)
 verified with Emerald. The capture checks do not prove wide compatibility
 or hardware-equivalent timing. Do not select mGBA as the V90 default
 solely because it passed the VRAM case.
+
+## Synthetic motion fixture
+
+`tests/cores/motion.S` is original test code, not a retail ROM or BIOS. It
+fills changing RGB555 stripes once per VBlank, reads the keypad, and reads
+its color seed from the final page of a 16 MiB image. It has no retail logo
+and expects the same HLE configuration for both core variants. Build outside
+Git with the ARM GNU compiler/binutils pinned in `build.sh` (or explicitly
+record another compiler):
+
+```sh
+mkdir -p work/motion
+python3 tests/cores/motion.py --cross "$CROSS_COMPILE" work/motion/motion.gba
+python3 tests/v90-vm/bench.py --image reference.img --kernel .vm-squashfs \
+  --trace .vm-trace.so --game-dir work/motion --rom motion.gba --core gpsp \
+  --core-override dist/games-from-source/gpsp-4MiB_libretro.so \
+  --keys tests/cores/motion.keys --frames 600 --report work/motion4-1
+```
+
+Keep the default 256 MiB swap and auto-state policy. Repeat in new report
+directories three times per buffer, alternating 4/32 MiB, with the same base,
+SDL trace, frontend, key replay and no external BIOS. Run one guest at a time
+with no other builds. Capture audio separately with `--audio`; this fixture
+is deliberately silent, so zero PCM is expected and cannot prove clean audio.
+The report now samples PSS and process CPU ticks as well as RSS/HWM,
+anonymous RSS, MemAvailable and swap. Sampling itself adds overhead. Do not
+compare traces made with different monitor versions.
+
+The [Cloud follow-up](CLOUD-1.0-AUDIT.md) used QEMU 10.0.13, ARM926/32 MiB,
+lab kernel SHA-256 `b3fa5278ef626fcf8b1a9cae73209de915bc5a2a4cc00464782c1fd465ab0a7c`,
+and baseline image `fc7950f4747e325b7b38050d7f5ca4858f98bdd1ee3dacce366dfa833f5de2d6`.
+The minimal ARM probe independently confirmed 119 changed frames in 120;
+the benchmark replay is animation with input, not an intro or real gameplay.
+All six runs completed 600 emulated frames without OOM. Medians of three
+fresh guests per variant:
+
+| gpSP ROM cache | Sampled peak RSS / PSS / anonymous RSS, KiB | Minimum MemAvailable, KiB | Swap pages in / out | SDL p95 / p99, ms | Sampled CPU ticks |
+| --- | --- | ---: | --- | --- | ---: |
+| 32 MiB | 18,500 / 17,652 / 15,692 | 4,984 | 411 / 2,196 | 5.08 / 12.69 | 263 |
+| 4 MiB | 11,416 / 11,412 / 7,228 | 13,868 | 0 / 0 | 6.43 / 12.94 | 205 |
+
+This supports the smaller cache as a memory candidate. The timing tails do
+not establish that it is faster, and none of these numbers predicts V90 FPS,
+real MHz or MMC behavior. A separate 4 MiB PCM run produced 321,474 stereo
+FLOAT_LE frames, all zero as expected. Music's generated sine tests exercise
+non-silent decode separately. Emerald motion, speaker/jack audio, saves and
+clean return on the real V90 remain the support gate.
+
+For launcher residency on a Linux host, run
+`python3 tests/bench_launcher.py --report work/launcher.json`; use
+`--source /path/to/clean/baseline` for the other revision. This isolates the
+waiting launcher with input/display/native-app fixtures. It does not measure
+total native-app memory or hardware launch latency. See the audit for the
+separate 32 MiB guest measurements and their limits.

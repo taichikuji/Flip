@@ -1,6 +1,7 @@
 # Flip 1.0 release gates: original Powkiddy V90
 
-Baseline reviewed: `4ddfae15`. Flip is a single-user ARM926 system on a
+Baseline reviewed: `1cc5899764ec95279ee02c817a7ccd4fd4958f3a`.
+[Whole-tree Cloud audit, measured fixes and remaining gates](CLOUD-1.0-AUDIT.md). Flip is a single-user ARM926 system on a
 32 MiB handheld. A passing build or VM is necessary, not proof of playability.
 Keep one normal launcher and keep the independent recovery screen. Tag a
 release candidate only when the image and its corresponding sources are ready,
@@ -61,6 +62,12 @@ Its static `favorites` array alone occupies 3,416,000 bytes of BSS
 runtime comparison. Flip allocates its catalog dynamically, so compare PSS
 and latency with equivalent catalogs on the V90. Don't remove SDL from
 the image while Terminal, RetroArch and compatible IPKs need it.
+
+**Native-app catalog residency follow-up.** The
+[Cloud audit](CLOUD-1.0-AUDIT.md#verification-and-separate-sizememory-results)
+measured and removed the cached ROM paths/table during Apps execution.
+Games reopens the existing index on re-entry, preserving selection and
+pending rescans. The measurements below describe the earlier baseline.
 
 **Measure before restructuring the bundled apps.** Games already replaces
 the launcher with a helper. Music, Explorer and Terminal return through the

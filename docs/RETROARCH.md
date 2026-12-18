@@ -315,3 +315,48 @@ selection and restoration logic, not the physical PLL or FPS.
 [miyoo-freq]: https://github.com/MiyooCFW/gmenu2x/blob/bb3d31600bcac91ee1ec19c10faba4f621ed3f38/src/platform/miyoo.h
 
 [linux-ccf]: https://docs.kernel.org/driver-api/clk.html
+
+### Reproducible Cloud GBA candidate
+
+The [whole-tree follow-up](CLOUD-1.0-AUDIT.md#gba-candidate-and-remaining-acceptance)
+built the existing recipe twice from clean directories and compared every
+output hash. Both gpSP cache sizes passed the ARM926 16/32 MiB ROM-tail
+regression. Stage the matching source submission separately:
+
+```sh
+scripts/games-sources.sh /new/games-gpsp-sources --gpsp
+```
+
+This emits `Games-gpsp-inputs.tar.gz`. The frontend tree has the five Miyoo
+patches applied; gpSP is the original pinned tree and its Miyoo patch remains
+in `recipes/package/libretro-gpsp/` for the build script to apply once. The
+free Open GBA BIOS/source is upstream test material, not proprietary firmware.
+Retain `BUILD-INFO.txt` and `SHA256SUMS` with the candidate. Verify/rebuild
+against the exact SYSTEM dependency hashes; this source submission does not
+complete the obligations of all other image components. No new core is
+installed by the normal build, and the 4 MiB candidate remains experimental
+until the consolidated physical session passes.
+
+A separate three-core image can be assembled for the single physical test
+session without changing the standard build. `scripts/build-gba-candidate.py`
+accepts only the reviewed standard image (`ad10f1ea…`), 4 MiB core, Beta 2
+metadata and gpSP GPL text by their exact SHA-256. It creates a **new image
+file**, changes SYSTEM only, and never writes an input image or SD card:
+
+```sh
+python3 scripts/build-gba-candidate.py standard.img \
+  games-from-source/gpsp-4MiB_libretro.so gpsp_libretro.info \
+  games-gpsp-sources/gpSP/COPYING new-gba-candidate.img
+```
+
+The metadata is `gpsp_libretro.info` from libretro-core-info v1.16.0.3,
+SHA-256 `ec099aafce4e72b9fb41a92ff2d72c4fac2e107c0dd8521b1541c72e60b36307`.
+The candidate retains the stock frontend and adds only source-built gpSP,
+its metadata, GPL and experimental notice. It has no ROM or external BIOS.
+Two assemblies produced identical image SHA-256
+`8dd777cde5bf1d30a7d1539c686ba4d8c784fe2b8b8a23b79de77239d46e61af`.
+The image passed inode/permission checks and a 32 MiB guest ran its installed
+core without an override. The extracted root is created with an explicit
+umask so restrictive host defaults do not remove app read/execute access.
+Use a spare card for physical acceptance; this is neither an updater nor a
+supported GBA release.

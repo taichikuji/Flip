@@ -392,3 +392,38 @@ Evidence: [dev22/dev23 hardware runs](docs/V90-HARDWARE-VALIDATION.md).
   exits and a cable reconnect without re-enabling Serial.
 - [ ] Validate PCSX ReARMed with real PS1 content on the V90, including
   streaming, audio, exit and memory-card persistence.
+
+## Cloud follow-up from 1cc5899764ec95279ee02c817a7ccd4fd4958f3a
+
+[Whole-tree audit, exact evidence, limits and remaining gates](docs/CLOUD-1.0-AUDIT.md).
+The earlier mixed implementation/hardware boxes are not a physical sign-off.
+
+- [x] Fetch `origin/main`, record the exact SHA and present a read-only audit
+  before editing tracked files; use Beta 2 and pinned launcher/source references.
+- [x] Reproduce and fix false safe-removal indication after USB-stop failure;
+  leave DATA mounted if a responder may still write. Test USB/unmount/sync
+  failures and reboot separately.
+- [x] Reject lost evdev frames in Music mapping and eliminate repaints for
+  ignored events. New regressions failed before their respective fixes.
+- [x] Release the ROM index during native Apps and reload it only in Games,
+  preserving selection/profiles and a scan completing while suspended.
+  ARM926/32 MiB fixture: 4,096 nested paths, anonymous PSS 484 → 56 KiB;
+  RSS 620 → 188 KiB. VmHWM still includes the earlier index load.
+- [x] Replace idle one-second polling with the ten-second battery deadline;
+  keep the 250 ms worker interval. Same 10.2-second host fixture started
+  11 polls before and two after. No battery-life claim.
+- [x] Build both standard images in stages with pinned tools and the same V90
+  kernel/modules; inspect final image geometry and all 286 root-owned inodes.
+  Host suite, ARM game/SRAM/state/helper regressions, 32 MiB native fixtures,
+  sparse 2/16/64 GB storage, full-image first setup/cold boot/UI halt passed.
+- [x] Build the pinned source RetroArch/gpSP recipe twice with identical output
+  hashes; stage optional GBA sources; check ARMv5TEJ/non-executable stack,
+  ROM tails and controlled synthetic motion with fixed 256 MiB swap.
+  The separate three-core candidate image also rebuilt identically twice;
+  all 290 inode modes and its installed core passed Cloud checks.
+- [ ] Run the single physical original-V90 session on this exact candidate:
+  Emerald motion/audio/saves/return, large ROM, serial reconnect/handoffs,
+  MTP, native apps, frame tails, real RAM/CPU/SD, headphones/lid and power.
+- [ ] Complete the full SYSTEM corresponding-source/notices/relinking review
+  and choose the license for Flip-owned code before publishing. GBA is not
+  supported yet; PS1 remains experimental. No release, tag or updater work.
