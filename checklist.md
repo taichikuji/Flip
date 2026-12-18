@@ -456,4 +456,5 @@ GBA is playable in dev.27. PS1 remains experimental.
 - [x] Reuse Home lists and button hints across native tools. Remove unused tile drawing and keep existing palette IDs.
 - [x] Restore X for console settings and test cancel, save and return with recent games. Keep accented song titles intact.
 - [x] Host suite, renderer and title sanitizer tests, ARM builds, ARM926 QEMU interaction tests and 33 matching frames.
-- [ ] Physical LCD, keypad, palette persistence, playback with backlight off and power switch sequence.
+- [x] On the original V90, verified in order: LCD, keypad, palette persistence,
+  playback with the backlight off, and the power switch sequence (maintainer, 2026-12-18).
