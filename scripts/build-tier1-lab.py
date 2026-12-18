@@ -165,11 +165,13 @@ def overlay_launcher(root, work):
         "Snes9x 2002/2005 and PicoDrive have noncommercial restrictions.\n"
         "See the exact source pins and terms in Beta2.md and beta2-sources.tsv.\n"
         "These notices are not a complete corresponding-source submission.\n"
-        "No user ROMs or proprietary BIOS files were added. Not a Flip release.\n"
+        "No separate user ROM or BIOS files added. Stock Snes9x and RACE contain embedded data.\n"
+        "See TIER1-REDISTRIBUTION.md. Not a Flip release.\n"
     )
     for name in ("Beta2.md", "beta2-sources.tsv"):
         shutil.copyfile(KIT / "licenses" / name, notice / name)
-    for name in ("TIER1-LOCAL-ONLY.txt", "Beta2.md", "beta2-sources.tsv"):
+    shutil.copyfile(KIT / "docs/TIER1-REDISTRIBUTION.md", notice / "TIER1-REDISTRIBUTION.md")
+    for name in ("TIER1-LOCAL-ONLY.txt", "Beta2.md", "beta2-sources.tsv", "TIER1-REDISTRIBUTION.md"):
         (notice / name).chmod(0o644)
 
 

@@ -3,7 +3,9 @@
 This is a local, personal, noncommercial test build. Do not upload or
 redistribute the resulting image. It includes restricted Snes9x and PicoDrive
 cores (see [the notices and source pins](../licenses/Beta2.md)). It is not a
-release candidate for public distribution. It adds no ROM or proprietary BIOS.
+release candidate for public distribution. It adds no separate ROM/BIOS
+files, but [the ELF audit](TIER1-REDISTRIBUTION.md) found an embedded
+DSP‑1B dump in the two stock Snes9x cores and post-boot RAM data in RACE.
 
 On x86-64 Linux, use the Flip checkout that contains this script. Install
 Python 3.11+, `btrfs-progs` and `squashfs-tools` (with LZ4), and put [Zig
