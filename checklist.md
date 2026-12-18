@@ -91,30 +91,18 @@ code, artwork or dependencies were imported.
   playback, USB enumeration, shutdown, RAM, latency and battery measurements.
   No RetroArch, tag or release work.
 
-## Next milestone: in-place updates
+## Release gates: Flip 1.0 on the original V90
 
-Dev23 shipped without an updater. The next dev must have a verified migration
-from dev23 that preserves DATA. An offline SYSTEM-only migration passed the
-[QEMU rehearsal](docs/V90-VM.md#dev23-in-place-update-rehearsal); this is not
-yet an installer or physical validation.
+See [the 1.0 review, scope and test matrix](docs/RELEASE-1.0.md). The old
+offline migration rehearsal is historical; an in-place updater is not part
+of 1.0.
 
-- [ ] Ship an updater that reads a Flip update bundle from `DATA/updates/`.
-  For the first version, support only Flip Launcher, Flip Music and compatible
-  userspace files. Keep full SD images for first installs, recovery and changes
-  to U-Boot, the kernel, the DTB or the partition layout.
-- [ ] Verify the bundle's signature, target device, installed version and free
-  space before applying anything. Show the current and target versions and
-  ask for confirmation. Never extract a full disk image onto a running system.
-- [ ] Show the actual update stage: checking, staging, applying and verifying.
-  While writing, show that power must stay on; report success or recovery steps
-  explicitly. Only show a percentage when bytes completed can be measured.
-- [ ] Stage the new version without overwriting the working copy. Activate it
-  only after staging succeeds and retain a way to boot the previous version.
-  Leave music, third-party apps and settings on DATA untouched.
-- [ ] Verify a supported upgrade, a second boot, rejection of a wrong or
-  damaged bundle, and recovery after interrupted staging and activation.
-  Confirm rollback if the new version fails to start and verify that apps,
-  media and settings survive both update and rollback on an original V90.
+- [ ] Build one release candidate for the original V90 with source and
+  notices matching the actual standard image. Keep the 70-core lab image private.
+- [ ] Make GBA a supported platform only after a source-built gpSP candidate
+  passes the real-device gameplay, audio, control and save gates.
+- [ ] Run the consolidated original-V90 acceptance session against that exact
+  candidate, including the bundled native apps and repeat serial handoffs.
 
 ## P0: drag-and-drop homebrew on the original V90
 

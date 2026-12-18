@@ -161,6 +161,22 @@ int main(int argc, char **argv)
     assert(core_cpu_mhz("mgba") == 720); // resetting a game cannot reset every game
     assert(!strcmp(get_profile("gba").core, "mgba"));
     games_close(g);
+    // MTP may finish after the previous launcher exited, before the next
+    // launcher learns of the marker. A cached index is not proof of freshness.
+    file(DATA "/ROMs/late.gb", "rom");
+    file(GENERATION, "");
+    g = games_open();
+    assert(g && g->nroms == 5);
+    games_resume(g, "gba/pokemon emerald.gba", "0");
+    settled(g);
+    assert(g->nroms == 6 && !strcmp(selected(g), "gba/pokemon emerald.gba"));
+    assert(access(GENERATION, F_OK) == -1 && errno == ENOENT);
+    games_close(g);
+    g = games_open();
+    games_resume(g, "gba/pokemon emerald.gba", "0");
+    assert(!games_update(g) && !games_scan_pending(g));
+    games_close(g);
+    assert(!unlink(DATA "/ROMs/late.gb"));
     file(DATA "/ROMs/ps1/Game.cue",
          "\xef\xbb\xbf" "FILE \"./Game (Track 1).bin\" BINARY\r\n"
          "  TRACK 01 MODE2/2352\r\n  TRACK 02 AUDIO\r\n"

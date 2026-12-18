@@ -167,6 +167,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
         if expected == "Game Boy: Probe (1) (-)" and not (tmp / "crash").exists():
             log = (tmp / "log").read_text()
             assert "Content ran for" in log and "Initialized PLAYBACK" in log, log
+            assert "FLIP TEST: survived double R1" in log, log
 
     clock.write_text("720\n")
     launch("Game Boy: Probe (1) (-)")

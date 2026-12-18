@@ -26,7 +26,8 @@ Gearboy retains its save paths. Other cores use
 `DATA/RetroArch/{saves,states}/.cores/<core>/<relative ROM path>/`.
 Enable hidden folders when inspecting the card. Config lives under
 DATA/RetroArch. Only cores supporting SRAM or serialization can provide them.
-Use R1 twice to return. Dismiss failures with B. A hung core that already
+Use centre → **Close Content** to return with the current Flip config.
+Dismiss failures with B. A hung core that already
 owns the display may require recovery. Avoid untrusted files.
 
 ## Provenance and redistribution

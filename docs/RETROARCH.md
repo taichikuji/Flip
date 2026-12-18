@@ -18,12 +18,17 @@ The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
    setting is inherited. **Reset to defaults** discards the selected profile.
    Press **Y** to rebuild the catalog. Only consoles with recognized ROMs appear.
 3. Tap the centre key for RGUI. Save State and Load State use the selected
-   slot. **Press R1 twice quickly** to quit to the Games tile. Wait for
+   slot. Choose **Close Content** to quit back to the same selection. R1 is a
+   game button, not an exit shortcut. Wait for
    Home before using Start to shut down. Wait for safe removal before
    moving the physical switch. Cutting power during a game risks data loss.
 
-The first run seeds DATA/RetroArch/retroarch.cfg. To reset controls, rename
-that file with the system off using a card reader. SRAM and states mirror
+The first run seeds `DATA/RetroArch/retroarch.cfg` with aspect-preserving
+scaling and no direct exit key. Existing configs are preserved. For an older
+config, edit it while Flip is off: set `input_exit_emulator = "nul"`,
+`input_player1_r = "backspace"`, `video_dingux_ipu_keep_aspect = "true"`
+and `video_scale_integer = "false"`. Keep a copy of the old config.
+SRAM and states mirror
 the full filename, e.g. for Gambatte and ROMs/GB/Test.gb look under
 `RetroArch/{saves,states}/.cores/gambatte/GB/Test.gb/`. Gearboy retains
 its existing layout without a `.cores` directory.
@@ -100,7 +105,7 @@ under .retroarch/cores. No separate V90/Q90 config files were found there.
 [Setup notes](https://docs-miyoo.readthedocs.io/stable/RetroArch-Setup/)
 show shared and per-core configurations. Both profiles use layout 1 but
 the V90 keypad variant is 5 and Q90 is 6. Flip maps physical X to Shift,
-Y to Space and reserves Backspace (R1) for exit. Test the actual V90.
+Y to Space and maps Backspace (R1) to the emulated R shoulder. Test the actual V90.
 
 The [Jahed guide](https://jahed.dev/2022/01/25/improving-powkiddy-v90-ux/)
 returned HTTP 403. Its [companion script](https://github.com/jahed/powkiddy-v90/blob/4ca396754698adba6079b005ebc8627e30e81bd4/rootfs/etc/main)
@@ -157,7 +162,8 @@ firmware/display overrides, and edit/save/reset of SD profiles. ALSA tests use t
 **Direct QEMU** runs the restored ARM frontend and core four times with
 SDL dummy and isolated ALSA null. A writes 0x42 into the probe's second
 SRAM byte. The cold-start counter reads 0, 1, 1 after loading the automatic
-state, then 0 for GBC. The exit event is a simulated double R1.
+state, then 0 for GBC. Two R1 presses must not quit; a later SDL quit event
+ends the test. The centre-button menu still needs physical validation.
 
 **Launcher flow** builds the real Flip Launcher and helper, with the
 V90 device calls simulated, and runs the actual handoff and stock ARM
@@ -237,7 +243,8 @@ Report what runs acceptably; a synthetic pattern in QEMU is not a speed ranking.
    `python3 tests/gb_probe.py Probe.gb` and repeat for Probe.gbc.
    Use internal boot. Verify MTP blocks Games, then turn USB off.
 2. Check both probes and one licensed scrolling game per model. Exercise
-   D-pad, A/B, X/Y, Start, Select, centre, shoulders and R1 exit ten times.
+   D-pad, A/B, X/Y, Start, Select and both shoulders. Repeat centre →
+   **Close Content** ten times; verify double R1 does not close the game.
    Save and load manual slot 1. Change a setting, quit, hash the state and
    SRAM, shut down normally, wait for the safe signal and power cycle.
    Compare files before relaunch, check settings and load slot 1.

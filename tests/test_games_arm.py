@@ -1,4 +1,4 @@
-"""Restored SYSTEM + SDL dummy + ALSA null. Exit through RetroArch's R1 binding."""
+"""Restored SYSTEM + SDL dummy + ALSA null. Double R1 must not exit; then quit via SDL."""
 from pathlib import Path
 import hashlib
 import os
@@ -73,6 +73,7 @@ with tempfile.TemporaryDirectory() as work:
             cwd=home, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
         log = run.stdout
         assert run.returncode == 0 and f"Version: {version}" in log, log
+        assert "FLIP TEST: survived double R1" in log, log
         assert 'Found input driver: "sdl"' in log and 'Initialized PLAYBACK device "null"' in log, log
         assert "Auto save state to" in log and "Saved successfully" in log, log
         sram = (saves / "Probe (1).srm").read_bytes()
@@ -84,4 +85,4 @@ with tempfile.TemporaryDirectory() as work:
         if launch == 2:
             assert any("Auto-loading save state" in line and "succeeded" in line
                        for line in log.splitlines()), log
-        print(f"PASS ARM launch {launch+1}, R1 quit, SRAM[0]={sram[0]}, state load={launch == 2}")
+        print(f"PASS ARM launch {launch+1}, R1 preserved, SRAM[0]={sram[0]}, state load={launch == 2}")

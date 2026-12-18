@@ -5,6 +5,13 @@ import subprocess
 import tempfile
 
 etc = Path(__file__).resolve().parents[1] / "rootfs/etc"
+defaults = dict(line.split(" = ", 1) for line in (etc / "retroarch.cfg").read_text().splitlines())
+assert defaults["input_exit_emulator"] == '"nul"'
+assert defaults["input_player1_r"] == '"backspace"'
+assert defaults["input_menu_toggle"] == '"rctrl"'
+assert defaults["video_dingux_ipu_keep_aspect"] == '"true"'
+assert defaults["video_scale_integer"] == '"false"'
+
 with tempfile.TemporaryDirectory() as work:
     root = Path(work)
     data = root / "flip-data"

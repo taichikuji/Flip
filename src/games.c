@@ -502,6 +502,9 @@ bool games_update(struct games *g)
             // Do not retain the launcher's input or other device descriptors.
             for (int fd = 3; fd < 64; ++fd) close(fd);
             bool ok = atomic_save(CACHE, scan, g);
+            // A successful scan acknowledges the completed USB transfer.
+            // Both the producer and consumer hold the same lock.
+            if (ok && unlink(GENERATION) && errno != ENOENT) ok = false;
             rmdir(USB_LOCK);
             _exit(ok ? 0 : 1);
         }
@@ -899,8 +902,7 @@ void games_resume(struct games *g, const char *path, const char *status)
     if (!g) return;
     if (relative(path)) g->resume = strdup(path);
     g->refresh = !g->nroms && access(CACHE, F_OK) != 0;
-    struct stat st;
-    if (!stat(GENERATION, &st)) g->generation = st.st_mtim;
+    // A resumed launcher must still notice an unacknowledged transfer.
     restore(g);
     if (strcmp(status, "0")) {
         snprintf(g->detail, sizeof g->detail, "%.120s", status);
