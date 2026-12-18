@@ -40,7 +40,8 @@ with tempfile.TemporaryDirectory() as work:
                       .replace("/run/", work + "/").replace("/usr/lib/libretro/", work + "/")
                       .replace("/usr/share/libretro", work)
                       .replace("/bin/retroarch", str(frontend)).replace("/bin/busybox ", "")
-                      .replace("/etc/retroarch.cfg", str(etc / "retroarch.cfg")))
+                      .replace("/etc/retroarch.cfg", str(etc / "retroarch.cfg"))
+                      .replace("/etc/flip-retroarch", str(etc / "flip-retroarch")))
     env = dict(os.environ, HOME=str(home))
 
     def run(path, rc=0, core_id="oldcore", bios="@", aspect="0"):
@@ -104,4 +105,12 @@ with tempfile.TemporaryDirectory() as work:
     ]:
         assert reason in run(name, 1, core_id, bios, aspect)
         assert reason in (workdir / "game-error").read_text()
-    print("PASS: metadata-driven saves, preserved legacy SRAM paths, isolated display and firmware configuration")
+    (root / "systems").open("a").write("pcsx_rearmed\tPS1\tcue\n")
+    (root / "pcsx_rearmed_libretro.so").write_bytes(b"core")
+    (games / "Disc.cue").write_text("disc")
+    cfg.write_text('savestate_auto_save = "true"\n')
+    assert run("Disc.cue", core_id="pcsx_rearmed")[:4] == result[:4]
+    assert 'savestate_auto_save = "false"' in (workdir / "game.cfg").read_text()
+    assert cfg.read_text() == 'savestate_auto_save = "true"\n'
+    assert run(name)[0:3] == ["--config", str(cfg), "-L"]
+    print("PASS: metadata-driven saves, isolated display and firmware, per-core auto-state defaults")

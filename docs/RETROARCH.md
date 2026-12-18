@@ -136,7 +136,7 @@ single-pass horizontal Soft Aspect for GB/GBC instead.
   change resolution. Keep aspect, or select Native Pixels for a small,
   correctly sized frame. Do not copy MHz or frameskip defaults from
   another firmware without game and audio measurements.
-- Validate a batch of consoles on one private candidate SD rather than
+- Validate a batch of consoles with the [local Tier 1 builder](TIER1-LOCAL.md) rather than
   reflashing for each core. A passing VM launch is useful for that batch
   but is not physical validation or permission to redistribute a binary.
   The standard core list remains unchanged; see [the per-core review](../licenses/Beta2.md).

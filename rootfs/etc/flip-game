@@ -64,8 +64,10 @@ fi
 if /bin/busybox grep -q '^system_directory = "/run/flip-data/RetroArch/system"$' "$cfg"; then
     /bin/busybox sed -i 's|^system_directory = "/run/flip-data/RetroArch/system"$|system_directory = "/run/flip-data/BIOS"|' "$cfg"
 fi
+# Optional read-only factory presets; DATA can still use native RetroArch overrides.
+preset=/etc/flip-retroarch/cores/$id.cfg
 launch() {
-    if [ "$pack" = @ ] && [ "$aspect" = 0 ]; then
+    if [ "$pack" = @ ] && [ "$aspect" = 0 ] && [ ! -r "$preset" ]; then
         exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/" "$@"
     fi
     work=${FLIP_GAME_WORK:?}
@@ -73,6 +75,9 @@ launch() {
     # copy even if a native RetroArch override re-enables save-on-exit.
     cat "$cfg" > "$work/global.cfg" || fail "Cannot prepare game configuration."
     {
+        if [ -r "$preset" ]; then
+            cat "$preset" || fail "Cannot read the factory core preset."
+        fi
         if [ "$pack" != @ ]; then printf 'system_directory = "%s"\n' "$firmware"; fi
         if ! /bin/busybox grep -Eq '^core_options_path[[:space:]]*=[[:space:]]*"[^"]+"' "$cfg"; then
             # A different --config parent would otherwise redirect this default.
