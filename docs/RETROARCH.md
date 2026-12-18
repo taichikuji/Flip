@@ -66,12 +66,15 @@ metadata it offers the folders without claiming compatibility. Selecting a
 folder does not enable any core-specific BIOS option. RetroArch and the
 core decide what to load. Flip supplies no BIOS files.
 
-Under **Games → GBA → X → Display**, compare these modes on the same
-dialogue and while moving:
+In **Games**, press **X** on a system or game and select **Display**:
 - **Core Aspect**: 3:2, about 320×213 for GBA. Point scaling costs less than
   Mix but fractional scaling can make thin strokes uneven.
-- **Native Pixels**: 240×160 for GBA, centered without resampling. Text has
-  clean pixel edges; the image is smaller.
+- **Native Pixels**: centers the original pixels at 1×. On the V90 driver
+  this does not upscale small frames and can crop frames larger than the screen.
+- **Soft Aspect** (default for GB and GBC): blends selected neighboring pixels
+  horizontally in the existing SDL driver and keeps the original proportions.
+  It does not allocate an extra filter image or load a .filt. Compare with
+  Core Aspect for crisp point scaling. Other systems can opt in.
 - **GBA Mix (3:2)** (default for GBA): the RetroArch built-in
   [240×160 Mix filter](https://github.com/TriForceX/MiyooCFW/wiki/RetroArch-Setup#configuration)
   blends pixels at 320×213 and adds bars without stretching. It is included
@@ -100,13 +103,43 @@ bios=@
 ```
 
 `bios=@` selects `DATA/BIOS`; a folder name selects a pack beneath it.
-`aspect` accepts `default`, `keep`, `fill`, `pixel`, or `mix` (GBA only).
+`aspect` accepts `default`, `keep`, `fill`, `pixel`, `soft`, or `mix` (GBA only).
 Delete an option or use
 **Reset to defaults** to inherit again. Stop USB file transfer before
 playing or changing profiles from Flip. Switching cores does not migrate
 saves: choose Gearboy again to continue an existing Gearboy save or state.
 The normal first boot needs no configuration edits.
 
+
+## Applying the MiyooCFW reference
+
+MiyooCFW 2.0 Beta 2 includes separate per-core launchers and a shared
+filter collection. The shipped scripts for Gambatte, PicoDrive, the two
+Snes9x versions and PCSX ReARMed select a core; they do not enable a filter
+with a per-core command-line config. The musl image contains both GBA
+upscalers and 3×/4× Game Boy filters, but no dedicated 160×144-to-V90 filter.
+Those Game Boy filters create a larger intermediate image than the V90
+can display. Flip uses RetroArch's built-in 3:2 GBA Mix or the SDL driver's
+single-pass horizontal Soft Aspect for GB/GBC instead.
+
+- PicoDrive now precedes Genesis Plus GX for Mega Drive if installed,
+  consistent with the [MiyooCFW recommendation](https://github.com/TriForceX/MiyooCFW/wiki/RetroArch-Setup#recommended-cores-by-systems).
+  This updates core selection in lab builds only. An explicit core
+  preference wins. For an existing Genesis Plus GX save, select that core
+  again; save files are kept in separate folders by core.
+- Explicit shoulder bindings match Flip's V90 keypad: L1/R1 are
+  Tab/Backspace and L2/R2 are Page Up/Page Down. The centre key opens
+  RetroArch, not a shoulder key. A Mega Drive game that needs six buttons
+  still needs a compatible pad type in its core options.
+- No new filter default for NES, SNES, Sega, PS1, PC Engine or arcade.
+  In particular, do not add a fixed-input-size filter where the game can
+  change resolution. Keep aspect, or select Native Pixels for a small,
+  correctly sized frame. Do not copy MHz or frameskip defaults from
+  another firmware without game and audio measurements.
+- Validate a batch of consoles on one private candidate SD rather than
+  reflashing for each core. A passing VM launch is useful for that batch
+  but is not physical validation or permission to redistribute a binary.
+  The standard core list remains unchanged; see [the per-core review](../licenses/Beta2.md).
 
 ## Why this build
 

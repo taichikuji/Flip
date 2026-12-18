@@ -7,7 +7,8 @@ import tempfile
 etc = Path(__file__).resolve().parents[1] / "rootfs/etc"
 defaults = dict(line.split(" = ", 1) for line in (etc / "retroarch.cfg").read_text().splitlines())
 assert defaults["input_exit_emulator"] == '"nul"'
-assert defaults["input_player1_r"] == '"backspace"'
+assert [defaults[f"input_player1_{key}"] for key in ("l", "r", "l2", "r2")] == [
+    '"tab"', '"backspace"', '"pageup"', '"pagedown"']
 assert defaults["input_menu_toggle"] == '"rctrl"'
 assert defaults["video_dingux_ipu_keep_aspect"] == '"true"'
 assert defaults["video_scale_integer"] == '"false"'
@@ -83,14 +84,16 @@ with tempfile.TemporaryDirectory() as work:
         f'system_directory = "{data}/BIOS/Personal"\ncore_options_path = "{home}/retroarch-core-options.cfg"\n'
         'video_dingux_ipu_keep_aspect = "false"\nvideo_scale_integer = "false"\n'
         'video_filter = ""\nvideo_dingux_rs90_softfilter_type = "0"\n')
-    for aspect, integer, filter_path in [
-        ("1", "false", ""), ("3", "true", ""), ("4", "false", f"/etc/retroarch-filters/gba-mix.filt"),
+    for aspect, integer, filter_path, interpolation in [
+        ("1", "false", "", 0), ("3", "true", "", 0),
+        ("4", "false", "/etc/retroarch-filters/gba-mix.filt", 0), ("5", "false", "", 1),
     ]:
-        run(name, aspect=aspect)
+        assert run(name, aspect=aspect)[:4] == result[:4]
         settings = (workdir / "game.cfg").read_text()
         assert 'video_dingux_ipu_keep_aspect = "true"' in settings
         assert f'video_scale_integer = "{integer}"' in settings
         assert f'video_filter = "{filter_path}"' in settings
+        assert f'video_dingux_rs90_softfilter_type = "{interpolation}"' in settings
     assert cfg.read_text() == original
     assert not list(workdir.glob("*.opt"))
     for core_id, bios, aspect, reason in [

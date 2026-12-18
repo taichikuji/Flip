@@ -40,8 +40,8 @@ static int system_count;
 
 struct core { char id[32], title[64], formats[192]; };
 struct rom { char *path; int sys; };
-enum { DISPLAY_DEFAULT, DISPLAY_KEEP, DISPLAY_FILL, DISPLAY_PIXEL, DISPLAY_MIX };
-static const char *const aspect_keys[] = {"default", "keep", "fill", "pixel", "mix"};
+enum { DISPLAY_DEFAULT, DISPLAY_KEEP, DISPLAY_FILL, DISPLAY_PIXEL, DISPLAY_MIX, DISPLAY_SOFT };
+static const char *const aspect_keys[] = {"default", "keep", "fill", "pixel", "mix", "soft"};
 struct profile { char core[32], bios[NAME_SIZE]; int aspect; }; // -1: inherit
 struct games {
     struct core cores[72];
@@ -539,7 +539,7 @@ static bool parse_profile(const char *line, struct profile *out)
     int a;
     if (sscanf(line, "%31[a-z0-9_-]\t%255[^\t\n]\t%d %c", core, bios, &a, &extra) != 3 ||
         (strcmp(bios, "-") && strcmp(bios, "@") && !component(bios, strlen(bios))) ||
-        a < -1 || a > DISPLAY_MIX) return false;
+        a < -1 || a > DISPLAY_SOFT) return false;
     *out = (struct profile){.aspect = a};
     if (strcmp(core, "-")) strcpy(out->core, core);
     if (strcmp(bios, "-")) strcpy(out->bios, bios);
@@ -591,7 +591,7 @@ static struct profile get_profile(const char *key)
         if (!strcmp(p, "bios") && (!n || !strcmp(v, "@") || component(v, n))) strcpy(result.bios, v);
         if (!strcmp(p, "aspect")) {
             if (!*v || !strcmp(v, "inherit")) result.aspect = -1;
-            else for (int a = DISPLAY_DEFAULT; a <= DISPLAY_MIX; ++a)
+            else for (int a = DISPLAY_DEFAULT; a <= DISPLAY_SOFT; ++a)
                 if (!strcmp(v, aspect_keys[a])) result.aspect = a;
         }
     }
@@ -685,9 +685,9 @@ static bool save_profile(const char *key, struct profile p, const char *core, in
     return ok;
 }
 
-static int last_display_mode(int sys)
+static bool display_available(int sys, int mode)
 {
-    return !strcmp(systems[sys].id, "gba") ? DISPLAY_MIX : DISPLAY_PIXEL;
+    return mode != DISPLAY_MIX || !strcmp(systems[sys].id, "gba");
 }
 
 static struct profile effective(const struct games *g, int sys, const char *path,
@@ -717,10 +717,11 @@ static struct profile effective(const struct games *g, int sys, const char *path
     if (game_ok && game.bios[0]) strcpy(result.bios, game.bios);
     else if (base_ok && !strcmp(id, base_core)) strcpy(result.bios, base.bios);
     if (!result.bios[0]) strcpy(result.bios, "@");
-    int last = last_display_mode(sys);
-    int display = last == DISPLAY_MIX ? DISPLAY_MIX : DISPLAY_DEFAULT;
+    const char *system = systems[sys].id;
+    int display = !strcmp(system, "gba") ? DISPLAY_MIX :
+                  !strcmp(system, "gb") || !strcmp(system, "gbc") ? DISPLAY_SOFT : DISPLAY_DEFAULT;
     result.aspect = game.aspect >= 0 ? game.aspect : base.aspect >= 0 ? base.aspect : display;
-    if (result.aspect > last) result.aspect = DISPLAY_KEEP;
+    if (!display_available(sys, result.aspect)) result.aspect = DISPLAY_KEEP;
     return result;
 }
 
@@ -784,7 +785,7 @@ static void find_packs(struct games *g, const char *core)
     qsort(g->packs, g->npacks, sizeof g->packs[0], pack_sort);
 }
 
-static const char *const aspects[] = {"RETROARCH DEFAULT", "CORE ASPECT", "FILL SCREEN", "NATIVE PIXELS", "GBA MIX (3:2)"};
+static const char *const aspects[] = {"RETROARCH DEFAULT", "CORE ASPECT", "FILL SCREEN", "NATIVE PIXELS", "GBA MIX (3:2)", "SOFT ASPECT"};
 static int option_sys(const struct games *g, const int *systems_shown, unsigned n)
 {
     return g->sys >= 0 ? g->sys : g->index < n ? systems_shown[g->index] : -1;
@@ -896,9 +897,9 @@ static bool edit_key(struct games *g, int key, int sys)
         if (!g->npacks) g->notice = "NO COMPATIBLE BIOS PACKS";
     }
     if (step && g->option == 2) {
-        int last = last_display_mode(sys);
-        int current = g->draft.aspect > last ? DISPLAY_KEEP : g->draft.aspect;
-        g->draft.aspect = (int)cycle(current + 1, step, last + 2) - 1;
+        do {
+            g->draft.aspect = (int)cycle(g->draft.aspect + 1, step, DISPLAY_SOFT + 2) - 1;
+        } while (!display_available(sys, g->draft.aspect));
     }
     if (step && g->option == 3) {
         struct profile p = effective(g, sys, path, &g->draft, g->system_options);

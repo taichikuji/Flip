@@ -4,7 +4,7 @@ gbc	Game Boy Color	gambatte|gearboy|mgba	gbc|cgb	auto
 gba	GBA	gpsp|mgba	gba|agb|gbz|u1	auto
 nes	NES / Famicom	fceumm|quicknes	nes|fds|unf|unif	auto
 snes	SNES	snes9x2005|snes9x2002	sfc|smc|fig|bsx|swc	auto
-megadrive	Mega Drive	genesisplusgx|picodrive|genesisplusgxwide	md|smd|gen|mdx	auto
+megadrive	Mega Drive	picodrive|genesisplusgx|genesisplusgxwide	md|smd|gen|mdx	auto
 segacd	Sega CD	genesisplusgx|picodrive|genesisplusgxwide	-	auto
 sega32x	Sega 32X	picodrive	32x|pco	auto
 sms	Master System	gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide	sms	auto

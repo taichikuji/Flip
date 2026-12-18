@@ -89,6 +89,10 @@ int main(int argc, char **argv)
     assert(g && !g->nroms);
     assert(!strcmp(get_profile("gb").core, "gearboy"));
     assert(!strcmp(effective(g, 1, "Example.gbc", NULL, false).core, "gambatte"));
+    assert(effective(g, 0, "Sample.gb", NULL, false).aspect == DISPLAY_SOFT);
+    assert(effective(g, 1, "Example.gbc", NULL, false).aspect == DISPLAY_SOFT);
+    assert(effective(g, 3, "Example.nes", NULL, false).aspect == DISPLAY_DEFAULT);
+    assert(!display_available(0, DISPLAY_MIX) && display_available(0, DISPLAY_SOFT));
     settled(g);
     assert(g->nroms == 3 && !g->scanner);
     struct stat created;
@@ -117,7 +121,9 @@ int main(int argc, char **argv)
     press(g, KEY_RIGHT); // compatible pack only
     assert(g->npacks == 1 && !strcmp(g->draft.bios, "Pack A"));
     press(g, KEY_DOWN); // aspect
-    press(g, KEY_LEFT); // inherited -> Mix (GBA only)
+    press(g, KEY_LEFT); // inherited -> Soft Aspect
+    assert(g->draft.aspect == DISPLAY_SOFT);
+    press(g, KEY_LEFT); // Mix (GBA only)
     assert(g->draft.aspect == DISPLAY_MIX && !strcmp(seen.rows[2].name, "DISPLAY: GBA MIX (3:2)"));
     press(g, KEY_LEFT); // native pixels
     assert(g->draft.aspect == DISPLAY_PIXEL);
