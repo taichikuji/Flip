@@ -99,8 +99,10 @@ of 1.0.
 
 - [ ] Build one release candidate for the original V90 with source and
   notices matching the actual standard image. Keep the 70-core lab image private.
-- [ ] Make GBA a supported platform only after a source-built gpSP candidate
-  passes the real-device gameplay, audio, control and save gates.
+- [x] GBA works via gpSP in dev.27; Pokémon Emerald gameplay and saving
+  were confirmed on an original V90 during development.
+- [ ] Qualify the exact gpSP build chosen for 1.0 against the remaining
+  real-device compatibility, audio, control and save gates.
 - [ ] Run the consolidated original-V90 acceptance session against that exact
   candidate, including the bundled native apps and repeat serial handoffs.
 
@@ -443,9 +445,10 @@ The earlier mixed implementation/hardware boxes are not a physical sign-off.
 - [ ] Run the single physical original-V90 session on this exact candidate:
   Emerald motion/audio/saves/return, large ROM, serial reconnect/handoffs,
   MTP, native apps, frame tails, real RAM/CPU/SD, headphones/lid and power.
-- [ ] Complete the full SYSTEM corresponding-source/notices/relinking review
-  and choose the license for Flip-owned code before publishing. GBA is not
-  supported yet; PS1 remains experimental. No release, tag or updater work.
+- [ ] For 1.0, complete the SYSTEM corresponding-source, notices and
+  relinking review, and choose a license for Flip-owned code.
+
+GBA is playable in dev.27. PS1 remains experimental.
 
 ## Native interface follow-up · original V90
 

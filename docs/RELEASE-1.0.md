@@ -9,14 +9,13 @@ then use one consolidated hardware session rather than a new dev per change.
 
 ## Must fix or verify before tagging
 
-1. **GBA is not in the standard image today.** The default image ships
-   [Gambatte and Gearboy](../scripts/standard-cores.txt); gpSP and PCSX ReARMed
-   are in private parity only. Keep the Gambatte default and Gearboy save
-   path. Promote only a pinned, source-built gpSP that passes the GBA hardware
-   gates. Compare equivalent gpSP builds with the same compiler, flags and
-   pinned source, changing only the ROM cache; the 4 MiB candidate previously
-   booted Emerald without an OOM, but gameplay still slowed down in town.
-   Those observations cannot certify this candidate or this kernel.
+1. **GBA works in the dev.27 prerelease via gpSP.** Pokémon Emerald gameplay
+   and saving were confirmed on an original V90 during development. The
+   default source-build core list is still [Gambatte and Gearboy](../scripts/standard-cores.txt);
+   that list does not describe the dev.27 prerelease. Keep the Gambatte
+   default and Gearboy save path. For 1.0, qualify the exact pinned,
+   source-built gpSP chosen for the release image. Earlier gameplay checks
+   do not certify every game or the final image.
 2. **Do not ship the experimental image or a source-incomplete release.**
    Verify the public image manifest, notices and matching source/materials
    according to [the distribution checklist](../licenses/RetroArch.md).
@@ -105,7 +104,7 @@ Maintainer observations on development builds, 2026-12-18. These are smoke check
   across clean shutdown; MTP copy then Games refresh; serial still answers
   after three game exits and a cable reconnect; verify wrong or ambiguous
   geometry is refused. Record RAM and swap before a launch and at steady state.
-- [ ] **Games:** GB/GBC and, for public GBA support, Emerald on a fixed town
+- [ ] **Games:** GB/GBC and, to validate the 1.0 GBA build, Emerald on a fixed town
   walking/running route and a separate large ROM (32 MiB). Use identical
   scenes and test copies of saves. Run idle and motion, repeat the chosen
   candidate, and record frame-time tails, ALSA underruns or audible gaps,
