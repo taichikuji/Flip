@@ -123,14 +123,19 @@ static void ui_pill(unsigned x, unsigned y, unsigned width, unsigned height)
     ui_circle(x+width-r-1, y+r, r, CITRUS);
 }
 
-static unsigned ui_hint_at(unsigned x, unsigned y, const char *button, const char *action)
+static unsigned ui_badge(unsigned x, unsigned y, const char *button)
 {
     unsigned w = ui_width(button, true);
     unsigned badge = w > 10 ? w + 10 : 19;
     if (badge == 19) ui_circle(x+9, y+9, 9, CITRUS);
     else ui_pill(x, y, badge, 18);
     ui_text(x+(badge-w)/2, y, button, w, true, INK);
-    x += badge + 4;
+    return badge;
+}
+
+static unsigned ui_hint_at(unsigned x, unsigned y, const char *button, const char *action)
+{
+    x += ui_badge(x, y, button) + 4;
     if (x < WIDTH-10) ui_text(x, y, action, WIDTH-10-x, true, WHITE);
     return x + ui_width(action, true) + 13;
 }
@@ -504,7 +509,7 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
         ui_text(12, 72, "Use MTP or a card reader.", 296, true, WHITE);
         ui_text(12, 96, "Copy a musl .ipk, a .sh script or", 296, true, WHITE);
         ui_text(12, 116, "a folder containing launch.sh.", 296, true, WHITE);
-        ui_text(12, 148, "Return to Apps and press Y.", 296, true, WHITE);
+        ui_hint_at(12, 145, "Y", "Scan in Apps");
         note("Only run apps you trust.");
         return;
     }
@@ -629,15 +634,17 @@ void screen_files(const struct file_view *v)
         }
         if (!v->count)
             ui_text(22, 70, v->more ? "Right for more" : "Empty folder", 276, false, WHITE);
-        if (v->count && ui_width(v->rows[v->selected].name, false) > 190)
-            file_text(12, 187, v->rows[v->selected].name, 49, WHITE);
-        note(v->notice ? v->notice : v->count ? "X File   Y Folder   Select Rename" : "X New file   Y New folder");
+        if (v->notice) note_at(179, v->notice);
+        else if (v->count && ui_width(v->rows[v->selected].name, false) > 190)
+            file_text(12, 186, v->rows[v->selected].name, 49, WHITE);
+        unsigned more = v->count ? ui_hint_at(12, 195, "Select", "Rename") : 12;
+        if (v->previous || v->more) ui_hint_at(more, 195, "< >", "Page");
         unsigned x = back_hint();
         if (v->count) x = ui_hint(x, "A", "Open");
-        if (v->previous || v->more) ui_hint(x, "< >", "Page");
+        x = ui_hint(x, "X", v->count ? "File" : "New file");
+        ui_hint(x, "Y", v->count ? "Folder" : "New folder");
     } else {
         frame(titles[v->mode]);
-        const char *help = "L1 Shift   R1 Erase   Y Space   L2/R2 Move";
         if (v->mode == EDIT) {
             document_text(v);
             if (v->discard) {
@@ -646,14 +653,21 @@ void screen_files(const struct file_view *v)
                 present();
                 return;
             }
-            help = v->moving ? "D-pad Move cursor    Select Keyboard" :
-                               "L1 Shift   R1 Erase   X New line   Select Move";
         } else {
             unsigned first = v->cursor > 45 ? v->cursor - 45 : 0;
             file_text(16, 65, v->input + first, 48, WHITE);
             rect(16 + 6*(v->cursor - first), 73, 6, 2, CITRUS);
         }
-        file_text(16, 108, v->notice ? v->notice : help, 48, CITRUS);
+        if (v->notice) note_at(101, v->notice);
+        else if (v->mode == EDIT && v->moving)
+            ui_hint_at(ui_hint_at(12, 101, "D-pad", "Move cursor"), 101, "Select", "Keyboard");
+        else {
+            unsigned x = ui_hint_at(12, 101, "L1", "Shift");
+            x = ui_hint_at(x, 101, "R1", "Del");
+            if (v->mode == EDIT)
+                ui_hint_at(ui_hint_at(x, 101, "X", "Line"), 101, "Select", "Nav");
+            else ui_hint_at(x, 101, "L2/R2", "Move cursor");
+        }
         for (unsigned y = 0; y < KEY_ROWS; ++y)
             for (unsigned x = 0; x < KEY_COLS; ++x) {
                 bool on = v->x == x && v->y == y;
@@ -663,8 +677,8 @@ void screen_files(const struct file_view *v)
                 if (*key == ' ') rect(cx-5, cy+4, 10, 1, on ? INK : WHITE);
                 else ui_text(cx-ui_width(key, true)/2, cy-9, key, 20, true, on ? INK : WHITE);
             }
-        unsigned x = ui_hint(12, "B", "Cancel");
-        x = ui_hint(x, "A", "Type");
+        unsigned x = ui_hint(back_hint(), "A", "Type");
+        x = ui_hint(x, "Y", "Space");
         ui_hint(x, "Start", v->mode == EDIT ? "Save" : "OK");
     }
     present();
@@ -673,16 +687,21 @@ void screen_files(const struct file_view *v)
 static void render_guide(unsigned page)
 {
     frame(page ? "Files    2/2" : "Controls    1/2");
-    static const char *const tips[][5] = {
-        {"D-pad moves through lists.", "A opens. B goes back.",
-         "Select opens app options.", "Start on Home opens shutdown.",
-         "Center toggles the screen."},
-        {"MP3s go in DATA/Music.", "Copy apps to DATA/Apps.",
-         "Use MTP or a card reader.", "Shut down before removing",
-         "the card. Wait for the safe signal."},
-    };
-    for (unsigned i = 0; i < 5; ++i)
-        ui_text(12, 42 + i * 28, tips[page != 0][i], 296, true, WHITE);
+    if (!page) {
+        ui_hint_at(12, 42, "D-pad", "Move through lists");
+        ui_hint_at(ui_hint_at(12, 70, "A", "Open"), 70, "B", "Back");
+        ui_hint_at(12, 98, "Select", "App options");
+        ui_hint_at(12, 126, "Start", "Open shutdown menu on Home");
+        ui_hint_at(12, 154, "Center", "Toggle the screen");
+    } else {
+        static const char *const tips[] = {
+            "MP3s go in DATA/Music.", "Copy apps to DATA/Apps.",
+            "Use MTP or a card reader.", "Shut down before removing",
+            "the card. Wait for the safe signal.",
+        };
+        for (unsigned i = 0; i < sizeof tips / sizeof *tips; ++i)
+            ui_text(12, 42 + i * 28, tips[i], 296, true, WHITE);
+    }
     ui_hint(back_hint(), "< >", "Page");
 }
 
@@ -831,8 +850,8 @@ bool screen_music_library(const char *const titles[MUSIC_LIBRARY_ROWS], unsigned
         ui_text(308-ui_width(count, true), 2, count, 150, true, WHITE);
         for (unsigned i = 0; i < MUSIC_LIBRARY_ROWS && titles[i]; ++i)
             row(28 + i * 28, 28, titles[i], 276, first + i == selected);
-        ui_text(12, 174, album, 296, true, WHITE);
-        note(notice ? notice : "Left / Right changes album");
+        note_at(174, notice ? notice : album);
+        ui_hint_at(12, 195, "< >", "Change album");
         ui_hint(ui_hint(back_hint(), "A", "Play"), "Start", "Options");
     } else {
         ui_text(22, 70, "No tracks", 276, false, WHITE);
@@ -900,7 +919,7 @@ static void render_music_mapping(const char *const labels[8], unsigned selected,
     static const char *const keys[] = {"L1", "R1", "L2", "R2"};
     for (unsigned k = 0; k < 4; ++k) {
         unsigned y = 58 + 32 * k;
-        ui_text(12, y+4, keys[k], 36, true, WHITE);
+        ui_badge(12, y+4, keys[k]);
         for (unsigned g = 0; g < 2; ++g) {
             unsigned column = 62 + g * 128;
             unsigned slot = 2 * k + g;

@@ -8,6 +8,18 @@
 #include <inttypes.h>
 #include <time.h>
 
+static void expect_hints(unsigned y, const char *const pairs[][2], unsigned count)
+{
+    uint8_t actual[19][WIDTH];
+    memcpy(actual, pixels + y, sizeof actual);
+    rect(0, y, WIDTH, 19, INK);
+    unsigned x = 12;
+    for (unsigned i = 0; i < count; ++i)
+        x = ui_hint_at(x, y, pairs[i][0], pairs[i][1]);
+    assert(x - 13 <= WIDTH - 10);
+    assert(!memcmp(actual, pixels + y, sizeof actual));
+}
+
 int main(int argc, char **argv)
 {
     uint64_t hash = UINT64_C(14695981039346656037);
@@ -85,6 +97,51 @@ int main(int argc, char **argv)
         assert(x - 13 <= WIDTH - 10);
         assert(!memcmp(secondary, pixels + 216, sizeof secondary));
     }
+
+    // Native help and Explorer use the same legible badges as the launcher.
+    struct file_view file = {.folder = "DATA", .count = 1, .more = true};
+    strcpy(file.rows[0].name, "Notes.txt");
+    screen_files(&file);
+    expect_hints(216, (const char *const[][2]){
+        {"B", "Back"}, {"A", "Open"}, {"X", "File"}, {"Y", "Folder"}}, 4);
+    expect_hints(195, (const char *const[][2]){
+        {"Select", "Rename"}, {"< >", "Page"}}, 2);
+    file.count = 0;
+    screen_files(&file);
+    expect_hints(216, (const char *const[][2]){
+        {"B", "Back"}, {"X", "New file"}, {"Y", "New folder"}}, 3);
+    expect_hints(195, (const char *const[][2]){{"< >", "Page"}}, 1);
+
+    static const char keys[KEY_ROWS][KEY_COLS + 1] = {
+        "1234567890-=", "qwertyuiop[]", "asdfghjkl;' ", "zxcvbnm,./  "};
+    file.keys = keys;
+    file.mode = EDIT;
+    screen_files(&file);
+    expect_hints(101, (const char *const[][2]){
+        {"L1", "Shift"}, {"R1", "Del"}, {"X", "Line"}, {"Select", "Nav"}}, 4);
+    expect_hints(216, (const char *const[][2]){
+        {"B", "Back"}, {"A", "Type"}, {"Y", "Space"}, {"Start", "Save"}}, 4);
+    file.moving = true;
+    screen_files(&file);
+    expect_hints(101, (const char *const[][2]){
+        {"D-pad", "Move cursor"}, {"Select", "Keyboard"}}, 2);
+    file.mode = NEW_FILE;
+    screen_files(&file);
+    expect_hints(101, (const char *const[][2]){
+        {"L1", "Shift"}, {"R1", "Del"}, {"L2/R2", "Move cursor"}}, 3);
+
+    render_guide(0);
+    expect_hints(42, (const char *const[][2]){{"D-pad", "Move through lists"}}, 1);
+    expect_hints(70, (const char *const[][2]){{"A", "Open"}, {"B", "Back"}}, 2);
+    expect_hints(98, (const char *const[][2]){{"Select", "App options"}}, 1);
+    expect_hints(126, (const char *const[][2]){{"Start", "Open shutdown menu on Home"}}, 1);
+    expect_hints(154, (const char *const[][2]){{"Center", "Toggle the screen"}}, 1);
+
+    const char *const tracks[MUSIC_LIBRARY_ROWS] = {"Music"};
+    screen_music_library(tracks, 0, 0, 1, "Album", NULL);
+    expect_hints(216, (const char *const[][2]){
+        {"B", "Back"}, {"A", "Play"}, {"Start", "Options"}}, 3);
+    expect_hints(195, (const char *const[][2]){{"< >", "Change album"}}, 1);
 
     // The same palette must reach Home and native tools, including legacy IDs.
     screen_set_theme(theme_find("flip"));
