@@ -91,7 +91,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     build("flip-helper", [src / "homebrew.c", src / "ipk.c", src / "app-profile.c", tests / "games_helper_devices.c"],
           [f'-DGAME_SCRIPT="{tmp}/runner"', "-lz",
            "-Wl," + ",".join("--wrap=" + f for f in (
-               "getuid", "getgid", "setuid", "setgid", "setgroups", "tcgetattr", "tcsetattr",
+               "getuid", "getgid", "setuid", "setgid", "setgroups", "setrlimit", "tcgetattr", "tcsetattr",
                "ioctl", "mount", "umount2", "chmod", "chown", "open", "stat", "write"))])
 
     helper = bin_dir / "flip-helper"
