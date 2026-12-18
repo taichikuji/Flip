@@ -75,6 +75,8 @@ launch() {
     # copy even if a native RetroArch override re-enables save-on-exit.
     cat "$cfg" > "$work/global.cfg" || fail "Cannot prepare game configuration."
     {
+        # The welcome flag would otherwise be saved only to the disposable copy.
+        printf '%s\n' 'rgui_show_start_screen = "false"'
         if [ -r "$preset" ]; then
             cat "$preset" || fail "Cannot read the factory core preset."
         fi

@@ -82,6 +82,7 @@ with tempfile.TemporaryDirectory() as work:
         "--config", str(workdir / "global.cfg"), "--appendconfig", str(workdir / "game.cfg"),
         "-L", str(core), "-s", f"{home}/saves/{name}/", "-S", f"{home}/states/{name}/", str(rom)]
     assert (workdir / "game.cfg").read_text() == (
+        'rgui_show_start_screen = "false"\n'
         f'system_directory = "{data}/BIOS/Personal"\ncore_options_path = "{home}/retroarch-core-options.cfg"\n'
         'video_dingux_ipu_keep_aspect = "false"\nvideo_scale_integer = "false"\n'
         'video_filter = ""\nvideo_dingux_rs90_softfilter_type = "0"\n')
