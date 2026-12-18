@@ -467,6 +467,17 @@ static const char *selected(const struct games *g)
            g->roms[start + g->index].path : NULL;
 }
 
+void games_release_cache(struct games *g)
+{
+    if (!g) return;
+    const char *path = selected(g);
+    if (path && !g->resume) g->resume = strdup(path);
+    for (unsigned i = 0; i < g->nroms; ++i) free(g->roms[i].path);
+    free(g->roms);
+    g->roms = NULL;
+    g->nroms = 0;
+}
+
 bool games_update(struct games *g)
 {
     if (!g) return false;
@@ -485,8 +496,10 @@ bool games_update(struct games *g)
         if (result > 0 && WIFEXITED(status) && !WEXITSTATUS(status)) {
             const char *path = selected(g);
             if (path && !g->resume) g->resume = strdup(path);
-            load_cache(g);
-            if (g->resume) {
+            // Apps can release the index while a worker finishes. Keep only
+            // its on-disk result until Games is displayed again.
+            if (g->roms) load_cache(g);
+            if (g->roms && g->resume) {
                 free(g->resume);
                 g->resume = NULL;
                 g->index = 0;
@@ -780,6 +793,11 @@ void games_show(struct games *g)
         screen_files(&(struct file_view){.games = true, .systems = true,
                                         .folder = "SYSTEMS", .notice = "NOT ENOUGH MEMORY"});
         return;
+    }
+    if (!g->roms) {
+        g->roms = calloc(ROM_LIMIT, sizeof *g->roms);
+        if (g->roms) load_cache(g);
+        else g->notice = "NOT ENOUGH MEMORY";
     }
     int rows[SYSTEM_COUNT];
     unsigned n = visible(g, rows), first = 0;

@@ -304,7 +304,11 @@ int main(int argc, char **argv)
     for (;;) {
         if (!preview && games_update(games) && !blank && opened && selected == HOME_GAMES)
             games_show(games);
-        long long deadline = preview ? -1 : now_ms() + (games_scan_pending(games) ? 250 : 1000);
+        long long deadline = refresh;
+        if (!preview && games_scan_pending(games)) {
+            long long scan = now_ms() + 250;
+            if (scan < deadline) deadline = scan;
+        }
         int key = key_press(fd, &dropped, deadline);
         if (key < 0)
             break;
@@ -448,6 +452,9 @@ int main(int argc, char **argv)
                     if (preview) {
                         printf("run %s\n", id ? entry->title : entry->filename);
                     } else {
+                        // Keep the catalog on DATA while another app owns the
+                        // screen. Reopen it only when Games is displayed.
+                        games_release_cache(games);
                         close(fd);
                         fd = -1;
                         int code = APP_UNREADABLE;

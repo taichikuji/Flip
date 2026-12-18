@@ -202,6 +202,26 @@ int main(int argc, char **argv)
         assert(strcmp(g->roms[i].path, "ps1/Game (Track 1).bin"));
         assert(strcmp(g->roms[i].path, "ps1/Audio.BIN"));
     }
+    games_resume(g, "gba/pokemon emerald.gba", "0");
+    struct stat cached, reopened;
+    assert(!stat(CACHE, &cached));
+    games_release_cache(g);
+    games_release_cache(g); // Empty catalogs and repeated app launches are safe.
+    assert(!g->roms && !g->nroms && !g->refresh);
+    assert(!games_update(g) && !g->roms && !games_scan_pending(g));
+    games_show(g); // Reopen the index only when Games is displayed.
+    assert(g->nroms == 12 && !strcmp(selected(g), "gba/pokemon emerald.gba"));
+    assert(!stat(CACHE, &reopened) && cached.st_ino == reopened.st_ino &&
+           cached.st_mtim.tv_sec == reopened.st_mtim.tv_sec &&
+           cached.st_mtim.tv_nsec == reopened.st_mtim.tv_nsec);
+    games_release_cache(g);
+    file(DATA "/ROMs/after-app.gb", "rom");
+    file(GENERATION, "");
+    settled(g); // MTP/worker completion must not bring the index back into Apps.
+    assert(!g->roms && !g->nroms);
+    games_show(g);
+    assert(g->nroms == 13 && !strcmp(selected(g), "gba/pokemon emerald.gba"));
+    assert(!strcmp(get_profile("gba").core, "mgba"));
     games_close(g);
     puts("PASS: installed folders preserve existing paths; only complete CUEs hide their BIN tracks");
     puts("PASS: console-first cache, rescan, MTP, profiles, BIOS compatibility, restore and launch args");
