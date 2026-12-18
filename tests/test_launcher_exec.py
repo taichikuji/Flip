@@ -77,7 +77,7 @@ esac
             (w / 'opens').unlink(missing_ok=True)
             (w / 'game-parent').unlink(missing_ok=True)
             (w / 'result').write_text(result)
-            env = dict(os.environ, FIRST_KEYS='A', RETURN_KEYS='BBL')
+            env = dict(os.environ, FIRST_KEYS='A', RETURN_KEYS='BXBL')
             if recent:
                 env['FLIP_RECENT_VIEW'] = '1'
             else:
@@ -87,7 +87,7 @@ esac
             stdout, stderr = run.communicate(timeout=20)
             assert run.returncode == 1, (stdout, stderr)
             folder = 'Recently Played' if recent else 'Game Boy'
-            rows = [s for s in stdout.splitlines() if s.startswith(folder+':')]
+            rows = [s for s in stdout.splitlines() if s.startswith(folder+': Probe')]
             assert rows == [f'{folder}: Probe (1) (-)', f'{folder}: Probe (1) ({notice})'], (stdout, stderr)
             assert (w / 'opens').read_text().splitlines() == [str(run.pid)] * 2
             assert (w / 'game-parent').read_text() == str(run.pid)
@@ -95,4 +95,8 @@ esac
             assert (data / '.flip-recent-v1').read_text() == name+'\n'
             expected_home = 'Recently Played' if recent else 'Game Boy'
             assert f'home: {expected_home}\n' in stdout, stdout
+            # X edits the console on Home. Recently Played has no shared profile.
+            assert ('Game Boy: Core:' in stdout) == (not recent), stdout
+            if not recent:
+                assert stdout.count('home: Game Boy\n') == 2, stdout
             print(f'PASS: {"ARM926 launcher" if a.arm else "host"}: {folder}, {result}, same PID and selection, no resident launcher')

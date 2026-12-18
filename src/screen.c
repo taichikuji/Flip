@@ -578,10 +578,8 @@ static void render_games(const struct file_view *v)
         ui_hint(x, "Start", "Save");
     } else {
         if (v->count) x = ui_hint(x, "A", "Open");
-        if (!v->home) {
-            if (v->count) x = ui_hint(x, "X", "Options");
-            ui_hint(x, "Y", "Scan");
-        }
+        if (v->count && (!v->home || v->console)) x = ui_hint(x, "X", "Options");
+        if (!v->home) ui_hint(x, "Y", "Scan");
     }
 }
 
@@ -904,7 +902,8 @@ bool screen_music_mapping(const char *const labels[8], unsigned selected, bool s
 static void preview_home(unsigned selected, int charge, bool charging, bool data_refused)
 {
     struct file_view v = {.games = true, .home = true,
-        .count = 6, .selected = selected, .charge = charge, .charging = charging,
+        .count = 6, .selected = selected, .console = selected >= 1 && selected <= 3,
+        .charge = charge, .charging = charging,
         .notice = data_refused ? "DATA unavailable" : NULL};
     const char *names[] = {"Recently Played", "Game Boy", "Game Boy Advance", "Game Boy Color", "Apps", "Settings"};
     for (unsigned i = 0; i < v.count; ++i) strcpy(v.rows[i].name, names[i]);

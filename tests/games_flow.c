@@ -29,7 +29,7 @@ int keypad_open(void)
     for (; keys && *keys; ++keys) {
         struct flip_event ev = {.type = EV_KEY, .value = 1,
             .code = *keys == 'D' ? KEY_DOWN : *keys == 'L' ? KEY_LEFT :
-                    *keys == 'A' ? KEY_LEFTALT : KEY_LEFTCTRL};
+                    *keys == 'X' ? KEY_LEFTSHIFT : *keys == 'A' ? KEY_LEFTALT : KEY_LEFTCTRL};
         assert(write(fd[1], &ev, sizeof ev) == sizeof ev);
     }
     close(fd[1]);

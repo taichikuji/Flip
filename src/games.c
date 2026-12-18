@@ -891,7 +891,7 @@ void games_show(struct games *g)
         if (sys < 0) return;
         struct profile p = effective(g, sys, selected(g), &g->draft, g->system_options);
         int i = core_index(g, p.core);
-        v.folder = g->system_options ? "Options" : selected(g);
+        v.folder = g->system_options ? systems[sys].title : selected(g);
         if (!g->system_options && v.folder) {
             const char *base = strrchr(v.folder, '/');
             v.folder = base ? base + 1 : v.folder;
@@ -950,7 +950,7 @@ static unsigned cycle(unsigned at, int step, unsigned n)
 static bool edit_key(struct games *g, int key, int sys)
 {
     const char *path = selected(g);
-    if (key == KEY_LEFTCTRL) { g->editing = false; return true; }
+    if (key == KEY_LEFTCTRL) { g->editing = false; return !g->system_options; }
     if (key == KEY_UP) g->option = cycle(g->option, -1, 6);
     if (key == KEY_DOWN) g->option = cycle(g->option, 1, 6);
     int step = key == KEY_LEFT ? -1 : key == KEY_RIGHT || key == KEY_LEFTALT ? 1 : 0;
@@ -1001,7 +1001,7 @@ static bool edit_key(struct games *g, int key, int sys)
             g->notice = "OPTIONS SAVED";
         } else g->notice = "CANNOT SAVE; TURN USB OFF";
     }
-    return true;
+    return g->editing || !g->system_options;
 }
 
 void games_resume(struct games *g, const char *path, const char *status)
@@ -1130,6 +1130,22 @@ const char *games_home_title(struct games *g, unsigned index)
     return titles[index < count ? index : count - 1];
 }
 
+static bool home_console(const struct games *g, unsigned index, unsigned count)
+{
+    return g && index < count - 2 && (index || !g->nrecent);
+}
+
+bool games_home_options(struct games *g, unsigned index)
+{
+    if (!home_console(g, index, games_home_count(g))) return false;
+    // The existing system editor indexes consoles only, without Recently Played.
+    g->recent_view = false;
+    g->sys = -1;
+    g->index = index - (g->nrecent != 0);
+    games_key(g, KEY_LEFTSHIFT);
+    return g->editing;
+}
+
 void games_home_show(struct games *g, unsigned index, int charge, bool charging, bool refused)
 {
     const char *titles[SYSTEM_COUNT + 3];
@@ -1138,7 +1154,9 @@ void games_home_show(struct games *g, unsigned index, int charge, bool charging,
     unsigned start = index / FILE_ROWS * FILE_ROWS;
     struct file_view v = {.games = true, .home = true,
         .selected = index - start, .charge = charge, .charging = charging,
-        .notice = refused ? "DATA unavailable" : NULL};
+        .console = home_console(g, index, count),
+        .notice = refused ? "DATA unavailable" : g ? g->notice : NULL};
+    if (g) g->notice = NULL;
     for (unsigned i = start; i < count && v.count < FILE_ROWS; ++i)
         add_row(&v, titles[i]);
     screen_files(&v);
@@ -1162,6 +1180,7 @@ unsigned games_home_focus(struct games *g)
 {
     if (!g) return 0;
     if (g->recent_view) return 0;
+    if (g->sys < 0) return g->index + (g->nrecent != 0);
     int rows[SYSTEM_COUNT];
     unsigned n = visible(g, rows), i = 0;
     while (i < n && rows[i] != g->sys) ++i;

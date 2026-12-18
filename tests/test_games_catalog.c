@@ -100,16 +100,16 @@ int main(int argc, char **argv)
     assert(!stat(DATA "/ROMs/gb", &created) && S_ISDIR(created.st_mode));
     assert(!stat(DATA "/ROMs/nes", &created) && S_ISREG(created.st_mode));
     assert(access(DATA "/ROMs/megadrive", F_OK) == -1 && errno == ENOENT);
-    games_show(g);
-    assert(seen.count == 2 && !strcmp(seen.rows[1].name, "GBA"));
-    press(g, KEY_DOWN);
-    press(g, KEY_LEFTSHIFT); // system default
+    games_home_show(g, 1, 4, false, false);
+    assert(seen.console && !strcmp(seen.rows[1].name, "GBA"));
+    assert(games_home_options(g, 1) && g->system_options);
     press(g, KEY_RIGHT); // gpSP
     press(g, KEY_RIGHT); // mGBA
-    press(g, KEY_ENTER);
+    assert(games_home_focus(g) == 1 && !games_key(g, KEY_ENTER));
     assert(!strcmp(get_profile("gba").core, "mgba"));
     assert(!strcmp(get_profile("gb").core, "gearboy")); // migrated without changing the prior choice
-    press(g, KEY_LEFTALT);
+    assert(games_home_enter(g, 1));
+    games_show(g);
     assert(seen.count == 2 && !strcmp(seen.rows[1].name, "pokemon emerald"));
     press(g, KEY_DOWN);
     press(g, KEY_LEFTALT);
@@ -258,6 +258,16 @@ int main(int argc, char **argv)
     games_close(g);
     g = games_open();
     assert(g->nrecent == RECENT_LIMIT && !strcmp(games_home_title(g, 0), "Recently Played"));
+    assert(!games_home_options(g, 0)); // Recently Played
+    assert(!games_home_options(g, games_home_count(g) - 2)); // Apps
+    assert(!games_home_options(g, games_home_count(g) - 1)); // Settings
+    file(MTP, "");
+    assert(!games_home_options(g, 1) && g->notice && !g->editing);
+    assert(!unlink(MTP));
+    assert(games_home_options(g, 1) && games_home_focus(g) == 1);
+    assert(!selected(g) && !strcmp(g->draft.core, "gearboy"));
+    press(g, KEY_RIGHT);
+    assert(!games_key(g, KEY_LEFTCTRL) && !strcmp(get_profile("gb").core, "gearboy"));
     assert(games_home_enter(g, 0) && !strcmp(selected(g), "Sample.gb"));
     games_show(g);
     assert(!strcmp(seen.folder, "Recently Played") && !strcmp(seen.rows[0].name, "Sample"));

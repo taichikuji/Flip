@@ -25,6 +25,7 @@ void games_battery(struct games *g, int charge, bool charging);
 unsigned games_home_count(struct games *g);
 const char *games_home_title(struct games *g, unsigned index);
 void games_home_show(struct games *g, unsigned index, int charge, bool charging, bool refused);
+bool games_home_options(struct games *g, unsigned index);
 bool games_home_enter(struct games *g, unsigned index);
 unsigned games_home_focus(struct games *g);
 void games_resume(struct games *g, const char *path, const char *status);

@@ -499,11 +499,16 @@ int main(int argc, char **argv)
             if (home_index >= count) home_index = count - 1;
             if ((key == KEY_UP || key == KEY_LEFT) && home_index) --home_index;
             if ((key == KEY_DOWN || key == KEY_RIGHT) && home_index + 1 < count) ++home_index;
-        } else if (key == KEY_LEFTALT) {
-            if (games_home_enter(games, home_index)) {
+        } else if (key == KEY_LEFTALT || key == KEY_LEFTSHIFT) {
+            bool options = key == KEY_LEFTSHIFT;
+            if (options ? games_home_options(games, home_index) : games_home_enter(games, home_index)) {
                 selected = HOME_GAMES;
                 opened = true;
                 games_show(games);
+                continue;
+            }
+            if (options) {
+                draw(games, home_index, charge, charging, preview);
                 continue;
             }
             selected = HOME_APPS;
