@@ -104,6 +104,17 @@ of 1.0.
 - [ ] Run the consolidated original-V90 acceptance session against that exact
   candidate, including the bundled native apps and repeat serial handoffs.
 
+### Before publishing any flashable prerelease
+
+- [ ] Audit the exact binaries in the image: record pinned source, redistribution
+  terms, notices and embedded ROM/BIOS data. Inclusion in MiyooCFW is not a
+  substitute. See the [dev25 SNES and PicoDrive decisions](docs/TIER1-REDISTRIBUTION.md).
+- [ ] Boot and smoke-test the exact candidate in ARM926 QEMU (32 MiB), check the
+  actual bundled cores, and state what still needs the physical V90.
+- [ ] Before publishing, attach the flashable image, matching source archives,
+  inventory and SHA-256 checksums. Verify the tag, prerelease label and live
+  download links after publishing. A source-only release does not count.
+
 ## P0: drag-and-drop homebrew on the original V90
 
 - [x] Copy a supported app package into `DATA/Apps/`, open Apps, and
