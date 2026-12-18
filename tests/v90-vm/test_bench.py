@@ -33,6 +33,8 @@ class BenchmarkExitTest(unittest.TestCase):
                                    f"FLIPVM_GAME_END status={exit_status} guest_s=2.0\n")
                 for name in ("retroarch.log", "memory.log"):
                     (console.parent / name).touch()
+                (console.parent / "memory.log").write_text(
+                    "1.1 Pss:=1024 CpuTicks=10\n1.2 Pss:=2048 CpuTicks=25\n")
                 if trace is not None:
                     (console.parent / "frames.csv").write_text(trace)
                 return 1.0
@@ -70,6 +72,8 @@ class BenchmarkExitTest(unittest.TestCase):
                 self.assertTrue(report["sdl_trace_valid"])
                 self.assertTrue(report["audio_capture_enabled"])
                 self.assertEqual(report["presentation_p99_ms"], 16.7)
+                self.assertEqual(report["peak_process_pss_kib"], 2048)
+                self.assertEqual(report["sampled_cpu_ticks"], 25)
                 self.assertEqual(error, "")
 
 

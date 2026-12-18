@@ -47,7 +47,10 @@ LD_PRELOAD=/mnt/trace.so LD_BIND_NOW=1 /bin/retroarch -v --config /mnt/test.cfg 
 pid=$!
 (
     while [ -r /proc/$pid/status ]; do
-        rss=$("$bb" awk '/^(VmHWM|VmRSS|RssAnon|RssFile|VmSwap):/{printf "%s=%s ",$1,$2}' "/proc/$pid/status" 2>/dev/null || :)
+        rss=$("$bb" awk '
+            /^(VmHWM|VmRSS|RssAnon|RssFile|VmSwap|Pss):/{printf "%s=%s ",$1,$2}
+            /^[0-9]+ \(/ {sub(/.*\) /, ""); split($0,c," "); printf "CpuTicks=%d ",c[12]+c[13]}
+        ' "/proc/$pid/status" "/proc/$pid/smaps_rollup" "/proc/$pid/stat" 2>/dev/null || :)
         avail=$("$bb" awk '/^MemAvailable:/{print $2}' /proc/meminfo)
         printf '%s %s MemAvailable=%s\n' "$("$bb" cut -d' ' -f1 /proc/uptime)" "$rss" "$avail"
         "$bb" sleep 0.25

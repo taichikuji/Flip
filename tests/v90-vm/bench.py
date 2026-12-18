@@ -147,6 +147,7 @@ def metrics(report, wall, frames_requested):
                 presentation_max_ms=max(intervals) if trace_valid else None,
                 min_mem_available_kib=mem("MemAvailable", min),
                 peak_process_rss_kib=mem("VmHWM:", max), peak_anon_kib=mem("RssAnon:", max),
+                peak_process_pss_kib=mem("Pss:", max), sampled_cpu_ticks=mem("CpuTicks", max),
                 swap_in_pages=counter("pswpin"), swap_out_pages=counter("pswpout"),
                 oom_kill=bool(re.search(r"Out of memory: Killed process", serial)),
                 pcm_bytes=len(data) if sound.exists() else None,
