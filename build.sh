@@ -2,15 +2,17 @@
 set -euo pipefail
 
 usage() {
-    printf 'Usage: %s [--keep-work] [--bundle] [output.img]\n' "${0##*/}"
+    printf 'Usage: %s [--keep-work] [--bundle|--candidate] [output.img]\n' "${0##*/}"
     printf 'Tested host: Debian 13 x86-64. No sudo or global package installation.\n'
 }
 
 keep=0
 bundle=0
+candidate=0
 output=
 for arg in "$@"; do
     case "$arg" in
+        --candidate) candidate=1 ;;
         --bundle) bundle=1 ;;
         --keep-work) keep=1 ;;
         -h|--help) usage; exit 0 ;;
@@ -22,7 +24,9 @@ case "$(uname -s)/$(uname -m)" in
     Linux/x86_64) ;;
     *) printf 'Use an x86-64 Linux host (Debian 13 tested).\n' >&2; exit 2 ;;
 esac
-if ((bundle)); then
+if ((bundle && candidate)); then usage >&2; exit 2; fi
+export FLIP_CANDIDATE=$candidate
+if ((bundle || candidate)); then
     export FLIP_COMPACT=1 FLIP_PARITY=0 FLIP_PANEL_SPLASH=0
 fi
 case ${FLIP_COMPACT-1} in
@@ -39,6 +43,7 @@ python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' ||
 if [[ -z "$output" ]]; then
     mkdir -p dist
     output=dist/Flip-v90-dev.img
+    if ((candidate)); then output=dist/Flip-v90-candidate.img; fi
 fi
 case "$output" in /*) ;; *) output="$PWD/$output" ;; esac
 if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" ]]; then
@@ -46,7 +51,7 @@ if [[ "$output" != *.img || -e "$output" || -L "$output" || ! -d "${output%/*}" 
     exit 2
 fi
 
-if ((bundle)); then
+if ((bundle || candidate)); then
     for extra in "$output.xz" "$output.xz.sha256" "$output.binaries"; do
         [[ ! -e $extra && ! -L $extra ]] || { echo "Output exists: $extra" >&2; exit 2; }
     done
@@ -151,7 +156,7 @@ with src.open("rb") as source, target.open("xb") as dest:
     dest.truncate(src.stat().st_size)
 PY
 sha256sum -- "$output"
-if ((bundle)); then
+if ((bundle || candidate)); then
     python3 "$kit/tests/test_rootfs_image.py" "$output"
     xz -T2 -6 -k -- "$output"
     (set -C; cd -- "${output%/*}"; sha256sum -- "${output##*/}.xz" > "${output##*/}.xz.sha256")

@@ -112,6 +112,7 @@ for mib in 32 4; do
         fpic="-fPIC -DPIC" OPTIMIZE=-Wl,--gc-sections
     "${cross}strip" --strip-unneeded "$work/gpsp/gpsp_libretro.so"
     install -m 0644 "$work/gpsp/gpsp_libretro.so" "$work/result/gpsp-${mib}MiB_libretro.so"
+    cp "$work/gpsp/COPYING" "$work/result/gpSP-COPYING.txt"
     rm -rf -- "$work/gpsp"
     mkdir "$work/gpsp"
 done

@@ -396,7 +396,8 @@ complete the obligations of all other image components. No new core is
 installed by the normal build, and the 4 MiB candidate remains experimental
 until the consolidated physical session passes.
 
-A separate three-core image can be assembled for the single physical test
+For current main, use [the compact candidate](BUILD.md#compact-10-test-candidate).
+The historical three-core image can be assembled for the original test
 session without changing the standard build. `scripts/build-gba-candidate.py`
 accepts only the reviewed standard image (`ad10f1ea…`), 4 MiB core, Beta 2
 metadata and gpSP GPL text by their exact SHA-256. It creates a **new image

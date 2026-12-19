@@ -15,16 +15,29 @@ meta = root / "usr/share/libretro"
 required = ["RetroArch.md", "RetroArch-components.txt", "RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt",
             "libretro-core-info-MIT.txt", "Gambatte-COPYING.txt"]
 records = (tests.parent / "scripts/beta2.tsv").read_text().splitlines()
+candidate = (notices / "gpSP-BUILD-INFO.txt").is_file()
 if len(list(core.parent.iterdir())) == len(records):
     required += ["Beta2.md"]
     selected = None
 else:
     selected = set((tests.parent / "scripts/standard-cores.txt").read_text().split())
+    if candidate:
+        selected.add("gpsp")
+        required += ["BUSYBOX-COPYRIGHT.txt", "musl-COPYRIGHT.txt",
+                     "alsa-utils-GPL-2.0.txt", "umtprd-GPL-3.0.txt"]
     assert {p.name for p in core.parent.iterdir()} == {f"{key}_libretro.so" for key in selected}
 for name in required:
     assert (notices / name).read_bytes() == (tests.parent / "licenses" / name).read_bytes(), name
 overrides = {}
-if (notices / "GBA-CANDIDATE.txt").is_file():
+if candidate:
+    sys.path.insert(0, str(tests.parent / "scripts"))
+    from build import DEV_CORES
+    assert selected == {"gambatte", "gearboy", "gpsp"}
+    assert {row.split("\t")[0] for row in (notices / "beta2-sources.tsv").read_text().splitlines()} == selected
+    assert hashlib.sha256((notices / "gpSP-COPYING.txt").read_bytes()).hexdigest() == (
+        "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643")
+    overrides["gpsp"] = DEV_CORES["gpsp"]
+elif (notices / "GBA-CANDIDATE.txt").is_file():
     sys.path.insert(0, str(tests.parent / "scripts"))
     from build import DEV_CORES
     assert selected is None and len(records) == 70

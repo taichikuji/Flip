@@ -133,11 +133,13 @@ def extract_dev_cores(archive, work, root):
     return reference / "usr/lib/libretro"
 
 
-def install_games(main, root, work, parity, overrides=None):
+def install_games(main, root, work, parity, overrides=None, candidate=False):
     games = work / "games"
     games.mkdir()
     records = [line.split("\t") for line in (SCRIPTS / "beta2.tsv").read_text().splitlines()]
     standard = set((SCRIPTS / "standard-cores.txt").read_text().split())
+    if candidate:
+        standard.add("gpsp")
     selected = [row for row in records if parity or row[0] in standard]
     if not parity and {row[0] for row in selected} != standard:
         raise ValueError("unknown standard core")
@@ -147,6 +149,19 @@ def install_games(main, root, work, parity, overrides=None):
     run("btrfs", "restore", "--path-regex",
         rf"^/(|emus(|/retroarch(|/retroarch))|[.]retroarch(|{files}))$", main, games)
     main.unlink()
+    if candidate:
+        # Build after releasing the large Beta 2 filesystem. Keep its tested frontend.
+        overrides = work / "rebuilt"
+        run("bash", SCRIPTS / "build-games-from-source.sh", root, overrides)
+        (overrides / "gpsp-4MiB_libretro.so").rename(overrides / "gpsp_libretro.so")
+        notices = root / "usr/share/licenses/retroarch"
+        check_hash(overrides / "gpSP-COPYING.txt",
+                   "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643")
+        shutil.copyfile(overrides / "gpSP-COPYING.txt", notices / "gpSP-COPYING.txt")
+        shutil.copyfile(overrides / "BUILD-INFO.txt", notices / "gpSP-BUILD-INFO.txt")
+        sources = (KIT / "licenses/beta2-sources.tsv").read_text().splitlines(True)
+        (notices / "beta2-sources.tsv").write_text("".join(
+            row for row in sources if row.split("\t")[0] in standard))
     frontend = games / "emus/retroarch/retroarch"
     check_hash(frontend, "f85e067ea06738159f8e81827ca34c8326dd13c09422a2e2a91bf31a6a7efdb1")
     frontend.rename(root / "bin/retroarch")
@@ -178,8 +193,8 @@ def install_games(main, root, work, parity, overrides=None):
 
 
 
-def write_manifest(output, root, boot, gap):
-    if len(list((root / "usr/lib/libretro").glob("*_libretro.so"))) != 70:
+def write_manifest(output, root, boot, gap, count):
+    if len(list((root / "usr/lib/libretro").glob("*_libretro.so"))) != count:
         raise ValueError("unexpected dev core count")
     with output.open("x") as manifest:
         print(f"{hashlib.sha256(gap).hexdigest()}  pre-BOOT/gap.bin", file=manifest)
@@ -304,7 +319,13 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
                  "RetroArch.md", "RetroArch-components.txt"]
     documents += ["libretro-core-info-MIT.txt", "Gambatte-COPYING.txt"]
     overrides = extract_dev_cores(archive, work, root) if archive.is_file() else None
-    install_games(main, root, work, parity, overrides)
+    candidate = os.environ.get("FLIP_CANDIDATE") == "1"
+    if candidate:
+        if parity:
+            raise ValueError("candidate requires the compact three-core profile")
+        documents += ["BUSYBOX-COPYRIGHT.txt", "musl-COPYRIGHT.txt", "alsa-utils-GPL-2.0.txt",
+                      "umtprd-GPL-3.0.txt"]
+    install_games(main, root, work, parity, overrides, candidate)
     if parity:
         documents.append("Beta2.md")
     for name in documents:
@@ -353,8 +374,8 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         raise ValueError("the USB serial module was not extracted")
 
     set_runtime_permissions(root)
-    if overrides:
-        write_manifest(tools / "binaries", root, boot, gap)
+    if overrides or candidate:
+        write_manifest(tools / "binaries", root, boot, gap, 3 if candidate else 70)
     data = work / "root.squashfs"
     system_size = system_mib * 1024 * 1024
     run("mksquashfs", root, data, "-comp", "lz4", "-b", "65536",

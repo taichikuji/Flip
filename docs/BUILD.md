@@ -27,6 +27,28 @@ The script downloads and checks SHA-256 for each input, extracts the image tools
 
 Without `--keep-work`, the downloaded packages and build workspace are removed on exit, including on failure. With the flag the script prints the directory it kept. If `/tmp` is small, set `TMPDIR` to an existing directory on a larger disk.
 
+## Compact 1.0 test candidate
+
+Use the same host prerequisites plus the SDK requirements in
+[the Games recipe](RETROARCH.md#build-experimental-retroarch-and-gpsp-binaries-from-source).
+Use a new output name or an empty dist directory.
+
+```sh
+JOBS=3 ./build.sh --candidate
+(cd dist && sha256sum -c Flip-v90-candidate.img.xz.sha256)
+scripts/games-sources.sh dist/games-inputs --gpsp
+```
+
+This opt-in profile produces `dist/Flip-v90-candidate.img`, its `.xz`,
+`.xz.sha256` and `.binaries` manifest. It takes the standard frontend,
+Gambatte and Gearboy, then adds the hash-checked gpSP 4 MiB built from
+source. The comparison frontend and 32 MiB variant built by that recipe
+stay out of SYSTEM. No older Flip image is needed. The last command requires
+Git and stages the Games inputs only. Keep the candidate private until
+[the release gates](RELEASE-1.0.md) pass. For the VM command below, substitute
+`dist/Flip-v90-candidate.img.xz` and a fresh test directory.
+The older offline GBA assembler targets a different, fixed base image.
+
 ## Compact V90 bundle for private testing
 
 From the checkout root, with the prerequisites above, run one command.
