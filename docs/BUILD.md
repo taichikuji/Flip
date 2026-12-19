@@ -44,8 +44,7 @@ This opt-in profile produces `dist/Flip-v90-candidate.img`, its `.xz`,
 Gambatte and Gearboy, then adds the hash-checked gpSP 4 MiB built from
 source. The comparison frontend and 32 MiB variant built by that recipe
 stay out of SYSTEM. No older Flip image is needed. The last command requires
-Git and stages the Games inputs only. Keep the candidate private until
-[the release gates](RELEASE-1.0.md) pass. For the VM command below, substitute
+Git and stages the Games inputs only. For the VM command below, substitute
 `dist/Flip-v90-candidate.img.xz` and a fresh test directory.
 The older offline GBA assembler targets a different, fixed base image.
 
@@ -75,7 +74,7 @@ the checkout and pinned inputs. The 70-core selection matches dev.28.
 checks its SHA-256 and extracts only gpSP, PicoDrive, Snes9x 2002 and the
 accompanying license notices. Those binaries differ from stock. Each core is
 checked before packaging. The build still requires that archive to be
-available. Keep this bundle private per the [distribution notes](../licenses/Beta2.md).
+available. See the [upstream distribution notes](../licenses/Beta2.md).
 Plain `./build.sh` still builds the standard two-core image.
 
 To exercise the compressed result, install `mtools` and follow the

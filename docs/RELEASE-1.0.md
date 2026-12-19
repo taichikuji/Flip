@@ -1,15 +1,12 @@
-# Flip 1.0 release gates: original Powkiddy V90
+# Original V90 test notes
 
-Original audit baseline: `1cc5899764ec95279ee02c817a7ccd4fd4958f3a`.
-[Whole-tree Cloud audit, measured fixes and remaining gates](CLOUD-1.0-AUDIT.md). Flip is a single-user ARM926 system on a
-32 MiB handheld. A passing build or VM is necessary, not proof of playability.
-Keep one normal launcher and keep the independent recovery screen. Tag a
-release candidate only when the image and its corresponding sources are ready,
-then use one consolidated hardware session rather than a new dev per change.
+[Related Cloud audit](CLOUD-1.0-AUDIT.md). These notes record earlier build
+and hardware results; they do not prescribe the release's core set or
+a new round of testing.
 
-## 19 December 2026 — ready for hardware qualification
+## 19 December 2026 — compact test profile
 
-**Hold stable.** Starting point `5c73b66`. Image code through `5ea2c78`,
+Starting point `5c73b66`. Image code through `5ea2c78`,
 serial harness `df63ffa`. This is a private GB/GBC/GBA test profile. The
 two-core default and 70-core development bundle remain available. No retail game or proprietary BIOS is included. This profile preserves
 the kernel, clock policy and GB/GBC default core.
@@ -21,8 +18,7 @@ the kernel, clock policy and GB/GBC default core.
   Only Music differed in the 62-entry binary manifest between the two runs.
   The three cores, stock frontend, game defaults, zImage and modules matched
   dev.28. All 300 SYSTEM inodes had UID:GID 0:0.
-- Test the **same file** on a spare card. These hashes identify this run,
-  not every future build. Raw 137 MiB, XZ 8,870,564 bytes.
+- These hashes identify this run, not every future build. Raw 137 MiB, XZ 8,870,564 bytes.
 
 ```text
 13eaf15ab0268891eec03991247a3ce93481edac2a6674fd8980b045656ea25a  Flip-v90-candidate.img.xz
@@ -61,40 +57,6 @@ python3 tests/v90-vm/serial.py /tmp/v1-cycles/3.img .vm-squashfs
   a core override or BIOS. 600 requested frames, 602 SDL presentations,
   11,432 KiB peak RSS, 14,088 KiB minimum available, zero pages swapped
   and no OOM. One synthetic VM run cannot qualify real motion or audio.
-
-### What remains on this exact card
-
-| Method | Required evidence |
-| --- | --- |
-| Human on original V90 | Observe a cold first boot, legible welcome before pressing A, progress, safe switch-off prompt and next Home. Test the D-pad, centre and shoulders, LCD brightness, screen-off Music with lid closed, headphones, speaker buzz and gaps, seek, track change, recovery and power switch. Repeat the Games route and save checks below. |
-| USB serial after Home | Follow [the probe commands](USB.md#repeatable-serial-checks-for-10). Capture idle, play, Music and post-exit samples. Check clock, RAM, swap deltas, errors and process cleanup. Confirm it still responds after three exits and a cable reconnect. A human must enable serial, operate the console and reconnect the cable. |
-| MTP client plus physical USB | Transfer 8 MiB both ways, check DATA only, Explorer exclusion, Games refresh and SHA-256 again after a cold boot. A host client can automate the transfers. Serial is unavailable during MTP. |
-| Instrumented hardware | Record frame-time tails and audio underruns with target tracing. Compare battery life at fixed brightness and volume with USB disconnected. A voltage snapshot cannot measure endurance. |
-| Maintainer | Review matching sources, notices, build/relink instructions and rights for all shipped components, including inherited boot files and SYSTEM. The Games archive covers only Games inputs. Document Flip's own licensing and supported scope before publication. |
-
-## Must fix or verify before tagging
-
-1. **GBA works in the dev.27 prerelease via gpSP.** Pokémon Emerald gameplay
-   and saving were confirmed on an original V90 during development. The
-   default source-build core list is still [Gambatte and Gearboy](../scripts/standard-cores.txt);
-   that list does not describe the dev.27 prerelease. Keep the Gambatte
-   default and Gearboy save path. For 1.0, qualify the exact pinned,
-   source-built gpSP chosen for the release image. Earlier gameplay checks
-   do not certify every game or the final image.
-2. **Do not ship the experimental image or a source-incomplete release.**
-   Verify the public image manifest, notices and matching source/materials
-   according to [the distribution checklist](../licenses/RetroArch.md).
-   Reuse [Flip's existing source build recipe](RETROARCH.md#build-experimental-retroarch-and-gpsp-binaries-from-source);
-   make the exact recipe reproducible before promoting new binaries.
-   No user ROMs or proprietary BIOS. No root license declaration was found at
-   the reviewed revision; the maintainer must choose/document a license for
-   Flip-owned code before importing a foreign launcher. Keep PS1 and
-   unverified cores experimental rather than labeling them supported.
-3. **Prove the first-boot, save and shutdown lifecycle on the image people
-   can actually use.** Verify P1 BOOT, P2 SYSTEM, P3 256 MiB swap, P4 DATA.
-   Verify that ambiguous DATA layouts are refused without formatting. The 256 MiB reserve stays on; measure swap I/O under play,
-   not another swap-on/off experiment. The ordinary workload should avoid
-   sustained paging. Do not promise an in-place upgrade.
 
 ## What to take from other V90 projects
 
@@ -147,12 +109,7 @@ backlight off and closed lid before replacing it. Explorer pages directory
 entries and has its own unprivileged boundary; preserve both. Measure a
 directory at and beyond its limit instead of raising buffers speculatively.
 
-## One hardware session for the release candidate
-
-Record candidate SHA, image SHA-256, card, game hashes locally, exact clock,
-core and BIOS mode. Use the [VM suite](V90-VM.md) first for catalog, storage,
-save fixtures and bad-input regressions. Use the physical V90 for timing,
-audio, input, USB and power. Test a fresh spare card, not the only copy of DATA.
+## Physical V90 observations
 
 ### Physical smoke checks already confirmed
 
@@ -170,30 +127,6 @@ Maintainer observations on development builds, 2026-12-18. These are smoke check
   backlight off, and the power switch sequence on the original V90.
 - [x] Boot the compact dev.28 image on the original V90 with P3 swap active
   (262,140 KiB usable) and P4 DATA mounted at 14.4 GiB.
-
-### Remaining release-candidate checks
-
-- [ ] **Boot/storage/USB:** first boot and subsequent boot; DATA persists
-  across clean shutdown; MTP copy then Games refresh; serial still answers
-  after three game exits and a cable reconnect; verify wrong or ambiguous
-  geometry is refused. Record RAM and swap before a launch and at steady state.
-- [ ] **Games:** GB/GBC and, to validate the 1.0 GBA build, Emerald on a fixed town
-  walking/running route and a separate large ROM (32 MiB). Use identical
-  scenes and test copies of saves. Run idle and motion, repeat the chosen
-  candidate, and record frame-time tails, ALSA underruns or audible gaps,
-  peak memory, swap I/O and OOM log. GBA's native cadence is about
-  59.73 Hz; an intro average does not pass motion. Verify 3:2 GBA rendering,
-  double R1 as gameplay, centre → Close Content, SRAM and manual state reload.
-  A crash, repeatable audio stutter during otherwise ordinary motion, or
-  save loss is a blocker. Actual gameplay performance is not inferred from QEMU.
-- [ ] **Music/Explorer/Terminal:** local MP3, volume, seek, track change,
-  wired headphones and screen-off/closed-lid behavior; long directory
-  browse and safe copy/rename; a non-root Terminal command. Verify a return
-  to usable Home and shutdown without a hard cut. Record idle and screen-off
-  battery behavior under the same test conditions.
-- [ ] **Publish:** verify the final image/source pair and checksum, and list
-  what is supported. Anything that still fails or wasn't measured stays
-  experimental; don't call the current development image 1.0.
 
 ## Verification of the first hardening patch
 

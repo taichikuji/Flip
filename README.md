@@ -18,9 +18,9 @@ Build it on Linux with `./build.sh`. The script provisions its own tools without
 
 ## Getting started
 
-The [local Beta 2 comparison build](docs/BETA2.md) adds a system picker and all 70 stock cores for testing. Keep the image private. Some stock cores contain [embedded ROM data](licenses/Beta2.md).
+The [local Beta 2 comparison build](docs/BETA2.md) adds a system picker and all 70 stock cores for testing. Some stock cores contain [embedded ROM data](licenses/Beta2.md).
 
-Home lists each console with games in `DATA/ROMs`, followed by **Apps** and **Settings**. Press **A** to browse a console or **X** to change its defaults. The standard build uses Gambatte for GB and GBC. Gearboy remains available for existing saves. Press the centre button and choose **Close Content** to return. [Test instructions, saves and hardware checks](docs/RETROARCH.md) · [Platform matrix](docs/CORE-MATRIX.md) · [1.0 release gates](docs/RELEASE-1.0.md)
+Home lists each console with games in `DATA/ROMs`, followed by **Apps** and **Settings**. Press **A** to browse a console or **X** to change its defaults. The standard build uses Gambatte for GB and GBC. Gearboy remains available for existing saves. Press the centre button and choose **Close Content** to return. [Test instructions, saves and hardware checks](docs/RETROARCH.md) · [Platform matrix](docs/CORE-MATRIX.md) · [V90 test notes](docs/RELEASE-1.0.md)
 
 **Apps** includes Music, [Explorer and Terminal](docs/GETTING-STARTED.md#4-explorer-and-editor).
 Explorer edits small plain-text files on DATA. Turn File Transfer off before

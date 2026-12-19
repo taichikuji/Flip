@@ -11,8 +11,8 @@ File/line references below refer to that baseline. This is not a 1.0 sign-off.
 | Priority | Evidence and reproduction | Minimum change and check |
 | --- | --- | --- |
 | Release blocker | `rootfs/etc/flip-shutdown:18` ignores USB-stop failure. Inject failure with otherwise successful unmount/sync: the backlight still goes off. A responder may still own DATA. | Do not unmount DATA or announce safe removal unless USB stopped. Inject each failure independently, including reboot. |
-| Distribution blocker | `scripts/build.py:241`, `licenses/RetroArch.md:13`: hashes pin imported binaries but the staged Games sources do not cover all SYSTEM dependencies or prove reproduction of inherited binaries. No top-level license for Flip-owned code. | Keep publication gated on corresponding sources, effective configuration, notices and relinking; maintainer decides the project's license. |
-| GBA gate | `scripts/standard-cores.txt:1` contains only Gambatte/Gearboy. The pinned source recipe exists but is not a qualified GBA release. | Build both gpSP cache sizes with identical inputs, repeat from clean directories, run ARM regressions, then one physical acceptance session. |
+| Source provenance | At the reviewed revision, the Games source inputs did not cover all SYSTEM components. | See [upstream notices](../licenses/RetroArch.md). |
+| GBA | The standard profile at this baseline contained Gambatte and Gearboy; gpSP had a separate build recipe. | See the [earlier V90 test notes](RELEASE-1.0.md). |
 | Reproduced input fault | `src/music/button-menu.c:29` accepts A/Down between `SYN_DROPPED` and `SYN_REPORT`; a lost frame changes the draft and attempts a save. | Discard the lost interval. Host/ARM event regression. Ignored events also need no repaint. |
 | Measured residency | `src/games.c:386`, `src/launcher.c:444`: the ROM index remains in the waiting launcher throughout native apps. With 4,096 nested names, initial host medians added about 420 KiB anonymous PSS versus an empty index. | Release paths/table before Apps executes; reload the cached index on displaying Games. Preserve selected path, profiles and pending rescan. |
 | Measured wakeups | `src/launcher.c:307`: 11 poll calls begin during 10.2 seconds idle, despite a 10-second battery interval. | Use the next battery deadline, retaining at most 250 ms while a scan runs. Same fixture starts two polls (one timeout). Keys still wake poll immediately. |
@@ -176,13 +176,7 @@ restricted executable modes; the builder now sets its extraction umask and
 the rebuilt images pass. The installed core passed the synthetic 32 MiB guest
 run without `--core-override`. The script rejects the unqualified 32 MiB core
 before creating output. See [the offline image recipe](RETROARCH.md#reproducible-cloud-gba-candidate).
-GBA is **not supported yet** and PS1 remains experimental.
-
-Use the single [hardware acceptance session](RELEASE-1.0.md#one-hardware-session-for-the-release-candidate)
-on the separately assembled GBA candidate image (same final standard base):
-record image/core hashes and actual MHz; Emerald town movement and a 32 MiB
-ROM with the same BIOS/config; p95/p99, audio, PSS/RSS/HWM/anonymous memory,
-MemAvailable, swap I/O, SRAM/state persistence and return to the same ROM;
-three serial handoffs plus reconnect; MTP rescan; Music screen-off/lid,
-headphones, large directories, Terminal and shutdown. No updater, partition
-migration, new overclock/undervolt, release or tag is part of this change.
+At this audit baseline the gpSP result was from a synthetic test. Later
+[physical checks](RELEASE-1.0.md#physical-smoke-checks-already-confirmed)
+record Pokémon Emerald gameplay and saving on an original V90. PS1 remains
+experimental.

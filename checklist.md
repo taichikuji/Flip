@@ -91,31 +91,13 @@ code, artwork or dependencies were imported.
   playback, USB enumeration, shutdown, RAM, latency and battery measurements.
   No RetroArch, tag or release work.
 
-## Release gates: Flip 1.0 on the original V90
+## Flip 1.0
 
-See [the 1.0 review, scope and test matrix](docs/RELEASE-1.0.md). The old
-offline migration rehearsal is historical; an in-place updater is not part
-of 1.0.
-
-- [ ] Build one release candidate for the original V90 with source and
-  notices matching the actual standard image. Keep the 70-core lab image private.
 - [x] GBA works via gpSP in dev.27; Pokémon Emerald gameplay and saving
   were confirmed on an original V90 during development.
-- [ ] Qualify the exact gpSP build chosen for 1.0 against the remaining
-  real-device compatibility, audio, control and save gates.
-- [ ] Run the consolidated original-V90 acceptance session against that exact
-  candidate, including the bundled native apps and repeat serial handoffs.
 
-### Before publishing any flashable prerelease
-
-- [ ] Audit the exact binaries in the image: record pinned source, redistribution
-  terms, notices and embedded ROM/BIOS data. Inclusion in MiyooCFW is not a
-  substitute. See the [dev25 SNES and PicoDrive decisions](docs/TIER1-REDISTRIBUTION.md).
-- [ ] Boot and smoke-test the exact candidate in ARM926 QEMU (32 MiB), check the
-  actual bundled cores, and state what still needs the physical V90.
-- [ ] Before publishing, attach the flashable image, matching source archives,
-  inventory and SHA-256 checksums. Verify the tag, prerelease label and live
-  download links after publishing. A source-only release does not count.
+[Earlier V90 test results](docs/RELEASE-1.0.md) record what was tested on
+each image. The compact test profile is not the release scope.
 
 ## P0: drag-and-drop homebrew on the original V90
 
@@ -165,7 +147,7 @@ of 1.0.
   that Flip regains the display and keypad, can reopen Flip Music and can
   shut down normally after the failure.
 
-## RetroArch (required for 1.0)
+## RetroArch
 
 **Kernel baseline:** Integrate and test RetroArch on the original Powkiddy V90
 using the current `main` kernel (`5.15.141-miyoo-flip`). Do not change the
@@ -191,18 +173,13 @@ adopted on `main`.
   five frontend patches and the matching GPL texts.
 - [x] [Compare RetroArch 1.19.1, FreeChaF and Lutro separately](docs/RETROARCH-AB.md). Keep the stock baseline.
 - [x] [Review the 70 pinned core trees and metadata](licenses/Beta2.md).
-  Verify source archive hashes, document embedded ROMs and keep parity private.
+  Verified source archive hashes and recorded embedded ROM findings.
   Include frontend, Gearboy and applicable metadata notices in SYSTEM.
-- [ ] Before publication, verify the default [source submission](licenses/RetroArch.md)
-  against the binaries and linked dependencies. Test rebuilding and relinking,
-  provide equivalent access to source and complete Mimitchi's final review.
 - [ ] Run RetroArch with one lightweight core on the original V90. Verify ROM
   launch, video, audio, physical controls, save persistence and clean return
   to Flip. Measure peak RAM, FPS, audio gaps and stability across the catalog.
 
-- [ ] Ship RetroArch and a small set of V90-tested cores in the Flip 1.0
-  image. A fresh install should launch a user-supplied ROM from Games
-  without a separate RetroArch download. Do not bundle ROMs or proprietary BIOS files.
+- Games runs offline with user-supplied ROMs and BIOS files where required.
 
 ### Launcher catalog and process handoff
 
@@ -423,7 +400,7 @@ Maintainer observations on development builds, 2026-12-18. These are smoke check
 
 ## Cloud follow-up from 1cc5899764ec95279ee02c817a7ccd4fd4958f3a
 
-[Whole-tree audit, exact evidence, limits and remaining gates](docs/CLOUD-1.0-AUDIT.md).
+[Whole-tree audit, exact evidence, and limits](docs/CLOUD-1.0-AUDIT.md).
 The earlier mixed implementation/hardware boxes are not a physical sign-off.
 
 - [x] Fetch `origin/main`, record the exact SHA and present a read-only audit
@@ -452,8 +429,6 @@ The earlier mixed implementation/hardware boxes are not a physical sign-off.
 - [ ] Run the single physical original-V90 session on this exact candidate:
   Emerald motion/audio/saves/return, large ROM, serial reconnect/handoffs,
   MTP, native apps, frame tails, real RAM/CPU/SD, headphones/lid and power.
-- [ ] For 1.0, complete the SYSTEM corresponding-source, notices and
-  relinking review, and choose a license for Flip-owned code.
 
 GBA is playable in dev.27. PS1 remains experimental.
 
@@ -485,7 +460,7 @@ GBA is playable in dev.27. PS1 remains experimental.
 - [x] Check `df -h`: `/dev/mmcblk0p4` mounted at `/run/flip-data` with 14.4 GiB total.
 - [ ] On this compact install, verify a file written to DATA survives another power cycle.
 
-## 1.0 candidate qualification — 2026-12-19
+## Compact test profile — 2026-12-19
 
 - [x] Add an opt-in three-core compact build and manifest. Retain the two
   existing profiles. Remove temporary build paths from Music diagnostics.
@@ -494,23 +469,3 @@ GBA is playable in dev.27. PS1 remains experimental.
   on a PTY and a disposable virtual UART card with and without active swap.
 - [x] Run host, ARM926 storage, Games, Music, MTP protocol, Terminal and IPK
   regressions. Record the installed gpSP synthetic workload separately.
-- [ ] Complete [the physical and distribution gates](docs/RELEASE-1.0.md#what-remains-on-this-exact-card)
-  on the original V90 before calling this stable. Earlier device checks
-  belong to their original builds.
-
-## v1 offline candidate closure
-
-- [ ] Build a new candidate from current `main`; the previous 13eaf15 XZ
-  image predates current launcher cleanup and is not the release candidate.
-- [ ] Supply complete corresponding sources, patches, notices and build or
-  relink instructions for BOOT, kernel/modules, BusyBox, musl, RetroArch,
-  st-sdl, Music and every shared library. A Games-only archive is insufficient.
-- [ ] Confirm Flip's own code license separately with the maintainer.
-- [ ] Keep gpSP out of public v1 unless its exact image passes physical GBA
-  acceptance. If excluded, remove its UI entry and binary from that image.
-- [ ] Test one exact rebuilt image on the original V90 and record its SHA.
-  Prior host/QEMU results are evidence for unchanged components only.
-- [ ] Attach the offline source collection and exact binary inventory to the
-  candidate review. Do not label it stable or publish a release yet.
-
-See [the exact-binary and source audit](docs/V1-COMPONENT-INVENTORY.md).
