@@ -3,8 +3,8 @@
 Flip ships two separate binaries: the home screen and the built-in tools.
 Boot goes to Home by default. [Auto-start last played game](GETTING-STARTED.md#start-with-your-last-game)
 uses only the first entry in `DATA/.flip-recent-v1`. The game supervisor
-updates that list when it observes the emulator holding the framebuffer.
-A subsequent crash does not undo a confirmed start. Only the first launcher
+updates that list after the emulator opens the framebuffer and exits normally.
+A crash leaves the previous game intact. Only the first launcher
 invocation from `flip-home` receives `--boot`. Recovery still opens the built-in
 tools if the launcher is missing or fails.
 

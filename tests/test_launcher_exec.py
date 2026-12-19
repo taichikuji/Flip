@@ -69,6 +69,8 @@ echo "$1" >> '{w}/attempts'
 case "$(cat '{w}/result')" in
   signal) kill -SEGV $$;;
   fail) exit 7;;
+  display-fail) exec 8</dev/zero; sleep 0.4; exit 7;;
+  display-signal) exec 8</dev/zero; sleep 0.4; kill -SEGV $$;;
   display) exec 8</dev/zero; sleep 0.4;;
   *) exit 0;;
 esac
@@ -130,6 +132,10 @@ esac
     for result in ('fail', 'signal', 'ok'):  # even exit 0 without opening the display
         attempt(['--resume-game', other, '0'], other, result)
         assert journal.read_text() == name + '\n'
+    for result in ('display-fail', 'display-signal'):
+        attempt(['--resume-game', other, '0'], other, result)
+        assert journal.read_text() == name + '\n', journal.read_text()
+        attempt(boot, name)
     attempt(['--resume-game', other, '0'], other)
     assert journal.read_text().splitlines() == [other, name]
     attempt(boot, other, 'fail')
@@ -157,4 +163,4 @@ esac
     (w / 'flip-data.mounted').touch()
     attempt(boot)
     assert not toggle.exists()  # don't launch the second entry
-    print('PASS: one direct game, display-confirmed history, missing ROM vs temporary failure')
+    print('PASS: one direct game, clean-exit history, missing ROM vs temporary failure')

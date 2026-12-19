@@ -99,8 +99,6 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, char *r
         if (result == pid) { exited = true; break; }
         if (result < 0 && errno != EINTR) break;
         if (has_display(pid, display)) {
-            // exec alone may only have reached the shell or a failing core.
-            if (rom) atomic_save(RECENT, write_recent, rom);
             started = true;
         } else if (++ticks > 120) {
             fprintf(stderr, "No /dev/fb0 within 12s. Apps cannot use /dev/mem.\n");
@@ -113,6 +111,8 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, char *r
     if (!exited) return 1;
     if (WIFEXITED(status)) {
         int code = WEXITSTATUS(status);
+        // Opening the display alone does not rule out a core failing on startup.
+        if (rom && started && !interrupted && !code) atomic_save(RECENT, write_recent, rom);
         if (code && message) snprintf(message, cap, "RETROARCH EXIT CODE %d", code);
         return code;
     }
