@@ -1,13 +1,5 @@
 # Beta 2 musl • distribution decisions for Flip
 
-**Do not publish the 70-core image, even for free.** Several libraries
-contain firmware or game data, some legacy licenses restrict sales and
-some grants are missing. An unmodified binary and a free download do not
-resolve those issues. Keep that image for private comparison. For a public
-candidate retain RetroArch and Gearboy only, subject to the source delivery
-steps in [RetroArch.md](RetroArch.md). No other core is approved for the
-default package by this review. A failed runtime test does not change rights.
-
 ## How to read the decisions
 
 * **Source** means a redistribution route exists under copyleft. Preserve
