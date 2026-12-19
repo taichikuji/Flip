@@ -12,7 +12,7 @@ File/line references below refer to that baseline. This is not a 1.0 sign-off.
 | --- | --- | --- |
 | Release blocker | `rootfs/etc/flip-shutdown:18` ignores USB-stop failure. Inject failure with otherwise successful unmount/sync: the backlight still goes off. A responder may still own DATA. | Do not unmount DATA or announce safe removal unless USB stopped. Inject each failure independently, including reboot. |
 | Source provenance | At the reviewed revision, the Games source inputs did not cover all SYSTEM components. | See [upstream notices](../licenses/RetroArch.md). |
-| GBA | The standard profile at this baseline contained Gambatte and Gearboy; gpSP had a separate build recipe. | See the [earlier V90 test notes](RELEASE-1.0.md). |
+| GBA | The standard profile at this baseline contained Gambatte and Gearboy; gpSP had a separate build recipe. | See the [earlier V90 test notes](TESTING.md). |
 | Reproduced input fault | `src/music/button-menu.c:29` accepts A/Down between `SYN_DROPPED` and `SYN_REPORT`; a lost frame changes the draft and attempts a save. | Discard the lost interval. Host/ARM event regression. Ignored events also need no repaint. |
 | Measured residency | `src/games.c:386`, `src/launcher.c:444`: the ROM index remains in the waiting launcher throughout native apps. With 4,096 nested names, initial host medians added about 420 KiB anonymous PSS versus an empty index. | Release paths/table before Apps executes; reload the cached index on displaying Games. Preserve selected path, profiles and pending rescan. |
 | Measured wakeups | `src/launcher.c:307`: 11 poll calls begin during 10.2 seconds idle, despite a 10-second battery interval. | Use the next battery deadline, retaining at most 250 ms while a scan runs. Same fixture starts two polls (one timeout). Keys still wake poll immediately. |
@@ -79,7 +79,7 @@ clock writes with an implicit 720 MHz; neither belongs in Flip's default.
 SimpleMenu 10.3 at `57833c1310c70d6c50ebac1807bd9e9226c80634` offers clear
 sections/favorites; its Miyoo recipe links SDL, ALSA, SDL_image/ttf and
 image/font libraries. Its official ZIP hash and GNU section sizes were
-rechecked against [RELEASE-1.0.md](RELEASE-1.0.md). Flip Launcher remains:
+rechecked against [TESTING.md](TESTING.md). Flip Launcher remains:
 its baseline text/data/BSS are 132,432/240/88,656 bytes versus
 1,935,805/4,288/4,784,312 for SimpleMenu. Those are sections, not PSS.
 No equivalent runtime comparison proves replacing Flip worthwhile.
@@ -177,6 +177,6 @@ the rebuilt images pass. The installed core passed the synthetic 32 MiB guest
 run without `--core-override`. The script rejects the unqualified 32 MiB core
 before creating output. See [the offline image recipe](RETROARCH.md#reproducible-cloud-gba-candidate).
 At this audit baseline the gpSP result was from a synthetic test. Later
-[physical checks](RELEASE-1.0.md#physical-smoke-checks-already-confirmed)
+[physical checks](TESTING.md#physical-smoke-checks-already-confirmed)
 record Pokémon Emerald gameplay and saving on an original V90. PS1 remains
 experimental.

@@ -186,7 +186,7 @@ performance measurement.
 All 11 gpSP screenshots that were produced were pixel-identical between
 the two builds, including the failure screens. A matching failure is not
 a passing test. The save ROMs exercise low-level storage access rules;
-they are separate from the [in-game save and reload](V90-HARDWARE-VALIDATION.md)
+they are separate from the [in-game save and reload](TESTING.md#v90-hardware-validation-dev22-and-dev23)
 verified with Emerald. The capture checks do not prove wide compatibility
 or hardware-equivalent timing. Do not select mGBA as the V90 default
 solely because it passed the VRAM case.

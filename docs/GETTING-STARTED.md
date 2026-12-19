@@ -1,8 +1,22 @@
 # Getting started with Flip
 
+## Flash the microSD
+
+Use an image for the **original Powkiddy V90**, not the V90S or Q90.
+
+1. Download the flashable asset from [GitHub Releases](https://github.com/taichikuji/Flip/releases).
+   Verify its SHA-256 against the matching checksum if provided. Use the
+   `.img.xz` in balenaEtcher, or extract it to `.img` if Etcher does not
+   recognize it. For older ZIP releases, extract the `.img` first.
+2. In [balenaEtcher](https://etcher.balena.io/), choose **Flash from file**.
+   Confirm the microSD's name and capacity before clicking **Flash!**:
+   this erases the whole selected card. Wait for verification.
+3. If macOS offers to initialize a partition, choose **Ignore**. Eject the
+   card and insert it in the V90 with its power switch **OFF**.
+
 ## 1. First boot
 
-Flash the image to a spare or backed-up microSD card: flashing erases it.
+Slide the power switch **ON**. No USB cable or button combination is needed.
 On a compact image, press **A** at **Erase old DATA?** only after backing
 up the card. Flip initializes 256 MiB of swap and sets up DATA automatically. When the screen says it is safe, move the
 power switch **OFF**, then **ON**. Flip uses the card's free space for
@@ -39,18 +53,24 @@ delete the hidden file `DATA/.flip-autostart` on a computer with Flip off.
 Deleting the last ROM turns the option off on the next boot. If the card
 cannot be read or the emulator fails, Flip keeps the setting for next time.
 
+## Shut down and remove the card
+
+Press **Start** on Home or use **Settings → Shut down**. Wait until the
+display goes dark or Flip says it is safe, then move the physical switch
+to **OFF**. If Flip reports a cleanup failure, the card is not safe to
+remove. Remove it only with the switch **OFF**.
+
 ## 3. Add music or an app
 
-First use **Settings → Shut down**. When the display turns off after the
-shutdown, move the physical switch to **OFF**. Put the microSD card in
-your computer and open **DATA** (or **FLIPDATA** on an existing card):
+Connect with [USB File Transfer](USB.md), or shut down and put the microSD
+in your computer. Open **DATA** (or **FLIPDATA** on an older card):
 
 - Put MP3s in **Music**. On the V90, open **Apps → Music** to play them.
 - Put a trusted `.sh` shortcut or an entire folder with a `launch.sh` in **Apps**.
   Try [Hello Folder](examples/Hello%20Folder) and run it with **A**. It prints a
   message from a file in its folder. **B** returns to the list, **Y** refreshes it.
 
-Eject the card before putting it back in the V90. See [using Flip Music](MUSIC.md)
+Turn File Transfer off before using files on Flip, or eject the card before reinserting it. See [using Flip Music](MUSIC.md)
 or [making a shortcut with your own title and icon](LAUNCHER.md#apps) for more.
 
 ## 4. Explorer and editor

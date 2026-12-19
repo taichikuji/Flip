@@ -19,7 +19,7 @@ cd Flip
 ./build.sh
 ```
 
-The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `dist/Flip-v90-dev.img` relative to the current directory and prints its checksum. See [testing the power menu](POWER-MENU.md) and [launcher checks](LAUNCHER.md). It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow at least 5 GB of free space in the working temporary directory.
+The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `dist/Flip-v90-dev.img` relative to the current directory and prints its checksum. It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow at least 5 GB of free space in the working temporary directory.
 
 ```sh
 ./build.sh --keep-work my-flip-v90.img
@@ -27,7 +27,9 @@ The script downloads and checks SHA-256 for each input, extracts the image tools
 
 Without `--keep-work`, the downloaded packages and build workspace are removed on exit, including on failure. With the flag the script prints the directory it kept. If `/tmp` is small, set `TMPDIR` to an existing directory on a larger disk.
 
-## Compact 1.0 test candidate
+<a id="compact-10-test-candidate"></a>
+
+## Compact three-core test image
 
 Use the same host prerequisites plus the SDK requirements in
 [the Games recipe](RETROARCH.md#build-experimental-retroarch-and-gpsp-binaries-from-source).
@@ -48,7 +50,7 @@ Git and stages the Games inputs only. For the VM command below, substitute
 `dist/Flip-v90-candidate.img.xz` and a fresh test directory.
 The older offline GBA assembler targets a different, fixed base image.
 
-## Compact V90 bundle for private testing
+## Compact V90 bundle
 
 From the checkout root, with the prerequisites above, run one command.
 
@@ -108,25 +110,11 @@ available. This includes the swap header and padding through the first
 4 KiB of the future DATA partition (412,094,464 bytes total for standard).
 Both variants require a clean flash to a spare or backed-up card.
 
-The build starts from a clean checkout and needs no copy of an earlier Flip image. U-Boot and BusyBox come from pinned binaries. UUIDs and timestamps vary between builds. [Corresponding upstream sources and package versions](UPSTREAM.md).
+A standard build starts from a clean checkout and needs no copy of an earlier Flip image. U-Boot and BusyBox come from pinned binaries. UUIDs and timestamps vary between builds. [Corresponding upstream sources and package versions](UPSTREAM.md).
 
 ## Flash with balenaEtcher
 
-For the **original Powkiddy V90** only. This image is not for the V90S or Q90.
-
-1. Download the Flip image ZIP from [GitHub Releases](https://github.com/taichikuji/Flip/releases), not GitHub's “Source code” ZIP. Extract the `.img`. New release ZIPs contain only that image; compare its SHA-256 with the value on the release page (`shasum -a 256 Flip-v90-devX.img` on macOS, with the actual image filename). Older releases may include `SHA256SUMS.txt`.
-2. Insert a spare microSD into the computer using a card reader. Back up anything on it: **flashing erases the entire selected card**. No need to format it first.
-3. Open [balenaEtcher](https://etcher.balena.io/). Choose **Flash from file** and select the extracted `.img`. Under **Select target**, check the card's name and capacity before clicking **Flash!**. Wait for verification to finish.
-4. Eject the card if it is still mounted. If macOS says it cannot read a partition, choose **Ignore**, not **Initialize**. macOS does not normally mount Flip's Linux root partition.
-
-## First boot and shutdown
-
-1. With the V90's physical power switch **OFF**, insert the microSD. Open the lid and slide the switch to **ON**. No USB cable or button combo is needed to boot.
-2. Follow the first-boot storage setup and flip the power switch OFF then ON when prompted. Once Home returns, use Settings → Shut down before moving the microSD back to the computer. Put local MP3s into `DATA/Music`, then boot and choose **Apps → Music**. Start with the physical volume wheel low. Test pause/resume, shoulder shortcuts, mapping persistence and speaker/headphone playback on the real device.
-3. **To shut down**, press **Start** on Home and confirm. Wait for the shutdown screen to go dark or display the safe removal message, then slide the switch **OFF**. If cleanup fails, the screen stays on with a warning. If the menu never appears, wait at least a minute before using the physical switch. The Linux root filesystem is read-only, but the bootloader can write to the boot partition during startup, so avoid cutting power mid-boot. Remove the microSD only with the switch **OFF**.
-
-See [USB bring-up](USB.md) for the optional serial console, file transfer and diagnostics.
-See [first-boot storage setup](STORAGE.md) for the manual power cycle and file-copy test.
+See [the flashing and first-boot guide](GETTING-STARTED.md#flash-the-microsd).
 
 ## Image ownership check
 
@@ -143,7 +131,7 @@ ALSA, zlib and mpg123 development files (Debian packages
 feeds ARM32 events to native preview binaries, exercises the shell scripts
 with fixtures, and plays generated MP3s into ALSA's null sink. It does not
 test the target ABI, SD partitioning or physical devices. For ARM checks,
-see [the architecture map](ARCHITECTURE.md#tests-and-hardware-checks).
+see [Testing](TESTING.md).
 
 ## Original IPK smoke test
 

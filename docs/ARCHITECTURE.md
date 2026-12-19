@@ -1,8 +1,8 @@
 # Flip architecture and source map
 
 Start with [BUILD.md](BUILD.md) from a fresh clone. Everything written for Flip
-lives in this repository; no previous SD image, developer checkout, or attached
-V90 is required to build. The build downloads and verifies published upstream
+lives in this repository. A standard build needs no prior Flip image or
+attached V90; the full bundle has separate inputs documented in BUILD.md. The build downloads and verifies published upstream
 inputs. [kernel/build.sh](../kernel/build.sh) compiles Linux and its modules
 together. The image retains the upstream SPL, U-Boot and V90 DTB. See
 [UPSTREAM.md](UPSTREAM.md) for revisions and licenses.
@@ -47,19 +47,20 @@ game child to UID 1002 with the DATA group, and restores device access and
 console state before replacing itself with Flip Launcher at the same ROM.
 [`flip-game`](../rootfs/etc/flip-game) only adapts the launch to RetroArch.
 
+## Boot splash and power
+
+The build generates the splash with [splash.py](../scripts/splash.py).
+The inherited bootloader reads a 320×240, 8-bit BMP at `miyoo-splash.bmp`
+on BOOT. The filename is inherited; no proprietary BIOS data or extra wait
+is needed.
+
+The graphical framebuffer menu has a recovery text path. Use the
+[user shutdown instructions](GETTING-STARTED.md#shut-down-and-remove-the-card)
+before removing the card. Dev2 first verified Restart and Shut down on the
+original V90; dev3 added the framebuffer menu. Older dev3–dev13 builds used
+a fixed prompt rather than the current completion signal.
+
 ## Tests and hardware checks
 
-- [test_menu.py](../tests/test_menu.py) feeds ARM32 input events and checks framebuffer
-  previews. Run with the ARM menu binary and QEMU user-mode ARM926 emulation.
-- [test_usb.py](../tests/test_usb.py) runs the mode switcher against fake sysfs, mounts
-  and gadget processes. A passing test does not imply a host saw the real V90.
-- [test_storage.py](../tests/test_storage.py) uses the real ARM allocator and FAT formatter
-  against disposable sparse image files, including repeated setup and invalid
-  layouts. Never pass an actual SD device as the fixture.
-- [USB.md](USB.md), [AUDIO.md](AUDIO.md), and [STORAGE.md](STORAGE.md) give the
-  physical test steps. Dev7 serial worked on the original V90 over USB-A to
-  USB-C. Retest DATA and MTP together on the original V90.
-
-For performance changes, measure before and after on the same V90: boot time,
-idle memory/CPU, and battery drain during screen-off playback. Avoid adding
-resident services solely to make the launcher replaceable.
+See [Testing](TESTING.md) for host and ARM checks, measured results, and
+the difference between VM evidence and physical V90 behavior.

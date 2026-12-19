@@ -1,8 +1,6 @@
-# Flip Music development
+# Flip Music and audio
 
-The first bundled Flip app for the original V90 and the dev11 Linux 5.15
-base. Keep the native Flip interface; use [mpg123] for MP3 decode/seek
-and ALSA for output. [Apaczer's Miyoo port of GMU] uses mpg123 too and
+Flip Music uses [mpg123] for MP3 decoding and ALSA for output. [Apaczer's Miyoo port of GMU] uses mpg123 too and
 is a reference for playback, playlist handling, power and keypad
 behavior. Its playback core depends on SDL even without the SDL
 frontend; we are not importing that dependency for the MP3-only app.
@@ -37,14 +35,32 @@ fails, B retries, and Start goes back without applying the draft.
 3. **Start** in the library opens Shuffle and Button Mapping. Mapping
    changes save once on return. Shuffle is off on launch.
 4. The center button blanks only the screen. The shoulder buttons continue
-   to work while the screen is blank. Closed-lid behavior still needs
-   verification on the physical original V90.
+   to work while the screen is blank. See [hardware observations](TESTING.md#physical-smoke-checks-already-confirmed)
+   for what has been tested.
 
 The decoder handles MP3 at the source rate and uses the existing ALSA
 library. The Music process drops to UID/GID 1001 before opening any music
 file. Only this app's group is granted audio playback and DATA write
 access alongside root. User scripts still run as UID/GID 1000, and the
 data partition stays noexec. The player runs only when opened.
+
+## System volume
+
+Flip applies a software volume of **50/100** at boot unless a valid value was
+saved on DATA. Use **Settings → Sound**, then **Left/Right** to adjust in 5% steps.
+Each successful change takes effect immediately and is saved as
+`DATA/.flip-volume-percent`. Values from the old `DATA/.flip-volume`
+file still map to the same hardware gain. The physical wheel still controls the
+output; start with the wheel low when trying a higher software level.
+
+The codec initializes below the 50% software default. Flip explicitly sets
+the saved level after mounting DATA without changing the gain ceiling.
+Settings reads the current software level from the driver, including temporary
+changes made with **Center + Up/Down**.
+The shortcut does not change the saved value.
+
+The player still runs unprivileged. Settings uses Flip's finer controls alongside the original
+[Miyoo mixer interface](https://github.com/MiyooCFW/kernel/blob/437e6d57f136f50678c2327cc9d6200b44df9a28/sound/soc/suniv/miyoo.c#L444-L484).
 
 ## Build and verification
 
