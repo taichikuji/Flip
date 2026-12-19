@@ -77,7 +77,8 @@ esac
 ''')
     game.chmod(0o755)
     for recent in (False, True):
-        for result, notice in [('ok', '-'), ('fail', 'RETROARCH EXIT CODE 7'), ('signal', 'RETROARCH STOPPED: SIGNAL 11')]:
+        for result, notice in [('display', '-'), ('ok', 'RETROARCH DID NOT OPEN DISPLAY'),
+                               ('fail', 'RETROARCH EXIT CODE 7'), ('signal', 'RETROARCH STOPPED: SIGNAL 11')]:
             (w / 'opens').unlink(missing_ok=True)
             (w / 'game-parent').unlink(missing_ok=True)
             (w / 'result').write_text(result)
@@ -111,18 +112,19 @@ esac
     (data / 'ROMs' / other).write_bytes(b'game')
     (data / '.flip-games-v1').write_text(f'gb\t{name}\ngb\t{other}\n')
 
-    def attempt(args, expected=None, result='display'):
+    def attempt(args, expected=None, result='display', **env):
         (w / 'opens').unlink(missing_ok=True)
         (w / 'attempts').write_text('')
         (w / 'result').write_text(result)
         manual = '--resume-game' in args
         run = sp.run([w / 'flip-launcher', *args], cwd=w, timeout=15, text=True,
-                     capture_output=True, env=dict(os.environ, FIRST_KEYS='A' if manual else '', RETURN_KEYS='B'))
+                     capture_output=True, env=dict(os.environ, FIRST_KEYS='A' if manual else '', RETURN_KEYS='B', **env))
         assert run.returncode == 1, run
         assert (w / 'attempts').read_text().splitlines() == ([expected] if expected else []), run
         if not manual:
             assert run.stdout.startswith('Game Boy:' if expected else 'home:'), run
         assert not (w / 'flip-usb.lock').exists()
+        return run.stdout
 
     boot = ['--boot']
     attempt(boot)  # disabled by default
@@ -136,6 +138,11 @@ esac
         attempt(['--resume-game', other, '0'], other, result)
         assert journal.read_text() == name + '\n', journal.read_text()
         attempt(boot, name)
+    # A clean emulator exit can still be followed by a failed device teardown.
+    output = attempt(['--resume-game', other, '0'], other, FAIL_UNMOUNT='1')
+    assert 'GAME COULD NOT START OR STOPPED' in output, output
+    assert journal.read_text() == name + '\n', journal.read_text()
+    attempt(boot, name)
     attempt(['--resume-game', other, '0'], other)
     assert journal.read_text().splitlines() == [other, name]
     attempt(boot, other, 'fail')
@@ -151,6 +158,8 @@ esac
     journal.unlink()
     journal.mkdir()  # unreadable as a regular journal
     attempt(boot)
+    assert 'GAME HISTORY NOT SAVED' in attempt(['--resume-game', name, '0'], name)
+    assert journal.is_dir()
     journal.rmdir()
     journal.write_text(other + '\n' + name + '\n')
     (data / 'ROMs' / other).write_bytes(b'')

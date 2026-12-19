@@ -90,7 +90,7 @@ static void reap(void)
     }
 }
 
-static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, char *rom)
+static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, bool game)
 {
     int status = 0, ticks = 0;
     bool started = false, exited = false;
@@ -111,8 +111,10 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, char *r
     if (!exited) return 1;
     if (WIFEXITED(status)) {
         int code = WEXITSTATUS(status);
-        // Opening the display alone does not rule out a core failing on startup.
-        if (rom && started && !interrupted && !code) atomic_save(RECENT, write_recent, rom);
+        if (game && !code && !started) {
+            snprintf(message, cap, "RETROARCH DID NOT OPEN DISPLAY");
+            return 1;
+        }
         if (code && message) snprintf(message, cap, "RETROARCH EXIT CODE %d", code);
         return code;
     }
@@ -183,8 +185,7 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
     char byte;
     while (!interrupted && read(ready[0], &byte, 1) < 0 && errno == EINTR) {}
     close(ready[0]);
-    // A boot launch is already first in Recently Played. Avoid an SD rewrite.
-    return wait_app(pid, display, message, cap, game && !game[5] ? game[0] : NULL);
+    return wait_app(pid, display, message, cap, game != NULL);
 }
 
 static bool set_cpu_clock(unsigned int mhz)
@@ -347,8 +348,8 @@ int main(int argc, char **argv)
         if (!app_profile_builtin(argv[1] + 6, &profile) || !profile.supervised) return 1;
         return restore_before_app() ? devices(&profile, NULL, 0, NULL, 0) : 1;
     }
-    bool game = (argc == 7 || (argc == 8 && !strcmp(argv[7], "--boot"))) &&
-                !strcmp(argv[1], "--game");
+    bool boot = argc == 8 && !strcmp(argv[7], "--boot");
+    bool game = (argc == 7 || boot) && !strcmp(argv[1], "--game");
     if (argc == 1 && fcntl(ARCHIVE, F_GETFD) >= 0)
         return restore_before_app() ? devices(NULL, NULL, 0, NULL, 0) : 1;
     if (!game) return 1;
@@ -365,8 +366,14 @@ int main(int argc, char **argv)
             strcpy(message, "TURN USB FILE TRANSFER OFF");
         else if (access(FLIP_RUN "/flip-data.mounted", F_OK))
             strcpy(message, "DATA IS NOT MOUNTED");
-        else if (!devices(NULL, &argv[2], mhz, message, sizeof message))
-            strcpy(message, "0");
+        else if (!devices(NULL, &argv[2], mhz, message, sizeof message) && !interrupted) {
+            // Commit only after device and clock restoration, still under the DATA lock.
+            // A boot launch is already first in Recently Played.
+            if (!boot && !atomic_save(RECENT, write_recent, argv[2]))
+                strcpy(message, "GAME HISTORY NOT SAVED");
+            else
+                strcpy(message, "0");
+        }
         rmdir(USB_LOCK);
     }
     if (interrupted) return 1;

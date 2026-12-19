@@ -33,7 +33,11 @@ int __wrap_ioctl(int fd, unsigned long req, ...)
 { (void)fd; (void)req; return 0; }
 int __wrap_mount(const char *src, const char *target, const char *fs, unsigned long f, const void *data)
 { (void)src; (void)target; (void)fs; (void)f; (void)data; return 0; }
-int __wrap_umount2(const char *p, int flags) { (void)p; (void)flags; return 0; }
+int __wrap_umount2(const char *p, int flags) {
+    (void)p; (void)flags;
+    if (getenv("FAIL_UNMOUNT")) { errno = EBUSY; return -1; }
+    return 0;
+}
 int __wrap_chmod(const char *p, mode_t mode) { (void)p; (void)mode; return 0; }
 int __wrap_chown(const char *p, uid_t u, gid_t g) { (void)p; (void)u; (void)g; return 0; }
 
