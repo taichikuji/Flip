@@ -62,7 +62,7 @@ def prepare_card(source, target, capacity):
         return fs
 
 
-def main():
+def main(argv=None, run=sp.call):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
     parser.add_argument("--kernel", required=True, type=Path, help="directory made by build-kernel.sh")
@@ -74,7 +74,7 @@ def main():
     parser.add_argument("--qemu-data", type=Path)
     parser.add_argument("--qmp-stdio", action="store_true", help="send the QMP machine monitor over stdin/stdout")
     parser.add_argument("--serial-log", type=Path, help="new file for the virtual UART transcript")
-    a = parser.parse_args()
+    a = parser.parse_args(argv)
     for required in ("zImage", "versatile-pb.dtb", "filesystem"):
         if not (a.kernel / required).is_file():
             parser.error(f"missing VM kernel file: {a.kernel / required}")
@@ -112,7 +112,7 @@ def main():
             cmd += ["-L", str(a.qemu_data)]
         if a.qmp_stdio:
             cmd += ["-qmp", "stdio"]
-        return sp.call(cmd)
+        return run(cmd)
 
 
 if __name__ == "__main__":
