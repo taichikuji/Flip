@@ -38,6 +38,14 @@ static void file(const char *name, const char *content)
     assert(f && fputs(content, f) >= 0 && !fclose(f));
 }
 
+static void remember(struct games *g, char *path)
+{
+    if (!lock_data()) return;
+    assert(atomic_save(RECENT, write_recent, path));
+    rmdir(USB_LOCK);
+    load_recent(g);
+}
+
 static void settled(struct games *g)
 {
     for (unsigned i = 0; i < 200; ++i) {
@@ -275,10 +283,12 @@ int main(int argc, char **argv)
     char recent_path[PATH_CAP];
     strcpy(recent_path, selected(g));
     press(g, KEY_LEFTALT); // actual argv capture; exec failure remains on that ROM
-    assert(!strcmp(selected(g), recent_path) && g->index == 0);
+    assert(!strcmp(selected(g), recent_path) && g->index == 1);
     assert(!strcmp(seen.notice, "CANNOT START FLIP HELPER"));
     games_close(g);
     g = games_open();
+    assert(!strcmp(g->roms[g->recent[0]].path, "Sample.gb"));
+    remember(g, recent_path);
     games_resume(g, recent_path, "0");
     assert(g->recent_view && !strcmp(selected(g), recent_path) && g->index == 0);
     assert(!games_key(g, KEY_LEFTCTRL));

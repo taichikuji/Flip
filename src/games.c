@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "games.h"
+#include "game-files.h"
 #include "explorer.h"
 #include "keypad.h"
 #include "screen.h"
@@ -18,19 +18,13 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define DATA FLIP_RUN "/flip-data"
-#define MOUNTED DATA ".mounted"
-#define USB_LOCK FLIP_RUN "/flip-usb.lock"
-#define MTP FLIP_RUN "/flip-usb.ffs"
 #define GENERATION FLIP_RUN "/flip-games.rescan"
 #define CACHE DATA "/.flip-games-v1"
-#define RECENT DATA "/.flip-recent-v1"
-#define RECENT_LIMIT 12
 #define CONFIG DATA "/Config"
 #define PROFILES CONFIG "/Games.ini"
 #define OLD_PROFILES DATA "/.flip-game-profiles-v1"
 #define DIR_FLAGS (O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-enum { PATH_CAP = 768, ROM_LIMIT = 4096, PACK_LIMIT = 24, DEPTH = 12 };
+enum { ROM_LIMIT = 4096, PACK_LIMIT = 24, DEPTH = 12 };
 
 enum { SYSTEM_COUNT = 72 };
 static struct system {
@@ -163,42 +157,6 @@ static int identify(const struct games *g, const char *path)
         match = s;
     }
     return match;
-}
-
-static FILE *read_file(const char *path)
-{
-    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0) return NULL;
-    struct stat st;
-    FILE *f = !fstat(fd, &st) && S_ISREG(st.st_mode) ? fdopen(fd, "r") : NULL;
-    if (!f) close(fd);
-    return f;
-}
-
-static bool atomic_save(const char *path, bool (*write)(FILE *, void *), void *ctx)
-{
-    char tmp[PATH_CAP + 32];
-    int n = snprintf(tmp, sizeof tmp, "%s.XXXXXX", path);
-    if (n < 0 || (size_t)n >= sizeof tmp) return false;
-    int fd = mkstemp(tmp);
-    if (fd < 0) return false;
-    FILE *f = fdopen(fd, "w");
-    bool ok = f && write(f, ctx) && !fflush(f) && !fsync(fd);
-    if (f) { if (fclose(f)) ok = false; }
-    else close(fd);
-    if (!ok || rename(tmp, path)) {
-        unlink(tmp);
-        return false;
-    }
-    return true;
-}
-
-static bool lock_data(void)
-{
-    if (mkdir(USB_LOCK, 0700)) return false;
-    if (!access(MOUNTED, F_OK) && access(MTP, F_OK)) return true;
-    rmdir(USB_LOCK);
-    return false;
 }
 
 // A CUE hides only its own BIN tracks, and only if all FILE entries resolve.
@@ -393,32 +351,6 @@ static void load_recent(struct games *g)
         }
     }
     fclose(f);
-}
-
-static bool write_recent(FILE *out, void *ctx)
-{
-    const struct games *g = ctx;
-    for (unsigned i = 0; i < g->nrecent; ++i)
-        if (fprintf(out, "%s\n", g->roms[g->recent[i]].path) < 0) return false;
-    return true;
-}
-
-static void remember(struct games *g, const char *path)
-{
-    if (!lock_data()) return;
-    load_recent(g);
-    unsigned rom = 0;
-    while (rom < g->nroms && strcmp(path, g->roms[rom].path)) ++rom;
-    if (rom < g->nroms) {
-        unsigned at = 0;
-        while (at < g->nrecent && g->recent[at] != rom) ++at;
-        if (at == g->nrecent && g->nrecent < RECENT_LIMIT) ++g->nrecent;
-        if (at == RECENT_LIMIT) --at;
-        memmove(g->recent + 1, g->recent, at * sizeof *g->recent);
-        g->recent[0] = rom;
-        atomic_save(RECENT, write_recent, g);
-    }
-    rmdir(USB_LOCK);
 }
 
 static void load_cache(struct games *g)
@@ -1022,6 +954,63 @@ void games_resume(struct games *g, const char *path, const char *status)
 #define FLIP_EXEC_GAME execv
 #endif
 
+static bool launch(struct games *g, int sys, const char *path, bool boot)
+{
+    if (!access(MTP, F_OK) || g->scanner) {
+        g->notice = "WAIT FOR SCAN OR TURN USB OFF";
+        return true;
+    }
+    struct profile p = effective(g, sys, path, NULL, false);
+    if (!p.core[0]) { g->notice = "NO COMPATIBLE CORE"; return true; }
+    if (strcmp(p.bios, "@") && !pack_valid(p.core, p.bios)) {
+        g->notice = "BIOS PACK MISSING OR INCOMPATIBLE";
+        return true;
+    }
+    char aspect[] = {(char)('0' + p.aspect), 0};
+    char clock[12];
+    snprintf(clock, sizeof clock, "%d",
+             access(FLIP_CPU_CLOCK_RATE, R_OK) ? 0 : core_cpu_mhz(p.core));
+    char *args[] = {FLIP_BIN "/flip-helper", "--game", (char *)path, p.core, p.bios,
+                    aspect, clock, boot ? "--boot" : NULL, NULL};
+    if (g->recent_view) setenv("FLIP_RECENT_VIEW", "1", 1);
+    else unsetenv("FLIP_RECENT_VIEW");
+    if (!boot) screen_status("GAMES", "STARTING GAME...");
+    screen_close();
+    FLIP_EXEC_GAME(args[0], args);
+    if (!screen_open()) return false;
+    g->notice = "CANNOT START FLIP HELPER";
+    return true;
+}
+
+void games_autostart(struct games *g)
+{
+    if (!g || !autostart_enabled() || !lock_data()) return;
+    // The visible list filters missing games. Never silently boot its runner-up.
+    FILE *f = read_file(RECENT);
+    char path[PATH_CAP];
+    bool valid = f && fgets(path, sizeof path, f) && !ferror(f) && strchr(path, '\n');
+    if (f && fclose(f)) valid = false;
+    int sys = -1;
+    if (valid) {
+        path[strcspn(path, "\n")] = 0;
+        if (relative(path)) sys = identify(g, path);
+    }
+    if (sys >= 0) {
+        char full[sizeof DATA + 6 + PATH_CAP];
+        snprintf(full, sizeof full, DATA "/ROMs/%s", path);
+        FILE *rom = read_file(full);
+        if (!rom) {
+            if (errno == ENOENT) unlink(AUTOSTART);
+            sys = -1;
+        } else {
+            if (fgetc(rom) == EOF || ferror(rom)) sys = -1;
+            if (fclose(rom)) sys = -1;
+        }
+    }
+    rmdir(USB_LOCK);
+    if (sys >= 0) launch(g, sys, path, true);
+}
+
 bool games_key(struct games *g, int key)
 {
     if (!g) return key != KEY_LEFTCTRL;
@@ -1062,33 +1051,7 @@ bool games_key(struct games *g, int key)
     if (key == KEY_LEFTALT) {
         if (!g->recent_view && g->sys < 0) { g->sys = sys; g->index = 0; return true; }
         if (!path) return true;
-        if (!access(MTP, F_OK) || g->scanner) {
-            g->notice = "WAIT FOR SCAN OR TURN USB OFF";
-            return true;
-        }
-        struct profile p = effective(g, sys, path, NULL, false);
-        if (!p.core[0]) { g->notice = "NO COMPATIBLE CORE"; return true; }
-        if (strcmp(p.bios, "@") && !pack_valid(p.core, p.bios)) {
-            g->notice = "BIOS PACK MISSING OR INCOMPATIBLE";
-            return true;
-        }
-        char aspect[] = {(char)('0' + p.aspect), 0};
-        char clock[12];
-        snprintf(clock, sizeof clock, "%d",
-                 access(FLIP_CPU_CLOCK_RATE, R_OK) ? 0 : core_cpu_mhz(p.core));
-        char *args[] = {FLIP_BIN "/flip-helper", "--game", (char *)path, p.core, p.bios, aspect, clock, NULL};
-        remember(g, path);
-        if (g->recent_view) {
-            for (unsigned i = 0; i < g->nrecent; ++i)
-                if (!strcmp(path, g->roms[g->recent[i]].path)) { g->index = i; break; }
-            setenv("FLIP_RECENT_VIEW", "1", 1);
-        }
-        else unsetenv("FLIP_RECENT_VIEW");
-        screen_status("GAMES", "STARTING GAME...");
-        screen_close();
-        FLIP_EXEC_GAME(args[0], args);
-        if (!screen_open()) return false;
-        g->notice = "CANNOT START FLIP HELPER";
+        return launch(g, sys, path, false);
     }
     return true;
 }

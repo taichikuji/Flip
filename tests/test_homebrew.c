@@ -32,7 +32,7 @@ static void check_exit(bool crash)
     }
     close(writers[1]);
     char message[64] = "";
-    assert(wait_app(pid, display.st_rdev, message, sizeof message) == (int)crash);
+    assert(wait_app(pid, display.st_rdev, message, sizeof message, NULL) == (int)crash);
     assert(!strcmp(message, crash ? "RETROARCH STOPPED: SIGNAL 9" : ""));
     char byte;
     assert(read(writers[0], &byte, 1) == 0);

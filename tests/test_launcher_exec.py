@@ -65,9 +65,11 @@ set -eu
 test -d '{w}/flip-usb.lock'
 test "$(readlink /proc/$PPID/exe)" = '{w}/flip-helper'
 printf '%s' "$PPID" > '{w}/game-parent'
+echo "$1" >> '{w}/attempts'
 case "$(cat '{w}/result')" in
   signal) kill -SEGV $$;;
   fail) exit 7;;
+  display) exec 8</dev/zero; sleep 0.4;;
   *) exit 0;;
 esac
 ''')
@@ -100,3 +102,59 @@ esac
             if not recent:
                 assert stdout.count('home: Game Boy\n') == 2, stdout
             print(f'PASS: {"ARM926 launcher" if a.arm else "host"}: {folder}, {result}, same PID and selection, no resident launcher')
+
+    journal = data / '.flip-recent-v1'
+    toggle = data / '.flip-autostart'
+    other = 'Second.gb'
+    (data / 'ROMs' / other).write_bytes(b'game')
+    (data / '.flip-games-v1').write_text(f'gb\t{name}\ngb\t{other}\n')
+
+    def attempt(args, expected=None, result='display'):
+        (w / 'opens').unlink(missing_ok=True)
+        (w / 'attempts').write_text('')
+        (w / 'result').write_text(result)
+        manual = '--resume-game' in args
+        run = sp.run([w / 'flip-launcher', *args], cwd=w, timeout=15, text=True,
+                     capture_output=True, env=dict(os.environ, FIRST_KEYS='A' if manual else '', RETURN_KEYS='B'))
+        assert run.returncode == 1, run
+        assert (w / 'attempts').read_text().splitlines() == ([expected] if expected else []), run
+        if not manual:
+            assert run.stdout.startswith('Game Boy:' if expected else 'home:'), run
+        assert not (w / 'flip-usb.lock').exists()
+
+    boot = ['--boot']
+    attempt(boot)  # disabled by default
+    toggle.touch()
+    attempt(boot, name)
+    attempt([])  # ordinary launcher restart, same boot
+    for result in ('fail', 'signal', 'ok'):  # even exit 0 without opening the display
+        attempt(['--resume-game', other, '0'], other, result)
+        assert journal.read_text() == name + '\n'
+    attempt(['--resume-game', other, '0'], other)
+    assert journal.read_text().splitlines() == [other, name]
+    attempt(boot, other, 'fail')
+    assert toggle.exists() and journal.read_text().splitlines() == [other, name]
+    attempt(boot, other)
+    toggle.unlink()
+    attempt(boot)
+    toggle.touch()
+    for bad in ('../escape.gb\n', 'truncated.gb', 'not-a-game.txt\n'):
+        journal.write_text(bad)
+        attempt(boot)
+        assert toggle.exists()
+    journal.unlink()
+    journal.mkdir()  # unreadable as a regular journal
+    attempt(boot)
+    journal.rmdir()
+    journal.write_text(other + '\n' + name + '\n')
+    (data / 'ROMs' / other).write_bytes(b'')
+    attempt(boot)
+    assert toggle.exists()
+    (data / 'ROMs' / other).unlink()
+    (w / 'flip-data.mounted').unlink()
+    attempt(boot)
+    assert toggle.exists()
+    (w / 'flip-data.mounted').touch()
+    attempt(boot)
+    assert not toggle.exists()  # don't launch the second entry
+    print('PASS: one direct game, display-confirmed history, missing ROM vs temporary failure')

@@ -176,7 +176,7 @@ int main(int argc, char **argv)
     prepare_colors();
     preview_home(0, 4, false, false);
     assert(rgb[pixels[41][12]] == 0xd9ec86);
-    render_menu(0, false, false);
+    render_menu(0, false, false, false);
     assert(rgb[pixels[41][12]] == 0xd9ec86);
     screen_set_theme(0);
 

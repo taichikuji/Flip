@@ -268,7 +268,8 @@ int main(int argc, char **argv)
     const bool apps_preview = argc == 4 && !strcmp(argv[1], "--preview-apps");
     const bool preview = apps_preview || (argc == 3 && !strcmp(argv[1], "--preview"));
     const bool resumed = argc == 4 && !strcmp(argv[1], "--resume-game");
-    if (argc != 1 && !preview && !resumed)
+    const bool boot = argc == 2 && !strcmp(argv[1], "--boot");
+    if (argc != 1 && !preview && !resumed && !boot)
         return 2;
 
     if (!preview)
@@ -289,6 +290,7 @@ int main(int argc, char **argv)
         max = -1;
     bool blank = false, opened = resumed;
     struct games *games = preview ? NULL : games_open();
+    if (boot) games_autostart(games);
     unsigned home_index = 0;
     if (resumed) {
         games_resume(games, argv[2], argv[3]);

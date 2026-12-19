@@ -67,7 +67,7 @@ fi
 # Optional read-only factory presets; DATA can still use native RetroArch overrides.
 preset=/etc/flip-retroarch/cores/$id.cfg
 launch() {
-    if [ "$pack" = @ ] && [ "$aspect" = 0 ] && [ ! -r "$preset" ]; then
+    if [ "$pack" = @ ] && [ "$aspect" = 0 ] && [ ! -r "$preset" ] && [ -z "${FLIP_AUTOSTART:-}" ]; then
         exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/" "$@"
     fi
     work=${FLIP_GAME_WORK:?}
@@ -80,6 +80,8 @@ launch() {
         if [ -r "$preset" ]; then
             cat "$preset" || fail "Cannot read the factory core preset."
         fi
+        # A cold boot must not restore a state, even with a custom global config.
+        if [ -n "${FLIP_AUTOSTART:-}" ]; then printf '%s\n' 'savestate_auto_load = "false"'; fi
         if [ "$pack" != @ ]; then printf 'system_directory = "%s"\n' "$firmware"; fi
         if ! /bin/busybox grep -Eq '^core_options_path[[:space:]]*=[[:space:]]*"[^"]+"' "$cfg"; then
             # A different --config parent would otherwise redirect this default.

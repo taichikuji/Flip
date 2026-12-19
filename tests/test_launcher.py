@@ -203,7 +203,7 @@ def check_handoff(directory):
     maximum = directory / "max_brightness"
     maximum.write_text("20\n")
     menu.write_text("#!/bin/sh\necho tools\n")
-    launcher.write_text("#!/bin/sh\necho launcher\nexit 1\n")
+    launcher.write_text("#!/bin/sh\necho launcher $1\nexit 1\n")
     menu.chmod(0o755)
     launcher.chmod(0o755)
     text = Path(__file__).resolve().parents[1].joinpath("rootfs", "etc/flip-home").read_text()
@@ -219,7 +219,7 @@ def check_handoff(directory):
         return subprocess.run(["sh", str(entry)], capture_output=True, text=True)
 
     result = start()
-    assert result.returncode == 1 and result.stdout == "launcher\n"
+    assert result.returncode == 1 and result.stdout == "launcher --boot\n"
     result = start()
     assert result.returncode == 0 and result.stdout == "tools\n"
     assert brightness.read_text() == "10\n"

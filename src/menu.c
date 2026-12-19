@@ -3,6 +3,7 @@
 #include "sound.h"
 #include "keypad.h"
 #include "theme.h"
+#include "game-files.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -30,11 +31,24 @@ static long long brightness_now_ms(void)
     return (long long)time.tv_sec * 1000 + time.tv_nsec / 1000000;
 }
 
-static const char *const labels[] = {"Theme", "Brightness", "Sound", "USB tools", "Help", "Restart", "Shut down"};
+static const char *const labels[] = {"Theme", "Brightness", "Sound", "USB tools", "Help", "Auto-start last played game", "Restart", "Shut down"};
 
-static void draw(unsigned selected, bool confirm, bool proceed)
+static bool toggle_autostart(bool enabled)
 {
-    if (screen_menu(selected, confirm, proceed))
+    if (!lock_data()) return false;
+    bool ok;
+    if (enabled) ok = !unlink(AUTOSTART);
+    else {
+        int fd = open(AUTOSTART, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
+        ok = fd >= 0 && !close(fd);
+    }
+    rmdir(USB_LOCK);
+    return ok;
+}
+
+static void draw(unsigned selected, bool confirm, bool proceed, bool autostart)
+{
+    if (screen_menu(selected, confirm, proceed, autostart))
         return;
     printf("\033[2J\033[H\n  FLIP\n  Settings\n");
     if (confirm) {
@@ -44,7 +58,8 @@ static void draw(unsigned selected, bool confirm, bool proceed)
         printf("  Up/Down Move   A Select   B Back\n");
     } else {
         for (unsigned option = 0; option < SETTING_COUNT; ++option)
-            printf("  %s %s\n", selected == option ? ">" : " ", labels[option]);
+            printf("  %s %s%s\n", selected == option ? ">" : " ", labels[option],
+                   option == SETTING_AUTOSTART ? (autostart ? " On" : " Off") : "");
         putchar('\n');
         printf("  Up/Down Move   A Select\n");
     }
@@ -253,6 +268,7 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    bool autostart = !preview && autostart_enabled();
     unsigned saved_theme = preview ? 0 : theme_load();
     unsigned candidate = saved_theme;
     screen_set_theme(saved_theme);
@@ -265,7 +281,7 @@ int main(int argc, char **argv)
     unsigned usb_choice = 0;
     const char *usb_status = "Serial requires a trusted host.";
     bool confirm = quick_power, proceed = false, dropped = false, return_home = false;
-    draw(selected, confirm, proceed);
+    draw(selected, confirm, proceed, autostart);
     int hidden_level = -1, held_brightness = 0;
     long long brightness_deadline = 0;
     for (;;) {
@@ -329,7 +345,7 @@ int main(int argc, char **argv)
         if (guide_page >= 0) {
             if (event.code == KEY_LEFTCTRL) {
                 guide_page = -1;
-                draw(selected, confirm, proceed);
+                draw(selected, confirm, proceed, autostart);
             } else if (event.code == KEY_LEFT || event.code == KEY_RIGHT) {
                 guide_page = event.code == KEY_RIGHT;
                 draw_guide((unsigned)guide_page, preview);
@@ -340,7 +356,7 @@ int main(int argc, char **argv)
         if (sound) {
             if (event.code == KEY_LEFTCTRL) {
                 sound = false;
-                draw(selected, confirm, proceed);
+                draw(selected, confirm, proceed, autostart);
             } else if (volume >= 0 && (event.code == KEY_LEFT || event.code == KEY_RIGHT)) {
                 int next = volume + (event.code == KEY_RIGHT ? SOUND_STEP : -SOUND_STEP);
                 if (next >= 0 && next <= SOUND_MAX) {
@@ -364,7 +380,7 @@ int main(int argc, char **argv)
             if (event.code == KEY_LEFTCTRL) {
                 held_brightness = 0;
                 display = false;
-                draw(selected, confirm, proceed);
+                draw(selected, confirm, proceed, autostart);
             } else if (max > 0 && (event.code == KEY_LEFT || event.code == KEY_RIGHT)) {
                 int scaled = level * BRIGHTNESS_STEPS;
                 int step = event.code == KEY_RIGHT ? scaled / max + 1
@@ -422,7 +438,7 @@ int main(int argc, char **argv)
                 screen_set_theme(saved_theme);
                 if (preview)
                     printf("theme active %s\n", themes[saved_theme].id);
-                draw(selected, confirm, proceed);
+                draw(selected, confirm, proceed, autostart);
             } else {
                 draw_theme(candidate, saved_theme, false, preview);
             }
@@ -432,7 +448,7 @@ int main(int argc, char **argv)
         if (usb) {
             if (event.code == KEY_LEFTCTRL) {
                 usb = false;
-                draw(selected, confirm, proceed);
+                draw(selected, confirm, proceed, autostart);
                 continue;
             }
             if (event.code == KEY_UP || event.code == KEY_DOWN) {
@@ -479,6 +495,14 @@ int main(int argc, char **argv)
             proceed = false;
             break;
         case KEY_LEFTALT: // Physical A, Miyoo layout 1.
+            if (!confirm && selected == SETTING_AUTOSTART) {
+                if (preview || toggle_autostart(autostart)) autostart = !autostart;
+                else {
+                    screen_status("Not saved", "Check DATA and turn off MTP");
+                    sleep(1);
+                }
+                break;
+            }
             if (!confirm && selected == SETTING_THEME) {
                 candidate = saved_theme;
                 choosing_theme = true;
@@ -557,7 +581,7 @@ int main(int argc, char **argv)
         default:
             continue;
         }
-        draw(selected, confirm, proceed);
+        draw(selected, confirm, proceed, autostart);
     }
 done:
     if (hidden_level > 0)

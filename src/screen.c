@@ -223,19 +223,27 @@ static void row(unsigned y, unsigned height, const char *label, unsigned limit, 
     draw_ui_text(22, y + 10, label, limit, false, active ? INK : WHITE, true);
 }
 
-static void render_menu(unsigned selected, bool confirming, bool proceed)
+static void render_menu(unsigned selected, bool confirming, bool proceed, bool autostart)
 {
     static const char *const labels[] = {"Theme", "Brightness", "Sound", "USB Tools",
-                                         "Help", "Restart", "Shut down"};
+                                         "Help", "Auto-start last played game", "Restart", "Shut down"};
     frame(confirming ? (selected == SETTING_SHUTDOWN ? "Shut down?" : "Restart?") : "Settings");
     if (confirming) {
         row(28, 28, "Cancel", 276, !proceed);
         row(56, 28, labels[selected], 276, proceed);
     } else {
-        for (unsigned i = 0; i < SETTING_COUNT; ++i)
-            row(28 + i * 26, 26, labels[i], 276, selected == i);
+        for (unsigned i = 0; i < SETTING_COUNT; ++i) {
+            unsigned y = 28 + i * 23;
+            if (i != SETTING_AUTOSTART) {
+                row(y, 23, labels[i], 276, selected == i);
+                continue;
+            }
+            if (selected == i) ui_pill(10, y, ui_width(labels[i], true) + 24, 21);
+            draw_ui_text(22, y + 10, labels[i], 236, true, selected == i ? INK : WHITE, true);
+            draw_ui_text(270, y + 10, autostart ? "On" : "Off", 44, true, WHITE, true);
+        }
     }
-    ui_hint(back_hint(), "A", confirming ? "Select" : "Open");
+    ui_hint(back_hint(), "A", confirming ? "Select" : selected == SETTING_AUTOSTART ? "Toggle" : "Open");
 }
 
 static void render_usb(unsigned selected, const char *status)
@@ -353,11 +361,11 @@ fail:
     return false;
 }
 
-bool screen_menu(unsigned selected, bool confirming, bool proceed)
+bool screen_menu(unsigned selected, bool confirming, bool proceed, bool autostart)
 {
     if (!fb)
         return false;
-    render_menu(selected, confirming, proceed);
+    render_menu(selected, confirming, proceed, autostart);
     return present();
 }
 
@@ -989,11 +997,13 @@ static void preview_home(unsigned selected, int charge, bool charging, bool data
 int screen_preview(const char *state, const char *path)
 {
     if (!strcmp(state, "settings"))
-        render_menu(0, false, false);
+        render_menu(0, false, false, false);
+    else if (!strcmp(state, "autostart"))
+        render_menu(SETTING_AUTOSTART, false, false, true);
     else if (!strcmp(state, "restart"))
-        render_menu(SETTING_RESTART, false, false);
+        render_menu(SETTING_RESTART, false, false, false);
     else if (!strcmp(state, "shutdown"))
-        render_menu(SETTING_SHUTDOWN, false, false);
+        render_menu(SETTING_SHUTDOWN, false, false, false);
     else if (!strcmp(state, "usb"))
         render_usb(0, "Serial requires a trusted host.");
     else if (!strcmp(state, "home"))
@@ -1110,7 +1120,7 @@ int screen_preview(const char *state, const char *path)
         render_music_mapping(defaults, 3, false);
     }
     else if (!strcmp(state, "confirm"))
-        render_menu(SETTING_SHUTDOWN, true, true);
+        render_menu(SETTING_SHUTDOWN, true, true, false);
     else
         return 2;
 

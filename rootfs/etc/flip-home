@@ -12,7 +12,7 @@ fi
 # BusyBox respawns this entry if either UI exits. Claim one launch per boot,
 # only after PID 1 has mounted /run as tmpfs. Recovery never loops the launcher.
 if [ -x /bin/flip-launcher ] && (set -C; : > /run/flip-launcher-attempted) 2>/dev/null; then
-    exec /bin/flip-launcher
+    exec /bin/flip-launcher --boot
 fi
 brightness=/sys/class/backlight/backlight/brightness
 if [ -r "$brightness" ] && read -r level < "$brightness" && [ "$level" = 0 ]; then

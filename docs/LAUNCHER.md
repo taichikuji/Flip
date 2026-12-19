@@ -1,8 +1,12 @@
 # Flip launcher (development)
 
 Flip ships two separate binaries: the home screen and the built-in tools.
-Normal boot goes directly to Home. If the launcher is missing or fails,
-Flip starts the built-in tools automatically. The next boot attempts Home again.
+Boot goes to Home by default. [Auto-start last played game](GETTING-STARTED.md#start-with-your-last-game)
+uses only the first entry in `DATA/.flip-recent-v1`. The game supervisor
+updates that list when it observes the emulator holding the framebuffer.
+A subsequent crash does not undo a confirmed start. Only the first launcher
+invocation from `flip-home` receives `--boot`. Recovery still opens the built-in
+tools if the launcher is missing or fails.
 
 - **Up/Down** moves through Home. **A** opens the selected row and **B** returns.
   Recently Played appears when available. Consoles with games appear above Apps

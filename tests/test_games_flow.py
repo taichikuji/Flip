@@ -146,17 +146,20 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     -E LD_PRELOAD={tmp}/keys.so "{root}/bin/retroarch" -v "$@" >"{tmp}/log" 2>&1
 ''')
 
-    def launch(expected, *, fault="", clock_after="0"):
+    def launch(expected, *, fault="", clock_after="0", boot=False):
         (tmp / "opens").unlink(missing_ok=True)
         (tmp / "helper-pid").unlink(missing_ok=True)
         # Resume without a needless scan: then actually launch the cached game.
-        run = sp.Popen([bin_dir / "flip-launcher", "--resume-game", name, "0"],
+        args = ["--boot"] if boot else ["--resume-game", name, "0"]
+        run = sp.Popen([bin_dir / "flip-launcher", *args],
                        cwd=tmp, env=dict(os.environ, FIRST_KEYS="A", RETURN_KEYS="BBL", CLOCK_FAULT=fault),
                        text=True, stdout=sp.PIPE, stderr=sp.PIPE)
         stdout, stderr = run.communicate(timeout=40)
         assert run.returncode == 1 and stdout.endswith("home: Game Boy\nhome: Recently Played\n"), (stdout, stderr)
         game_frames = [line for line in stdout.splitlines() if line.startswith("Game Boy: Probe (1)")]
-        assert len(game_frames) >= 2 and expected in game_frames[1], (
+        if boot:
+            assert stdout.startswith("Game Boy: Probe (1)") and len(game_frames) == 1, stdout
+        assert expected in game_frames[0 if boot else 1], (
             stdout, stderr, (tmp / "log").read_text() if (tmp / "log").exists() else "")
         assert not (tmp / "flip-usb.lock").exists()
         assert clock.read_text().splitlines()[0] == clock_after
@@ -195,10 +198,22 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     assert "game.cfg" in (tmp / "log").read_text()
     assert (home / "saves" / name / "Probe (1).srm").read_bytes()[1] == 0x42
     assert (home / "states" / name / "Probe (1).state.auto").stat().st_size
+    recent = data / ".flip-recent-v1"
+    assert recent.read_text() == name + "\n"
+    console = sp.run([helper, "--app=terminal"], text=True, capture_output=True, timeout=15)
+    assert console.returncode == 0 and recent.read_text() == name + "\n"
+    flag = data / ".flip-autostart"
+    flag.touch()
+    launch("Game Boy: Probe (1) (-)", boot=True)
+    assert config.read_bytes() == before and flag.exists()
+    assert "Auto-loading save state" not in (tmp / "log").read_text()
+    assert "gearboy_libretro.so" in (tmp / "log").read_text()
+    print("PASS: direct boot after Terminal, same profile, no state load or config change")
     (tmp / "crash").touch()
     launch("RETROARCH STOPPED: SIGNAL 11")
     assert (tmp / "clock-in-game").read_text().strip() == "720"
     (tmp / "crash").unlink()
     (tmp / "gearboy_libretro.so").unlink()
-    launch("gearboy core missing")
+    launch("gearboy core missing", boot=True)
+    assert flag.exists() and recent.read_text() == name + "\n"
     print("PASS: real exec/return PID, MTP lock, ARM926 RetroArch/SRAM/savestate/override, error and signal recovery")

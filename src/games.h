@@ -15,6 +15,7 @@
 
 struct games;
 struct games *games_open(void);
+void games_autostart(struct games *g);
 void games_close(struct games *g);
 void games_release_cache(struct games *g);
 bool games_update(struct games *g);

@@ -1,6 +1,6 @@
 #include "ipk.h"
 #include "keypad.h"
-#include "games.h"
+#include "game-files.h"
 #include "app-profile.h"
 #include "cpu-clock-rates.h"
 
@@ -31,7 +31,6 @@
 #ifndef GAME_SCRIPT
 #define GAME_SCRIPT "/etc/flip-game"
 #endif
-#define USB_LOCK FLIP_RUN "/flip-usb.lock"
 #define GAME_ERROR WORK "/game-error"
 enum { APP_ID = 1002, ARCHIVE = 3 };
 static volatile sig_atomic_t interrupted;
@@ -91,7 +90,7 @@ static void reap(void)
     }
 }
 
-static int wait_app(pid_t pid, dev_t display, char *message, size_t cap)
+static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, char *rom)
 {
     int status = 0, ticks = 0;
     bool started = false, exited = false;
@@ -100,6 +99,8 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap)
         if (result == pid) { exited = true; break; }
         if (result < 0 && errno != EINTR) break;
         if (has_display(pid, display)) {
+            // exec alone may only have reached the shell or a failing core.
+            if (rom) atomic_save(RECENT, write_recent, rom);
             started = true;
         } else if (++ticks > 120) {
             fprintf(stderr, "No /dev/fb0 within 12s. Apps cannot use /dev/mem.\n");
@@ -150,7 +151,8 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
             char *args[] = {GAME_SCRIPT, game[0], game[1], game[2], game[3], NULL};
             char *env[] = {"PATH=/bin:/usr/bin", "HOME=" FLIP_RUN "/flip-data/RetroArch", "FLIP_GAME_WORK=" WORK,
                            "SDL_VIDEODRIVER=fbcon", "SDL_FBDEV=/dev/fb0", "SDL_NOMOUSE=1",
-                           "LD_LIBRARY_PATH=/usr/lib/flip-miyoo", NULL};
+                           "LD_LIBRARY_PATH=/usr/lib/flip-miyoo",
+                           game[5] ? "FLIP_AUTOSTART=1" : NULL, NULL};
             execve(args[0], args, env);
             perror("Games");
             _exit(1);
@@ -181,7 +183,8 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
     char byte;
     while (!interrupted && read(ready[0], &byte, 1) < 0 && errno == EINTR) {}
     close(ready[0]);
-    return wait_app(pid, display, message, cap);
+    // A boot launch is already first in Recently Played. Avoid an SD rewrite.
+    return wait_app(pid, display, message, cap, game && !game[5] ? game[0] : NULL);
 }
 
 static bool set_cpu_clock(unsigned int mhz)
@@ -344,7 +347,8 @@ int main(int argc, char **argv)
         if (!app_profile_builtin(argv[1] + 6, &profile) || !profile.supervised) return 1;
         return restore_before_app() ? devices(&profile, NULL, 0, NULL, 0) : 1;
     }
-    bool game = argc == 7 && !strcmp(argv[1], "--game");
+    bool game = (argc == 7 || (argc == 8 && !strcmp(argv[7], "--boot"))) &&
+                !strcmp(argv[1], "--game");
     if (argc == 1 && fcntl(ARCHIVE, F_GETFD) >= 0)
         return restore_before_app() ? devices(NULL, NULL, 0, NULL, 0) : 1;
     if (!game) return 1;

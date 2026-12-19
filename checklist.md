@@ -466,11 +466,13 @@ GBA is playable in dev.27. PS1 remains experimental.
 - [x] On the original V90, verified in order: LCD, keypad, palette persistence,
   playback with the backlight off, and the power switch sequence (maintainer, 2026-12-18).
 
-## Optional: auto-start the last played game
+## Auto-start the last played game
 
-- [ ] Add **Settings → Auto-start last played game** (off by default). On boot, launch the last successfully started game directly without showing the launcher. Opening a different game makes it the next boot target. Only games are eligible: opening a native or third-party app must not replace the saved game or make the app auto-start. Start the game normally; do not auto-load a save state.
-- [ ] Attempt auto-start only once per boot. Exiting the game returns to the launcher, where the option can be turned off. Keep the setting editable on the SD card so removing it restores the default on the next boot.
-- [ ] If DATA is mounted and the saved ROM no longer exists, open the launcher and turn auto-start off. If DATA is unavailable or the emulator fails to start, open the launcher without retrying that boot and preserve the setting for the next boot.
+- [x] Add **Settings → Auto-start last played game** (off by default). On boot, launch the last successfully started game directly without showing the launcher. Opening a different game makes it the next boot target. Only games are eligible: opening a native or third-party app must not replace the saved game or make the app auto-start. Start the game normally; do not auto-load a save state.
+- [x] Attempt auto-start only once per boot. Exiting the game returns to the launcher, where the option can be turned off. Keep the setting editable on the SD card so removing it restores the default on the next boot.
+- [x] If DATA is mounted and the saved ROM no longer exists, open the launcher and turn auto-start off. If DATA is unavailable or the emulator fails to start, open the launcher without retrying that boot and preserve the setting for the next boot.
+- [x] Host and ARM926 tests cover failed exec, no display, signals, changing games, Terminal, missing or unreadable history, absent DATA, a deleted ROM and one attempt per boot. The ARM flow uses a generated GB probe and tests a global auto-load preference without changing it.
+- [x] QEMU lab card with the updated binaries and scripts: toggled Settings, shut down and booted again. The lab board without sound devices returned to Flip with the setting intact. With simulated ALSA devices and null audio, the probe opened, Close Content returned to Flip and the toggle could be disabled. [User guide](docs/GETTING-STARTED.md#start-with-your-last-game)
 - [ ] Verify on the original V90: option off, direct boot with no launcher flash, return to launcher on exit, a new last-played target, unchanged target after opening an app, SD config recovery, missing ROM, and temporary mount or launch failure.
 
 ## Compact SD images by default

@@ -24,6 +24,21 @@ Use the **D-pad** to move, **A** to open and **B** to go back.
 On Home, **Start** asks you to confirm shutdown. The **centre button** turns just
 the screen off and back on; it doesn't shut down Flip.
 
+### Start with your last game
+
+In **Settings → Auto-start last played game**, press **A** to switch between
+**Off** (default) and **On**. Once a game has opened the display, Flip tries
+that game once at power-on. Music, Explorer, Terminal and other apps leave
+the choice alone. The game starts normally with its usual core and BIOS.
+Automatic state loading is disabled for this launch only. In-game saves
+remain available.
+
+Use the centre button and **Close Content** to return to Flip. Press **B**
+to reach Home and open **Settings** to turn the option off. You can also
+delete the hidden file `DATA/.flip-autostart` on a computer with Flip off.
+Deleting the last ROM turns the option off on the next boot. If the card
+cannot be read or the emulator fails, Flip keeps the setting for next time.
+
 ## 3. Add music or an app
 
 First use **Settings → Shut down**. When the display turns off after the

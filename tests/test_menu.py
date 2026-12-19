@@ -20,8 +20,8 @@ def sync(code):
     return struct.pack("<IIHHi", 0, 0, 0, code, 0)
 
 
-select_restart = key(DOWN) * 5 + key(A)
-select_shutdown = key(DOWN) * 6 + key(A)
+select_restart = key(DOWN) * 6 + key(A)
+select_shutdown = key(DOWN) * 7 + key(A)
 select_usb = key(DOWN) * 3 + key(A)
 
 cases = {
@@ -73,6 +73,11 @@ cases = {
 }
 with tempfile.TemporaryDirectory() as temp:
     events = Path(temp, "events")
+    events.write_bytes(key(DOWN) * 5 + key(A) * 2)
+    result = subprocess.run([*sys.argv[1:], "--preview", str(events)], check=True,
+                            capture_output=True, text=True)
+    assert [line.split()[-1] for line in result.stdout.splitlines()
+            if "> Auto-start last played game" in line] == ["Off", "On", "Off"]
     for title, (data, expected) in cases.items():
         events.write_bytes(data)
         result = subprocess.run(
