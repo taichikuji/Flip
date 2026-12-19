@@ -1,0 +1,36 @@
+Component	Version in image	License	Provenance	Prepared source	Status / limitation
+Linux kernel and in-image modules	5.15.141-miyoo-flip; source rev 437e6d57f136f50678c2327cc9d6200b44df9a28	GPL-2.0-only	MiyooCFW kernel + Flip patch	Kernel source and flip-volume-steps.patch in core source-input bundle; build.sh and miyoo_defconfig in source tree	Exact image-effective .config/toolchain and module-to-kernel rebuild closure not attached
+SPL/U-Boot	rev 8b607b00bd13a828e61e9d14839037b36772ab0d	GPL-2.0	MiyooCFW V90 bootloader	U-Boot source in core source-input bundle; miyoo_defconfig and source tree	Exact artifact rebuild not verified
+DTB / boot.scr / splash / console.cfg	V90 DTB with brightness edit; generated script/assets at Flip commit 511b4552219f1b532e1ff4731da7330df445d04f	GPL-2.0 (DT source); Flip code license undecided	MiyooCFW base plus Flip generation/patch	Flip project source archive; kernel DT source	Exact generated config and reproducible byte rebuild not verified
+BusyBox static ARM	1:1.37.0-6+b9	GPL-2.0-or-later	Debian armel package copied into image	Debian .dsc, orig tar, debian tar in sources/	Source package available; matching build/relink instructions/config not established
+musl loader/libc	1.2.2	MIT	MiyooCFW Buildroot runtime	musl upstream tag source in sources/	Codeload commit archive, not exact official/Buildroot source tar; Buildroot config/patches missing
+ALSA lib	1.2.6.1	LGPL-2.1-or-later	MiyooCFW Buildroot runtime	alsa-lib source in sources/	Buildroot patches/config and relink set not complete
+ALSA utils / aplay	1.2.6	GPL-2.0-or-later	MiyooCFW Buildroot runtime	alsa-utils source in sources/	Buildroot patches/config not complete
+uMTP responder	commit 7d7d099df0dd929f95de0f45a2b6b006545207c6	GPL-3.0-or-later	MiyooCFW runtime; Flip exports DATA only	Pinned source in sources/ and notice	Source present; exact build config/relink not verified
+mkfs.fat / dosfstools	4.2	GPL-3.0-or-later	MiyooCFW runtime	dosfstools source in sources/	Buildroot config/patches not complete
+RetroArch	1.16.0	GPL-3.0-or-later	MiyooCFW Beta 2 build	RetroArch inputs and patches in core source-input bundle	Not complete source closure for dependencies/config/relink
+st-sdl terminal	rev 2.1, commit 5e836681ea2bed99ceb0ec529f061161a1cbd83c	MIT/X	Apaczer miyoo_st-sdl, locally patched	Source in sources/; patch in Flip project source; attribution notice	Source present; SDL headers/runtime needed to rebuild
+libSDL	1.2.15	Zlib	MiyooCFW Buildroot runtime	SDL source in sources/	Buildroot config/patches and rebuild recipe not complete
+SDL_image	commit 5d792dde2f764daf15dc48521774a3354330db69	Zlib	MiyooCFW Buildroot runtime	Pinned source in sources/	Exact config/dependency rebuild closure not complete
+SDL_ttf	commit 70b2940cc75e92aab02a67d2f827caf2836a2c74	Zlib	MiyooCFW Buildroot runtime	Pinned source in sources/	Exact config/dependency rebuild closure not complete
+SDL_gfx	2.0.23	Zlib	MiyooCFW Buildroot runtime	Source in sources/	Exact config/rebuild not verified
+libjpeg	9e	IJG	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+libpng	1.6.38	Libpng	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+libtiff	4.5.0	libtiff	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+libwebp	1.2.1	BSD-3-Clause	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+libogg	1.3.5	BSD-3-Clause	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+libvorbis	1.3.7	BSD-3-Clause	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+Tremor	commit 7c30a663	BSD-3-Clause	MiyooCFW Buildroot runtime	Pinned upstream commit in sources/	Not exact Buildroot mirror tar; config/rebuild not verified
+Speex	1.2.0	BSD-3-Clause	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+FreeType	2.11.1	FTL/GPL-2.0-or-later	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild and exact license mode not verified
+bzip2	1.0.8	bzip2 license	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+libzip	1.8.0	BSD-3-Clause	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+XZ Utils	5.2.5	Public domain / LGPL-2.1-or-later / GPL-2.0-or-later	MiyooCFW Buildroot runtime	Source in sources/	Exact enabled license/build config not mapped
+libxml2	2.10.3	MIT	MiyooCFW Buildroot runtime	Source in sources/	Config/rebuild not verified
+zlib	1.2.12	Zlib	MiyooCFW Buildroot runtime	Upstream v1.2.12 tag source in sources/	Not exact Buildroot mirror tar; config/rebuild not verified
+libmpg123 in app runtime	1.25.15	LGPL-2.1-or-later	MiyooCFW runtime	Source in sources/	Buildroot patches/config and relink material not complete
+Flip Music mpg123	1.34.0 fixed-point build	LGPL-2.1-or-later	Flip app dependency	Source in sources/; build tree in Flip source	Build configuration/relink materials incomplete
+DejaVu fonts	2.37-6	Bitstream Vera/DejaVu license	Debian font package	Source archive in sources/; notice copied from exact image	Font subset generation instructions not verified
+libgcc/libstdc++	GCC 9.x (exact patch release unidentified)	GPL-3.0-or-later + GCC Runtime Library Exception	MiyooCFW Buildroot runtime	No exact corresponding GCC source archive	BLOCKER: identify exact version/config and provide source/relink closure
+Core info metadata	1.16.0.3	MIT	libretro core-info	Pinned source in sources/; notice	Source present
+Flip-owned apps/services	Flip commit 511b4552219f1b532e1ff4731da7330df445d04f	Undeclared	Flip	Flip project tree in core source-input bundle	BLOCKER: maintainer must choose license; root code license/notice absent

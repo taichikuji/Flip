@@ -16,6 +16,9 @@ results.
 | Platform and performance | [Cloud audit and hardening](CLOUD-1.0-AUDIT.md) · [Kernel experiment](KERNEL-REVIEW.md) |
 | Interface | [Native UI](renders/native-ui.md) · [Launcher UI verification](renders/minui-validation.md) |
 
+The [full dev30 inventory](release-audit/dev30-full/README.md) records the
+70-core artifact separately from the compact tests below.
+
 ## 19 December 2026 — compact test profile
 
 Starting point `5c73b66`. Image code through `5ea2c78`,

@@ -50,6 +50,15 @@ Git and stages the Games inputs only. For the VM command below, substitute
 `dist/Flip-v90-candidate.img.xz` and a fresh test directory.
 The older offline GBA assembler targets a different, fixed base image.
 
+## Optional core inventory diagnostic
+
+`python3 scripts/check-games-licenses.py --public-core-preflight EXTRACTED-SYSTEM`
+compares an extracted image's core files with the recorded inventory and
+reports differences or unresolved entries. It is an opt-in diagnostic,
+not part of building or publishing. The experimental
+[EightyOne source build](eightyone-external-firmware.md) is separate and
+does not change the default bundle.
+
 ## Compact V90 bundle
 
 From the checkout root, with the prerequisites above, run one command.

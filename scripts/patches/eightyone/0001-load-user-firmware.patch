@@ -1,0 +1,102 @@
+--- a/81/zx81/snap.c
++++ b/81/zx81/snap.c
+@@ -37,2 +36,0 @@
+-#include <bin/ROM/zx81.h>
+-#include <bin/ROM/dkchr.h>
+@@ -486,0 +485,2 @@
++extern const unsigned char *flip_zx81_firmware(const char *name, size_t *size);
++
+@@ -489,23 +489,10 @@
+-  if ( !strcmp( filename, "zx81.rom" ) )
+-  {
+-    if ( length > bin_ROM_zx81_rom_len )
+-    {
+-      length = bin_ROM_zx81_rom_len;
+-    }
+-
+-    memcpy( (void*)( memory + address ), (void*)bin_ROM_zx81_rom, length );
+-    return length;
+-  }
+-  else if ( !strcmp( filename, "dkchr.rom" ) )
+-  {
+-    if ( length > bin_ROM_dkchr_rom_len )
+-    {
+-      length = bin_ROM_dkchr_rom_len;
+-    }
+-
+-    memcpy( (void*)( memory + address ), (void*)bin_ROM_dkchr_rom, length );
+-    return length;
+-  }
+-
+-  log_cb( RETRO_LOG_ERROR, "ROM \"%s\" not found\n", filename );
+-  return 0;
++  size_t size;
++  const unsigned char *rom = flip_zx81_firmware(filename, &size);
++  if (!rom || address < 0 || address >= 65536 || length <= 0)
++    return 0;
++  if (size > (size_t)length)
++    size = length;
++  if (size > (size_t)(65536 - address))
++    size = 65536 - address;
++  memcpy(memory + address, rom, size);
++  return size;
+--- a/src/libretro.cpp
++++ b/src/libretro.cpp
+@@ -0,0 +1 @@
++#include <stdio.h>
+@@ -104,0 +106,34 @@
++/* Keep third-party firmware out of both the core and its source package. */
++static unsigned char zx81_firmware[8192], dk_firmware[4096];
++static bool dk_available;
++
++static bool read_firmware(const char *name, unsigned char *data, size_t size)
++{
++  const char *dir = NULL;
++  char path[4096];
++  if (!env_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir) || !dir || !*dir)
++    return false;
++  int written = snprintf(path, sizeof(path), "%s/%s", dir, name);
++  if (written < 0 || (size_t)written >= sizeof(path))
++    return false;
++  FILE *file = fopen(path, "rb");
++  if (!file)
++    return false;
++  bool ok = fread(data, 1, size, file) == size && fgetc(file) == EOF && !ferror(file);
++  fclose(file);
++  return ok;
++}
++
++extern "C" const unsigned char *flip_zx81_firmware(const char *name, size_t *size)
++{
++  if (!strcmp(name, "zx81.rom")) {
++    *size = sizeof(zx81_firmware);
++    return zx81_firmware;
++  }
++  if (dk_available && !strcmp(name, "dkchr.rom")) {
++    *size = sizeof(dk_firmware);
++    return dk_firmware;
++  }
++  return NULL;
++}
++
+@@ -118,0 +154,4 @@
++    if (lowram[option] == LOWRAM_DK && !dk_available) {
++      log_cb(RETRO_LOG_WARN, "dkchr.rom missing or invalid; using ROM shadow\n");
++      option = 0;
++    }
+@@ -365,0 +405,5 @@
++  if (!read_firmware("zx81.rom", zx81_firmware, sizeof(zx81_firmware))) {
++    log_cb(RETRO_LOG_ERROR, "Provide an 8192-byte zx81.rom in the system directory\n");
++    return false;
++  }
++  dk_available = read_firmware("dkchr.rom", dk_firmware, sizeof(dk_firmware));
+--- a/build/Makefile.common
++++ b/build/Makefile.common
+@@ -45,2 +44,0 @@
+-ROMS += $(CORE_DIR)/bin/ROM/zx81.rom
+-ROMS += $(CORE_DIR)/bin/ROM/dkchr.rom
+--- a/Makefile.libretro
++++ b/Makefile.libretro
+@@ -539 +539 @@
+-	cat etc/version.c.templ | sed s/HASH/`git rev-parse HEAD | tr -d "\n"`/g > $@
++	cat etc/version.c.templ | sed s/HASH/6d1b4d26aa9870133616fcfb5a763ca138ae25d1/g > $@

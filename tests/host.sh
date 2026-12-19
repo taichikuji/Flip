@@ -16,6 +16,7 @@ for test in boot_setup games rootfs serial shutdown splash swap theme_contrast u
 done
 
 python3 scripts/check-games-licenses.py
+python3 tests/test_public_core_preflight.py
 python3 tests/v90-vm/test_bench.py
 
 compile storage src/storage.c
