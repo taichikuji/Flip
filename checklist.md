@@ -497,3 +497,20 @@ GBA is playable in dev.27. PS1 remains experimental.
 - [ ] Complete [the physical and distribution gates](docs/RELEASE-1.0.md#what-remains-on-this-exact-card)
   on the original V90 before calling this stable. Earlier device checks
   belong to their original builds.
+
+## v1 offline candidate closure
+
+- [ ] Build a new candidate from current `main`; the previous 13eaf15 XZ
+  image predates current launcher cleanup and is not the release candidate.
+- [ ] Supply complete corresponding sources, patches, notices and build or
+  relink instructions for BOOT, kernel/modules, BusyBox, musl, RetroArch,
+  st-sdl, Music and every shared library. A Games-only archive is insufficient.
+- [ ] Confirm Flip's own code license separately with the maintainer.
+- [ ] Keep gpSP out of public v1 unless its exact image passes physical GBA
+  acceptance. If excluded, remove its UI entry and binary from that image.
+- [ ] Test one exact rebuilt image on the original V90 and record its SHA.
+  Prior host/QEMU results are evidence for unchanged components only.
+- [ ] Attach the offline source collection and exact binary inventory to the
+  candidate review. Do not label it stable or publish a release yet.
+
+See [the exact-binary and source audit](docs/V1-COMPONENT-INVENTORY.md).
