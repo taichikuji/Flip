@@ -20,13 +20,14 @@ for size, name in [(20, 'ui_large'), (12, 'ui_small')]:
         rows = [sum(bool(image.getpixel((x, y))) << x for x in range(width)) for y in range(22)]
         while rows and not rows[-1]:
             rows.pop()
-        glyphs.append(f'{{{code},{len(bits)},{width},{len(rows)}}},')
+        top = next((y for y, row in enumerate(rows) if row), 0)
+        glyphs.append(f'{{{code},{len(bits)},{width},{len(rows)},{top}}},')
         for row in rows:
             bits.extend(row.to_bytes((width + 7) // 8, 'little'))
     tables.append(f'static const struct ui_glyph {name}[] = {{\n' + '\n'.join(glyphs) + '\n};')
 assert len(bits) < 65536
 out = ['/* DejaVu Sans Bold, rasterized at authoring time. See licenses/DejaVu.txt. */',
-       'struct ui_glyph { unsigned short code, offset; unsigned char width, height; };',
+       'struct ui_glyph { unsigned short code, offset; unsigned char width, height, top; };',
        'static const unsigned char ui_bits[] = {']
 for offset in range(0, len(bits), 24):
     out.append(','.join(str(b) for b in bits[offset:offset+24]) + ',')

@@ -77,13 +77,42 @@ static unsigned ui_width(const char *s, bool small)
     return width;
 }
 
-static void ui_text(unsigned x, unsigned y, const char *s, unsigned limit, bool small, unsigned color)
+static unsigned glyph_row(const unsigned char *bits, unsigned stride)
+{
+    unsigned row = bits[0];
+    if (stride > 1) row |= (unsigned)bits[1] << 8;
+    if (stride > 2) row |= (unsigned)bits[2] << 16;
+    return row;
+}
+
+// Match the visible glyphs, including the ellipsis when a label is shortened.
+static unsigned centered_text_y(unsigned center, const char *s, unsigned limit,
+                                bool small, unsigned dots)
+{
+    unsigned first = HEIGHT, last = 0;
+    for (unsigned part = 0; part <= (dots != 0); ++part, s = "...", limit = dots) {
+        while (*s) {
+            const struct ui_glyph *g = ui_glyph(ui_code(&s), small);
+            if (g->width > limit) break;
+            limit -= g->width;
+            if (!g->height) continue;
+            if (g->top < first) first = g->top;
+            if (g->height - 1u > last) last = g->height - 1u;
+        }
+    }
+    unsigned middle = first <= last ? (first + last) / 2 : 0;
+    return center >= middle ? center - middle : 0;
+}
+
+static void draw_ui_text(unsigned x, unsigned y, const char *s, unsigned limit,
+                         bool small, unsigned color, bool centered)
 {
     if (x >= WIDTH || y >= HEIGHT) return;
     if (limit > WIDTH - x) limit = WIDTH - x;
     bool clipped = ui_width(s, small) > limit;
     unsigned dots = clipped ? ui_width("...", small) : 0;
     if (dots > limit) return;
+    if (centered) y = centered_text_y(y, s, limit - dots, small, dots);
     unsigned end = x + limit - dots;
     while (*s) {
         const struct ui_glyph *g = ui_glyph(ui_code(&s), small);
@@ -93,15 +122,18 @@ static void ui_text(unsigned x, unsigned y, const char *s, unsigned limit, bool 
         // Clip once per glyph so lit pixels can go straight into the canvas.
         unsigned h = g->height < HEIGHT-y ? g->height : HEIGHT-y;
         for (unsigned r = 0; r < h; ++r, bits += stride) {
-            unsigned row = bits[0];
-            if (stride > 1) row |= (unsigned)bits[1] << 8;
-            if (stride > 2) row |= (unsigned)bits[2] << 16;
+            unsigned row = glyph_row(bits, stride);
             for (unsigned col = 0; col < g->width; ++col)
                 if (row & (1u << col)) pixels[y+r][x+col] = color;
         }
         x += g->width;
     }
-    if (clipped) ui_text(x, y, "...", dots, small, color);
+    if (clipped) draw_ui_text(x, y, "...", dots, small, color, false);
+}
+
+static void ui_text(unsigned x, unsigned y, const char *s, unsigned limit, bool small, unsigned color)
+{
+    draw_ui_text(x, y, s, limit, small, color, false);
 }
 
 static void ui_circle(int cx, int cy, int r, unsigned color)
@@ -186,10 +218,9 @@ static void row(unsigned y, unsigned height, const char *label, unsigned limit, 
     if (active) {
         unsigned w = ui_width(label, false);
         if (w > limit) w = limit;
-        // The large font occupies rows 0–20, regardless of the list spacing.
         ui_pill(10, y + 10 - (height - 2) / 2, w + 24, height - 2);
     }
-    ui_text(22, y, label, limit, false, active ? INK : WHITE);
+    draw_ui_text(22, y + 10, label, limit, false, active ? INK : WHITE, true);
 }
 
 static void render_menu(unsigned selected, bool confirming, bool proceed)
@@ -674,8 +705,9 @@ void screen_files(const struct file_view *v)
                 unsigned cx = 27 + x*24, cy = 132 + y*23;
                 if (on) ui_circle(cx, cy, 10, CITRUS);
                 char key[] = {v->keys[y][x], 0};
-                if (*key == ' ') rect(cx-5, cy+4, 10, 1, on ? INK : WHITE);
-                else ui_text(cx-ui_width(key, true)/2, cy-9, key, 20, true, on ? INK : WHITE);
+                if (*key == ' ') rect(cx-5, cy, 10, 1, on ? INK : WHITE);
+                else draw_ui_text(cx-ui_width(key, true)/2, cy, key, 20, true,
+                                  on ? INK : WHITE, true);
             }
         unsigned x = ui_hint(back_hint(), "A", "Type");
         x = ui_hint(x, "Y", "Space");
@@ -928,7 +960,7 @@ static void render_music_mapping(const char *const labels[8], unsigned selected,
             unsigned slot = 2 * k + g;
             bool focus = selected == slot;
             if (focus) ui_pill(column-9, y, 122, 26);
-            ui_text(column, y+4, labels[slot], 107, true, focus ? INK : WHITE);
+            draw_ui_text(column, y+13, labels[slot], 107, true, focus ? INK : WHITE, true);
         }
     }
     if (save_failed) note("Not saved. Check DATA.");

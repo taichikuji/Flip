@@ -20,6 +20,17 @@ static void expect_hints(unsigned y, const char *const pairs[][2], unsigned coun
     assert(!memcmp(actual, pixels + y, sizeof actual));
 }
 
+static void expect_centered(unsigned x, unsigned width, unsigned center, unsigned radius)
+{
+    unsigned first = HEIGHT, last = 0;
+    for (unsigned y = center - radius; y <= center + radius; ++y)
+        if (memchr(&pixels[y][x], WHITE, width)) {
+            if (y < first) first = y;
+            last = y;
+        }
+    assert(first <= last && first + last >= 2 * center && first + last <= 2 * center + 1);
+}
+
 int main(int argc, char **argv)
 {
     uint64_t hash = UINT64_C(14695981039346656037);
@@ -76,6 +87,21 @@ int main(int argc, char **argv)
         assert(first < last && first + last == 100);
     }
 
+    const char *const labels[] = {"Apps", "All Star", "Night Drive", "Ágyp", "Save options"};
+    for (unsigned i = 0; i < sizeof labels / sizeof *labels; ++i) {
+        rect(0, 0, WIDTH, HEIGHT, INK);
+        row(40, 24, labels[i], 276, false);
+        expect_centered(22, 276, 50, 10);
+    }
+    rect(0, 0, WIDTH, HEIGHT, INK);
+    row(40, 24, "Ágyp", ui_width("...", false), false);
+    expect_centered(22, 276, 50, 10);
+
+    const char *const mapping[8] = {"None", "None", "None", "Fwd 5 sec",
+                                   "None", "None", "None", "None"};
+    render_music_mapping(mapping, 2, false);
+    expect_centered(190, 107, 103, 12);
+
     // Apps uses badge hints on both lines, including on a paginated list.
     const struct app_entry apps[APP_ROWS + 1] = {
         {.title = "Music", .description = "Local music player", .icon = APP_MUSIC},
@@ -121,6 +147,8 @@ int main(int argc, char **argv)
         {"L1", "Shift"}, {"R1", "Del"}, {"X", "Line"}, {"Select", "Nav"}}, 4);
     expect_hints(216, (const char *const[][2]){
         {"B", "Back"}, {"A", "Type"}, {"Y", "Space"}, {"Start", "Save"}}, 4);
+    expect_centered(27 + 4*24 - 10, 21, 132 + 2*23, 10); // g
+    expect_centered(27 + 11*24 - 10, 21, 132 + 2*23, 10); // space
     file.moving = true;
     screen_files(&file);
     expect_hints(101, (const char *const[][2]){
