@@ -49,6 +49,15 @@ Git and stages the Games inputs only. Keep the candidate private until
 `dist/Flip-v90-candidate.img.xz` and a fresh test directory.
 The older offline GBA assembler targets a different, fixed base image.
 
+## Before uploading a public image
+
+Run `python3 scripts/check-games-licenses.py --public-core-preflight EXTRACTED-SYSTEM`
+on SYSTEM extracted from the **exact final artifact**, not on the input files.
+It compares the installed core files and catalog and rejects held, restricted,
+unknown, or unrecognized builds. A passing core check does not cover kernel,
+boot files, the rest of SYSTEM, corresponding sources, or relinking materials.
+See the [distribution checklist](../licenses/RetroArch.md).
+
 ## Compact V90 bundle for private testing
 
 From the checkout root, with the prerequisites above, run one command.

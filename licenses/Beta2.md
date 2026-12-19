@@ -60,7 +60,7 @@ Absence from this list does not prove a binary contains no third-party data.
 |Core|Decision|Primary terms and required action beyond the rules above|
 |---|---|---|
 |`2048`|Hold|COPYING is the Unlicense. Check which Cairo LGPL 2.1 / MPL 1.1, Pixman and font assets actually ship before treating the game as public domain.|
-|`81`|Hold|GPLv3 code. The ELF contains bin/ROM/zx81.rom and dkchr.rom. Require rights for the machine and character ROMs or use an external-file build.|
+|`81`|Hold|GPLv3 code. The ELF contains bin/ROM/zx81.rom and dkchr.rom. The rightsholder authorized Andrew Owen’s [Open81 source distribution](https://github.com/cheveron/open81); do not assume that covers the dK’tronics ROM or that the exact combined build is cleared. The experimental EightyOne rebuild reads both firmware files externally; see [build notes](../docs/eightyone-external-firmware.md).|
 |`a5200`|Source|GPLv2 text and GPLv2+ Atari800 headers. Supply the emulator tree. Exclude third-party 5200 firmware.|
 |`arduous`|Source|GPLv3 with GPLv3 simavr. Include the pinned simulator, not just the wrapper.|
 |`atari800`|Source|GPLv2+ in atari800/src. Supply the port and machine code sources. Do not add system ROMs.|
@@ -111,7 +111,7 @@ Absence from this list does not prove a binary contains no third-party data.
 |`prosystem`|Source|GPLv2+ core headers and zlib bupboop/License.txt. Preserve both grants. Exclude Atari firmware.|
 |`quasi88`|Restricted|BSD-3-Clause wrapper. The Makefile includes snddrv with non-commercial MAME terms in src/snddrv/license.txt. BSD alone is insufficient.|
 |`quicknes`|Source|GPLv2 LICENSE and LGPL 2.1+ nes_emu/Nes_Emu.cpp coexist. Supply the whole source and allow relinking. The metadata describes only part of the tree.|
-|`race`|Source|GPLv2 license.txt. Include the emulator sources and preserve original contributors' notices.|
+|`race`|Hold|GPL applies to the emulator code; the ELF also contains the post-boot `koyote.bin` RAM dump. Establish a separate grant or replace it. See [the exact binary evidence](../docs/TIER1-REDISTRIBUTION.md#embedded-data-found-in-the-laboratory-image).|
 |`reminiscence`|Hold|No clear grant found for Gregory Montoir's src/game.cpp in this archive. libmodplug COPYING covers the dependency. Obtain the engine grant separately.|
 |`retro8`|Source|GPLv3 LICENSE in the Recalbox snapshot. No Lexaloffle runtime or cartridge rights follow from it.|
 |`scummvm`|Source|GPLv2 plus COPYRIGHT, COPYING.BSD, COPYING.LGPL, COPYING.FREEFONT and COPYING.OFL as applicable. Include selected engines and font notices. Exclude game data.|
