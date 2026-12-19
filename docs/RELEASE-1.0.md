@@ -1,11 +1,76 @@
 # Flip 1.0 release gates: original Powkiddy V90
 
-Baseline reviewed: `1cc5899764ec95279ee02c817a7ccd4fd4958f3a`.
+Original audit baseline: `1cc5899764ec95279ee02c817a7ccd4fd4958f3a`.
 [Whole-tree Cloud audit, measured fixes and remaining gates](CLOUD-1.0-AUDIT.md). Flip is a single-user ARM926 system on a
 32 MiB handheld. A passing build or VM is necessary, not proof of playability.
 Keep one normal launcher and keep the independent recovery screen. Tag a
 release candidate only when the image and its corresponding sources are ready,
 then use one consolidated hardware session rather than a new dev per change.
+
+## 19 December 2026 — ready for hardware qualification
+
+**Hold stable.** Starting point `5c73b66`. Image code through `5ea2c78`,
+serial harness `df63ffa`. This is a private GB/GBC/GBA test profile. The
+two-core default and 70-core development bundle remain available. No retail game or proprietary BIOS is included. This profile preserves
+the kernel, clock policy and GB/GBC default core.
+
+- [Build the candidate](BUILD.md#compact-10-test-candidate). This run used
+  cached, checksum-verified inputs. After fixing the variable path in
+  Music's mpg123 diagnostics, the build resumed from the compiled kernel.
+  A second independent Music build matched the installed binary byte for byte.
+  Only Music differed in the 62-entry binary manifest between the two runs.
+  The three cores, stock frontend, game defaults, zImage and modules matched
+  dev.28. All 300 SYSTEM inodes had UID:GID 0:0.
+- Test the **same file** on a spare card. These hashes identify this run,
+  not every future build. Raw 137 MiB, XZ 8,870,564 bytes.
+
+```text
+13eaf15ab0268891eec03991247a3ce93481edac2a6674fd8980b045656ea25a  Flip-v90-candidate.img.xz
+2b61dab5ced9b0301afc179726e0ed77d795689948544eac967f895ba2e41161  Flip-v90-candidate.img
+522800960d9516dd3a2ca1c88f4b504ebef288e773d4fced2adbc3c1d2c57b25  Games-gpsp-inputs.tar.gz
+```
+
+### Automated evidence
+
+```sh
+./tests/host.sh
+python3 tests/test_rootfs_image.py dist/Flip-v90-candidate.img
+# Build the lab kernel once as described in BUILD.md
+python3 tests/v90-vm/compact.py dist/Flip-v90-candidate.img.xz .vm-squashfs /tmp/v1-cycles
+python3 tests/v90-vm/serial.py /tmp/v1-cycles/3.img .vm-squashfs
+```
+
+- Host and ARM926 user-mode checks passed. FAT32 2/16/64 GB fixtures and
+  legacy DATA preserved 5,243,007 bytes. Foreign layouts refused. Tested
+  launcher and power menu, ARM game return, SRAM and states, MTP interlock,
+  failure recovery, Terminal PTY as UID 1002, GMU and Pixel Reader draw/exit,
+  missing SDL, and MTP packet upload/download after responder restart.
+  Tested the player with ALSA null at 22.05/44.1/48 kHz including seek,
+  pause, EOF and corrupt input. None of these exercise the physical cable
+  or speaker.
+- QEMU 10.0.13, 32 MiB Versatile PB with lab kernel. Normal init left P3
+  blank and P4 absent before A, initialized both after confirmation, then
+  enabled 262140 KiB swap on subsequent boots. Explorer created DATA/1
+  on boot two. After clean shutdown and boot three its SHA-256 remained
+  `181210f8f9c779c26da1d9b2075bde0127302ee0e3fca38c9a83f5b1dd8e5d3b`.
+  The V90 panel module does not load on this board. A separate diagnostic
+  boot bypassed init on a disposable copy to test the serial probe against
+  BusyBox, first with swap missing, then active, including DATA checksum.
+- Both gpSP builds passed 16/32 MiB ROM-tail checks. The installed 4 MiB
+  core ran [synthetic motion](V90-VM.md#synthetic-motion-fixture) without
+  a core override or BIOS. 600 requested frames, 602 SDL presentations,
+  11,432 KiB peak RSS, 14,088 KiB minimum available, zero pages swapped
+  and no OOM. One synthetic VM run cannot qualify real motion or audio.
+
+### What remains on this exact card
+
+| Method | Required evidence |
+| --- | --- |
+| Human on original V90 | Observe a cold first boot, legible welcome before pressing A, progress, safe switch-off prompt and next Home. Test the D-pad, centre and shoulders, LCD brightness, screen-off Music with lid closed, headphones, speaker buzz and gaps, seek, track change, recovery and power switch. Repeat the Games route and save checks below. |
+| USB serial after Home | Follow [the probe commands](USB.md#repeatable-serial-checks-for-10). Capture idle, play, Music and post-exit samples. Check clock, RAM, swap deltas, errors and process cleanup. Confirm it still responds after three exits and a cable reconnect. A human must enable serial, operate the console and reconnect the cable. |
+| MTP client plus physical USB | Transfer 8 MiB both ways, check DATA only, Explorer exclusion, Games refresh and SHA-256 again after a cold boot. A host client can automate the transfers. Serial is unavailable during MTP. |
+| Instrumented hardware | Record frame-time tails and audio underruns with target tracing. Compare battery life at fixed brightness and volume with USB disconnected. A voltage snapshot cannot measure endurance. |
+| Maintainer | Review matching sources, notices, build/relink instructions and rights for all shipped components, including inherited boot files and SYSTEM. The Games archive covers only Games inputs. Document Flip's own licensing and supported scope before publication. |
 
 ## Must fix or verify before tagging
 

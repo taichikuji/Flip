@@ -482,3 +482,16 @@ GBA is playable in dev.27. PS1 remains experimental.
 - [x] Check `/proc/swaps`: `/dev/mmcblk0p3` active with 262,140 KiB of usable swap.
 - [x] Check `df -h`: `/dev/mmcblk0p4` mounted at `/run/flip-data` with 14.4 GiB total.
 - [ ] On this compact install, verify a file written to DATA survives another power cycle.
+
+## 1.0 candidate qualification — 2026-12-19
+
+- [x] Add an opt-in three-core compact build and manifest. Retain the two
+  existing profiles. Remove temporary build paths from Music diagnostics.
+- [x] Verify the compressed image through three normal VM boots, DATA
+  persistence, P3 activation and shutdown. Test the read-only serial probe
+  on a PTY and a disposable virtual UART card with and without active swap.
+- [x] Run host, ARM926 storage, Games, Music, MTP protocol, Terminal and IPK
+  regressions. Record the installed gpSP synthetic workload separately.
+- [ ] Complete [the physical and distribution gates](docs/RELEASE-1.0.md#what-remains-on-this-exact-card)
+  on the original V90 before calling this stable. Earlier device checks
+  belong to their original builds.
