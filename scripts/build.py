@@ -333,6 +333,8 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         shutil.copyfile(notice, notices / notice.name)
     run("bash", SCRIPTS / "build-music.sh", music_source.resolve(), alsa_headers.resolve(),
         zig.resolve(), root, work)
+    if os.fsencode(work) in (root / "bin/flip-music").read_bytes():
+        raise ValueError("Music contains its temporary build path")
     run("dpkg-deb", "-x", busybox, work / "deb")
     shutil.copyfile(work / "deb/usr/bin/busybox", root / "bin/busybox")
     shutil.copyfile(menu, root / "bin/flip-menu")

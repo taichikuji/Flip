@@ -11,7 +11,8 @@ mkdir "$work/mpg123-build"
 cd "$work/mpg123-build"
 export CC="$zig cc -target arm-linux-musleabi -mcpu=arm926ej_s"
 export AR="$zig ar" RANLIB="$zig ranlib"
-"$work/mpg123-1.34.0/configure" --build=x86_64-pc-linux-gnu --host=arm-linux-musleabi \
+# mpg123 includes __FILE__ in errors. Keep random host paths out of SYSTEM.
+../mpg123-1.34.0/configure --build=x86_64-pc-linux-gnu --host=arm-linux-musleabi \
     --with-cpu=generic_nofpu --with-audio=dummy --disable-shared --enable-static \
     --disable-network --disable-icy --disable-modules CFLAGS=-Os LDFLAGS=-static
 make -j"${JOBS:-4}" src/libmpg123/libmpg123.la
