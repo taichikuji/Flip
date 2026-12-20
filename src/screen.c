@@ -232,10 +232,8 @@ static void render_menu(unsigned selected, bool confirming, bool proceed, bool a
         row(28, 28, "Cancel", 276, !proceed);
         row(56, 28, labels[selected], 276, proceed);
     } else {
-        // Keep the list still until the selection crosses a visible edge.
         static unsigned first;
-        if (selected < first) first = selected;
-        if (selected >= first + FILE_ROWS) first = selected + 1 - FILE_ROWS;
+        first = list_first(first, selected, SETTING_COUNT, FILE_ROWS);
 
         char position[24];
         snprintf(position, sizeof position, "%u/%u", selected + 1, SETTING_COUNT);
@@ -268,7 +266,8 @@ static void render_theme(unsigned selected, unsigned saved, bool save_failed)
 {
     screen_set_theme(selected);
     frame("Theme");
-    const unsigned start = selected - selected % THEME_ROWS;
+    static unsigned start;
+    start = list_first(start, selected, theme_count, THEME_ROWS);
     for (unsigned i = start; i < start + THEME_ROWS && i < theme_count; ++i) {
         unsigned y = 28 + (i - start) * 28;
         row(y, 28, themes[i].label, 216, i == selected);
@@ -566,7 +565,8 @@ static void render_apps(const struct app_entry *apps, size_t count, size_t selec
         ui_hint(ui_hint(x, "A", "Add apps"), "Y", "Scan");
         return;
     }
-    size_t first = selected - selected % APP_ROWS;
+    static unsigned first;
+    first = list_first(first, selected, count, APP_ROWS);
     for (size_t i = first; i < first + APP_ROWS && i < count; ++i) {
         unsigned y = 28 + (i - first) * 28;
         row(y, 28, apps[i].title, 226, i == selected);

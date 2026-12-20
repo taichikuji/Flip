@@ -2,6 +2,16 @@
 #define FLIP_SCREEN_H
 #include <stdbool.h>
 #include <stddef.h>
+// Move only when the cursor crosses an edge. A rescan can shorten the list.
+static inline unsigned list_first(unsigned first, unsigned selected, unsigned count, unsigned rows)
+{
+    if (count <= rows) return 0;
+    if (first > count - rows) first = count - rows;
+    if (selected < first) return selected;
+    if (selected >= first + rows) return selected + 1 - rows;
+    return first;
+}
+
 enum { SETTING_THEME, SETTING_DISPLAY, SETTING_SOUND, SETTING_USB, SETTING_HELP, SETTING_AUTOSTART, SETTING_RESTART, SETTING_SHUTDOWN, SETTING_COUNT };
 bool screen_open(void);
 bool screen_console(bool graphics);

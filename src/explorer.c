@@ -25,7 +25,8 @@ struct location {
     int fd;
     char name[NAME_SIZE];
     off_t start, back[HISTORY];
-    unsigned page, selected;
+    unsigned char rows[HISTORY];
+    unsigned page, offset, selected;
 };
 static struct location path[MAX_DEPTH];
 static unsigned depth;
@@ -89,7 +90,7 @@ static void load_page(void)
     struct location *here = &path[depth];
     view.mode = BROWSE;
     view.folder = here->name;
-    view.previous = here->page > 0;
+    view.previous = here->page || here->offset;
     view.more = false;
     view.count = view.selected = 0;
     int fd = openat(here->fd, ".", DIRECTORY);
@@ -98,6 +99,9 @@ static void load_page(void)
     // sharing libc's directory buffer or truncating it to an ARM long.
     DIR *dir = lseek(fd, here->start, SEEK_SET) < 0 ? NULL : fdopendir(fd);
     if (!dir) { view.notice = problem(errno); close(fd); return; }
+    // Retain one cookie per page, even when scrolling one row at a time.
+    // Skip the prefix of this page and fill the window from the next one.
+    unsigned seen = 0;
     next = here->start;
     for (int i = 0; i < SCAN_LIMIT; ++i) {
         errno = 0;
@@ -115,32 +119,51 @@ static void load_page(void)
             (S_ISDIR(st.st_mode) || S_ISREG(st.st_mode)) &&
             !hidden_attribute(fd, name)) {
             if (view.count == FILE_ROWS) break;
-            struct file_row *row = &view.rows[view.count++];
-            strcpy(row->name, name);
-            row->folder = S_ISDIR(st.st_mode);
-            row->size = st.st_size;
+            if (seen++ >= here->offset) {
+                struct file_row *row = &view.rows[view.count++];
+                strcpy(row->name, name);
+                row->folder = S_ISDIR(st.st_mode);
+                row->size = st.st_size;
+            }
         }
-        next = entry->d_off;
+        if (seen <= FILE_ROWS) next = entry->d_off;
     }
     closedir(dir);
     if (view.count)
         view.selected = here->selected < view.count ? here->selected : view.count - 1;
 }
 
-static void page(bool forward)
+static void move_window(bool forward, bool single)
 {
     struct location *here = &path[depth];
-    if (forward && view.more) {
-        here->back[here->page % HISTORY] = here->start;
-        here->page++;
-        here->start = next;
-    } else if (!forward && here->page) {
-        unsigned index = --here->page % HISTORY;
-        here->start = here->back[index];
-        here->back[index] = 0;
-        if (!here->start) here->page = 0;
+    if (forward) {
+        if (!view.more) return;
+        unsigned span = here->offset + view.count;
+        if (single && view.count == FILE_ROWS && here->offset + 1 < FILE_ROWS) {
+            ++here->offset;
+            here->selected = FILE_ROWS - 1;
+        } else {
+            // The scan limit can end a page early among hidden entries.
+            unsigned slot = here->page++ % HISTORY;
+            here->back[slot] = here->start;
+            here->rows[slot] = span < FILE_ROWS ? span : FILE_ROWS;
+            here->start = next;
+            here->selected = span - here->rows[slot];
+            here->offset = 0;
+        }
+    } else if (here->offset && (single || !here->page)) {
+        here->offset = single ? here->offset - 1 : 0;
+        here->selected = 0;
+    } else if (here->page) {
+        unsigned slot = --here->page % HISTORY;
+        here->start = here->back[slot];
+        here->back[slot] = 0;
+        if (!here->start && here->page) here->page = 0; // History exhausted.
+        unsigned rows = here->rows[slot];
+        here->rows[slot] = 0;
+        here->offset = single && rows ? rows - 1 : 0;
+        here->selected = single ? 0 : FILE_ROWS - 1;
     } else return;
-    here->selected = forward ? 0 : FILE_ROWS - 1;
     load_page();
 }
 
@@ -257,13 +280,13 @@ static bool press(int key)
         load_page();
     } else if (key == KEY_LEFTSHIFT) begin_name(NEW_FILE);
     else if (key == KEY_SPACE) begin_name(NEW_FOLDER);
-    else if (key == KEY_LEFT || key == KEY_RIGHT) page(key == KEY_RIGHT);
+    else if (key == KEY_LEFT || key == KEY_RIGHT) move_window(key == KEY_RIGHT, false);
     else if (key == KEY_UP) {
         if (view.selected) --view.selected;
-        else page(false);
+        else move_window(false, true);
     } else if (key == KEY_DOWN) {
         if (view.selected + 1 < view.count) ++view.selected;
-        else page(true);
+        else move_window(true, true);
     } else if (view.count && key == KEY_ESC) begin_name(RENAME_FILE);
     else if (view.count && key == KEY_LEFTALT) {
         struct file_row *row = &view.rows[view.selected];

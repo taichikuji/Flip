@@ -95,7 +95,7 @@ or dots, or FAT-reserved characters. Names are limited to 255 bytes.
 Rename stays in the same folder and never replaces an existing entry.
 Explorer follows card order, shows six entries at a time and scans at most
 128 entries per page. A page of hidden entries can be empty. Press Right
-if NEXT appears. It remembers 64 page positions per folder, then falls
+if the right arrow appears. It remembers 64 page positions per folder, then falls
 back to the first page when going back. Depth is limited to 24 levels
 including DATA. Hidden and system entries and links are skipped.
 

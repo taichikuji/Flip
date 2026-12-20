@@ -9,7 +9,10 @@ A crash or cleanup failure leaves the previous game intact. Only the first launc
 invocation from `flip-home` receives `--boot`. Recovery still opens the built-in
 tools if the launcher is missing or fails.
 
-- **Up/Down** moves through Home. **A** opens the selected row and **B** returns.
+- **Up/Down** moves one row at a time. At the edge, the list scrolls
+  while labels keep their normal size. This works on Home, in game lists,
+  Apps, Settings, Theme, Explorer and the Music library.
+- On Home, **A** opens the selected row and **B** returns.
   Recently Played appears when available. Consoles with games appear above Apps
   and Settings. On an empty card, go straight to **Apps → Music**.
 - Press **X** on a console to change its defaults or on a game to change only

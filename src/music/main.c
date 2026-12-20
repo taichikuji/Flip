@@ -126,10 +126,11 @@ static void draw(size_t offset)
 {
     char titles[MUSIC_LIBRARY_ROWS][MUSIC_NAME];
     const char *lines[MUSIC_LIBRARY_ROWS] = {NULL};
-    unsigned first = selected / MUSIC_LIBRARY_ROWS * MUSIC_LIBRARY_ROWS;
     if (view == OPTIONS) {
         screen_music_options(option, shuffle);
     } else if (view == LIBRARY) {
+        static unsigned first;
+        first = list_first(first, selected, library.count, MUSIC_LIBRARY_ROWS);
         for (unsigned i = 0; i < MUSIC_LIBRARY_ROWS && first + i < library.count; ++i) {
             const char *name = library.tracks[first + i].name;
             // The library only contains .mp3 files. Clip by pixel width in the renderer.

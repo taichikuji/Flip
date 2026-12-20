@@ -44,6 +44,7 @@ struct games {
     unsigned ncores;
     struct rom *roms;
     unsigned nroms, index, option, choices[72], npacks;
+    unsigned home_first, list_first_row;
     unsigned recent[RECENT_LIMIT], nrecent; // indices into the existing catalog
     bool recent_view;
     int charge;
@@ -853,7 +854,8 @@ void games_show(struct games *g)
         if (g->recent_view) n = g->nrecent;
         else if (g->sys >= 0) n = range(g, g->sys, &first);
         if (g->index >= n) g->index = n ? n - 1 : 0;
-        unsigned start = g->index / FILE_ROWS * FILE_ROWS;
+        unsigned start = list_first(g->list_first_row, g->index, n, FILE_ROWS);
+        g->list_first_row = start;
         v.folder = g->recent_view ? "Recently Played" : g->sys < 0 ? "Consoles" : systems[g->sys].title;
         v.selected = g->index - start;
         v.previous = start != 0;
@@ -1114,7 +1116,8 @@ void games_home_show(struct games *g, unsigned index, int charge, bool charging,
     const char *titles[SYSTEM_COUNT + 3];
     unsigned count = home_titles(g, titles);
     if (index >= count) index = count - 1;
-    unsigned start = index / FILE_ROWS * FILE_ROWS;
+    unsigned start = g ? list_first(g->home_first, index, count, FILE_ROWS) : 0;
+    if (g) g->home_first = start;
     struct file_view v = {.games = true, .home = true,
         .selected = index - start, .charge = charge, .charging = charging,
         .console = home_console(g, index, count),
