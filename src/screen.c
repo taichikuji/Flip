@@ -226,22 +226,30 @@ static void row(unsigned y, unsigned height, const char *label, unsigned limit, 
 static void render_menu(unsigned selected, bool confirming, bool proceed, bool autostart)
 {
     static const char *const labels[] = {"Theme", "Brightness", "Sound", "USB Tools",
-                                         "Help", "Auto-start last played game", "Restart", "Shut down"};
+                                         "Help", "Auto-start", "Restart", "Shut down"};
     frame(confirming ? (selected == SETTING_SHUTDOWN ? "Shut down?" : "Restart?") : "Settings");
     if (confirming) {
         row(28, 28, "Cancel", 276, !proceed);
         row(56, 28, labels[selected], 276, proceed);
     } else {
-        for (unsigned i = 0; i < SETTING_COUNT; ++i) {
-            unsigned y = 28 + i * 23;
-            if (i != SETTING_AUTOSTART) {
-                row(y, 23, labels[i], 276, selected == i);
-                continue;
+        // Keep the list still until the selection crosses a visible edge.
+        static unsigned first;
+        if (selected < first) first = selected;
+        if (selected >= first + FILE_ROWS) first = selected + 1 - FILE_ROWS;
+
+        char position[24];
+        snprintf(position, sizeof position, "%u/%u", selected + 1, SETTING_COUNT);
+        ui_text(308 - ui_width(position, true), 2, position, 296, true, WHITE);
+        for (unsigned i = first; i < SETTING_COUNT && i < first + FILE_ROWS; ++i) {
+            unsigned y = 28 + (i - first) * 28;
+            bool toggle = i == SETTING_AUTOSTART;
+            row(y, 28, labels[i], toggle ? 228 : 276, selected == i);
+            if (toggle) {
+                const char *value = autostart ? "On" : "Off";
+                draw_ui_text(308 - ui_width(value, false), y + 10, value, 48, false, WHITE, true);
             }
-            if (selected == i) ui_pill(10, y, ui_width(labels[i], true) + 24, 21);
-            draw_ui_text(22, y + 10, labels[i], 236, true, selected == i ? INK : WHITE, true);
-            draw_ui_text(270, y + 10, autostart ? "On" : "Off", 44, true, WHITE, true);
         }
+        if (selected == SETTING_AUTOSTART) note("Open the last game on power-up");
     }
     ui_hint(back_hint(), "A", confirming ? "Select" : selected == SETTING_AUTOSTART ? "Toggle" : "Open");
 }

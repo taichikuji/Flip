@@ -40,7 +40,7 @@ the screen off and back on; it doesn't shut down Flip.
 
 ### Start with your last game
 
-In **Settings → Auto-start last played game**, press **A** to switch between
+Scroll down in **Settings** to **Auto-start** and press **A** to switch between
 **Off** (default) and **On**. After you open a game and exit normally, Flip remembers
 it and tries it once at power-on. Music, Explorer, Terminal and other apps leave
 the choice alone. The game starts normally with its usual core and BIOS.
