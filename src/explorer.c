@@ -30,7 +30,9 @@ struct location {
 };
 static struct location path[MAX_DEPTH];
 static unsigned depth;
-static off_t next;
+// Page boundary and end of the visible window can differ while scrolling.
+static off_t next, window_end;
+static unsigned scanned, page_entries;
 static struct file_view view;
 
 static const char keys[2][KEY_ROWS][KEY_COLS + 1] = {
@@ -85,7 +87,7 @@ static bool valid(const char *name)
     return true;
 }
 
-static void load_page(void)
+static void read_window(bool advance)
 {
     struct location *here = &path[depth];
     view.mode = BROWSE;
@@ -97,13 +99,27 @@ static void load_page(void)
     if (fd < 0) { view.notice = problem(errno); return; }
     // d_off is an opaque 64-bit cookie. Reopen before seeking to avoid
     // sharing libc's directory buffer or truncating it to an ARM long.
-    DIR *dir = lseek(fd, here->start, SEEK_SET) < 0 ? NULL : fdopendir(fd);
+    // A scan capped before lookahead may have no next visible entry.
+    if (scanned == SCAN_LIMIT) advance = false;
+    off_t start = advance ? window_end : here->start;
+    DIR *dir = lseek(fd, start, SEEK_SET) < 0 ? NULL : fdopendir(fd);
     if (!dir) { view.notice = problem(errno); close(fd); return; }
-    // Retain one cookie per page, even when scrolling one row at a time.
-    // Skip the prefix of this page and fill the window from the next one.
-    unsigned seen = 0;
-    next = here->start;
-    for (int i = 0; i < SCAN_LIMIT; ++i) {
+    // Down at the bottom retains five rows. Avoid repeating FAT attribute
+    // queries for those files and for the prefix above the viewport.
+    if (advance) {
+        view.count = FILE_ROWS - 1;
+        memmove(view.rows, view.rows + 1, view.count * sizeof view.rows[0]);
+    }
+    unsigned seen = advance ? here->offset + view.count : 0;
+    if (!advance) {
+        next = start;
+        scanned = page_entries = 0;
+    } else if (!here->offset) {
+        // The retained rows now belong to the next page.
+        scanned -= page_entries;
+    }
+    window_end = start;
+    while (scanned < SCAN_LIMIT) {
         errno = 0;
         struct dirent *entry = readdir(dir);
         if (!entry) {
@@ -126,11 +142,21 @@ static void load_page(void)
                 row->size = st.st_size;
             }
         }
-        if (seen <= FILE_ROWS) next = entry->d_off;
+        window_end = entry->d_off;
+        ++scanned;
+        if (seen <= FILE_ROWS) {
+            next = window_end;
+            page_entries = scanned;
+        }
     }
     closedir(dir);
     if (view.count)
         view.selected = here->selected < view.count ? here->selected : view.count - 1;
+}
+
+static void load_page(void)
+{
+    read_window(false);
 }
 
 static void move_window(bool forward, bool single)
@@ -164,7 +190,7 @@ static void move_window(bool forward, bool single)
         here->offset = single && rows ? rows - 1 : 0;
         here->selected = single ? 0 : FILE_ROWS - 1;
     } else return;
-    load_page();
+    read_window(forward && single && view.count == FILE_ROWS);
 }
 
 static void begin_name(enum file_mode mode)
