@@ -19,6 +19,43 @@ results.
 The [full dev30 inventory](release-audit/dev30-full/README.md) records the
 70-core artifact separately from the compact tests below.
 
+## Boot checkpoints on ARM926 QEMU
+
+Compared the dev30 boot scripts (unchanged at `08f0d99`) with RAM logging.
+Both used the same main launcher, prepared dev30 card copies in host RAM,
+writethrough virtual SD and 32 MiB VersatilePB VM. Times are independent
+medians in ms, six boots per version, alternating versions with three boots
+per destination. The checkpoint row is already included in the common stages.
+
+| Interval | dev30 scripts | RAM log |
+| --- | ---: | ---: |
+| flip-init after mounting proc → flip-swap | 625 | 165 |
+| flip-swap → flip-data | 240 | 85 |
+| flip-data → audio setup | 420 | 125 |
+| Audio setup → flip-home | 65 | 60 |
+| Common total to flip-home | 1355 | 440 |
+| Six checkpoint calls combined | 1010 | 85 |
+| flip-home → launcher frame | 137 | 135 |
+| flip-home → game video | 4979 | 5180 |
+| Init mark → launcher frame | 1497 | 608 |
+| Init mark → game video | 6416 | 5600 |
+
+Test copies sent guest uptime (10 ms resolution, no suspend) and monotonic
+frame timestamps to the virtual UART. The launcher mark followed its first
+framebuffer copy. Direct boot used gpSP with a synthetic GBA ROM and marked
+the first successful nonuniform SDL flip on dummy video. No launcher frame
+preceded it. The game stage itself showed no speedup.
+
+For timing only, both arms treated the missing V90 panel module as loaded
+and used dummy sound nodes. Mixer initialization failed on both. Without
+those substitutions the VM saved the panel error on BOOT as expected.
+On a successful path BOOT remained byte-identical. The compact card test
+also verified confirmation, active swap and a DATA file across shutdowns.
+
+On the V90, film logo disappearance to first visible frame for both paths
+on the same prepared card with the same ROM. Compare several cold boots per
+build. VM timings exclude the bootloader, kernel and physical display.
+
 ## 19 December 2026 — compact test profile
 
 Starting point `5c73b66`. Image code through `5ea2c78`,

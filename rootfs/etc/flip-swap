@@ -13,6 +13,9 @@ if [ -n "$geometry" ] && [ -b "$disk" ] &&
    /bin/busybox swapon "$disk"; then
     /etc/flip-checkpoint "SWAP: enabled on mmcblk0p3 (256 MiB)"
 else
-    /etc/flip-checkpoint "SWAP: not enabled; missing, invalid or unavailable"
+    # P3 is deliberately blank until the user confirms a compact installation.
+    action=save
+    [ "$(/bin/flip-storage probe 2>/dev/null)" != compact ] || action=
+    /etc/flip-checkpoint "SWAP: not enabled; missing, invalid or unavailable" "$action"
 fi
 exit 0

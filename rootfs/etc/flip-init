@@ -28,5 +28,7 @@ if [ -c /dev/tty1 ]; then
     stty -F /dev/tty1 -echo 2>/dev/null || true
 fi
 /etc/flip-checkpoint init
-/etc/flip-checkpoint "panel modprobe exit=$panel_status"
+action=
+[ "$panel_status" -eq 0 ] || action=save
+/etc/flip-checkpoint "panel modprobe exit=$panel_status" "$action"
 /etc/flip-checkpoint "display setup complete; USB off"

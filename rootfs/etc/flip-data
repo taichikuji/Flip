@@ -12,7 +12,7 @@ if [ "${1:-}" = stop ]; then
 fi
 
 report() {
-    /etc/flip-checkpoint "FLIPDATA: $*" || true
+    /etc/flip-checkpoint "FLIPDATA: $1" "${2:-}" || true
 }
 
 show_setup() {
@@ -36,7 +36,7 @@ cycle_power() {
         ready) note="SD card ready." ;;
         continue) note="Flip will finish setting up the card on the next boot." ;;
         retry)
-            report "setup failed; awaiting power cycle"
+            report "setup failed; awaiting power cycle" save
             note="Setup did not finish. Flip will retry on the next boot."
             ;;
     esac
@@ -47,11 +47,11 @@ cycle_power() {
 IFS= read -r cmdline < /proc/cmdline
 case " $cmdline " in
     *" root=/dev/mmcblk0p2 "*) ;;
-    *) report "unexpected root device; skipped"; exit 0 ;;
+    *) report "unexpected root device; skipped" save; exit 0 ;;
 esac
 report "probe start"
 plan=$(/bin/flip-storage probe) || {
-    report "DATA setup refused: nonblank header, unexpected layout, or less than 64 MiB free"
+    report "DATA setup refused: nonblank header, unexpected layout, or less than 64 MiB free" save
     : > /run/flip-data.refused
     exit 0
 }
@@ -75,7 +75,7 @@ if [ "$1" = new ] || [ "$1" = compact ]; then
         # A failed display or keypad must never count as the final A press.
         [ "$status" -eq 0 ] || cycle_power retry
         /etc/flip-checkpoint welcome-done >/dev/null 2>&1 ||
-            report "could not save welcome marker"
+            report "could not save welcome marker" save
     fi
     show_setup prepare "Preparing the SD card. Keep the V90 switched on."
     if [ "$1" = compact ]; then
@@ -112,7 +112,7 @@ if ! { [ "$#" -eq 3 ] && [ -b "$disk" ] &&
         report "live P4 geometry unconfirmed; finishing after a manual power cycle"
         cycle_power continue
     fi
-    report "kernel partition map mismatch; skipped"
+    report "kernel partition map mismatch; skipped" save
     exit 1
 fi
 
@@ -130,16 +130,19 @@ if [ "$1" = blank ]; then
     sync || { report "format sync failed"; cycle_power retry; }
 fi
 
+# During setup cycle_power writes one report after flushing the card.
+action=
+[ "$1" != ready ] || action=save
 case "$(/bin/flip-storage probe)" in
     formatted\ *|ready\ *) ;;
-    *) report "could not verify volume; left untouched"
+    *) report "could not verify volume; left untouched" "$action"
        [ "$1" = ready ] || cycle_power retry
        exit 1 ;;
 esac
 mkdir -p "$target"
 # The DATA group can write settings and saves. Scripts remain UID 1000.
 mount -t vfat -o rw,nosuid,nodev,noexec,gid=1001,dmask=0002,fmask=0113 "$disk" "$target" || {
-    report "mount failed; existing data left untouched"
+    report "mount failed; existing data left untouched" "$action"
     [ "$1" = ready ] || cycle_power retry
     exit 1
 }
@@ -178,7 +181,7 @@ else
     # The next boot can mount directly without formatting or syncing the disk.
     [ -d "$target/Music" ] && [ -d "$target/ROMs" ] && [ -d "$target/BIOS" ] && [ -d "$target/Apps" ] ||
         mkdir -p "$target/Music" "$target/ROMs" "$target/BIOS" "$target/Apps" ||
-        report "could not repair default folders; existing files left untouched"
+        report "could not repair default folders; existing files left untouched" save
 fi
 
 if "$cycle_after_setup"; then

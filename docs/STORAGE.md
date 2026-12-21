@@ -20,7 +20,7 @@ unmounts DATA and syncs before showing **Safe to switch off now**. The next
 boot can mount DATA and go straight to Home. If the running kernel cannot
 confirm the new partition, Flip asks for the power cycle earlier and finishes
 formatting on the next boot. Normal boots skip both the tutorial and setup
-screens. USB and storage diagnostics stay in FLIPBOOT.TXT.
+screens. Routine diagnostics stay in RAM. See [failure reports](DIAGNOSTICS.md#first-boot-checkpoints).
 
 1. Shut down from Flip, then wait five seconds before moving the physical
    switch to OFF and removing the card.

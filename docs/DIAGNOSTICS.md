@@ -2,11 +2,13 @@
 
 ## First-boot checkpoints
 
-Read `FLIPBOOT.TXT` and `FLIPDMESG.TXT` on **BOOT** (older cards: **FLIPBOOT**) before booting again.
-The next boot starts a fresh log. Setup failures that reach the safe power-cycle
-screen also save `FLIPFAIL.TXT` and `FLIPFAIL-DMESG.TXT`, which survive a
-successful retry. Each checkpoint uses a synchronous FAT mount. A missing line
-can also mean the log write failed.
+Read the current boot log in RAM at `/run/flip-boot.log` and use `dmesg` for
+kernel messages. Panel, swap, storage or USB errors can save a snapshot to
+`FLIPBOOT.TXT` and `FLIPDMESG.TXT` on **BOOT** (older cards use **FLIPBOOT**).
+A successful boot leaves these files alone, so they may describe an older boot.
+A hang before error handling or an unwritable BOOT can leave no report.
+Setup failures that reach the retry screen also save `FLIPFAIL.TXT` and
+`FLIPFAIL-DMESG.TXT`. The welcome marker remains persistent.
 
 | Last DATA checkpoint (log prefix `FLIPDATA:`) | What completed |
 | --- | --- |

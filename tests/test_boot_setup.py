@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as temp:
 case "$1" in
   welcome-seen) test -f .flip-welcomed ;;
   welcome-done) : > .flip-welcomed; echo marker >> actions ;;
-  *) echo "$1" >> log-lines ;;
+  *) echo "$1" >> log-lines; if [ "$2" = save ]; then echo "$1" >> reports; fi ;;
 esac
 """),
         "/bin/flip-storage": executable("storage", '''
@@ -78,6 +78,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     def run(mode, *, online=True, render=True, fail_format=False, valid_geometry=True, fail_unmount=False, fail_initialize=False):
         (root / "actions").write_text("")
         (root / "log-lines").write_text("")
+        (root / "reports").write_text("")
         (root / "formatted").unlink(missing_ok=True)
         (root / "staged").unlink(missing_ok=True)
         (root / "mounted").unlink(missing_ok=True)
@@ -130,7 +131,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     result, events = run("new", fail_format=True)
     assert result.returncode == 99
     assert events[-4:] == ["screen finalize", "mkfs", "screen retry", "waiting-for-switch"], events
-    assert "FLIPDATA: setup failed; awaiting power cycle" in (root / "log-lines").read_text()
+    assert (root / "reports").read_text().splitlines() == ["FLIPDATA: setup failed; awaiting power cycle"]
     print("PASS: format failure asks for a retry without finalizing or opening Home")
 
     result, events = run("new", fail_unmount=True)
@@ -147,6 +148,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
         result, events = run(mode)
         assert result.returncode == 0 and events == expected, (mode, events, result.stderr)
         assert (root / "refused").exists() == (mode == "invalid")
+        assert bool((root / "reports").read_text()) == (mode == "invalid")
         if mode == "ready":
             assert (root / "log-lines").read_text().splitlines() == [
                 "FLIPDATA: probe start", "FLIPDATA: probe ready"]
@@ -220,26 +222,44 @@ menu() { echo "menu $*"; }
     assert result.stdout.splitlines() == ["load flip-cpu-clock", "load st7789sfb lowcurrent=1", "vt 1"], result.stdout
     print("PASS: tty1 stays in text mode through panel registration")
 
-    # The next boot can replace the normal logs without erasing setup failure evidence.
+    # A successful boot must never touch BOOT, even after an earlier failure.
     trace = (ROOT / "rootfs/etc/flip-checkpoint").read_text()
     for old, new in (("/run/flip-boot", "boot"), ("/run/flip-checkpoint.lock", "lock"),
                      ("/run/flip-usb.log", "usb.log"), ("/proc/cmdline", "cmdline")):
         trace = trace.replace(old, new)
     shell = """
-mount() { :; }
-umount() { :; }
-sync() { :; }
+mount() { echo mount >> io; }
+umount() { echo umount >> io; }
+sync() { echo sync >> io; }
 busybox() { "$@"; }
-dmesg() { printf '%s\\n' "$1" "$BOOT_DMESG"; }
+dmesg() { echo dmesg >> io; printf '%s\\n' "$1" "$BOOT_DMESG"; }
 """ + trace
-    for message, kernel_log in (("init", "first boot"), ("FLIPDATA: format failed", "first boot"),
-                                ("FLIPDATA: setup failed; awaiting power cycle", "first boot"),
-                                ("init", "second boot")):
-        subprocess.run(["sh", "-c", shell, "flip-checkpoint", message], cwd=root,
-                       env={"BOOT_DMESG": kernel_log}, check=True, capture_output=True)
+    def checkpoint(*args):
+        subprocess.run(["sh", "-c", shell, "flip-checkpoint", *args], cwd=root,
+                       env={"BOOT_DMESG": "first boot"}, check=True, capture_output=True)
+
     boot = root / "boot"
-    assert "FLIPDATA: format failed" not in (boot / "FLIPBOOT.TXT").read_text()
-    assert "FLIPDATA: format failed" in (boot / "FLIPFAIL.TXT").read_text()
+    io = root / "io"
+    for message in ("init", "panel modprobe exit=0", "display setup complete; USB off",
+                    "SWAP: enabled on mmcblk0p3 (256 MiB)", "FLIPDATA: probe start", "FLIPDATA: probe ready"):
+        checkpoint(message)
+    assert not io.exists() and not boot.exists()
+    assert "probe ready" in (root / "boot.log").read_text()
+    checkpoint("FLIPDATA: format failed")
+    checkpoint("FLIPDATA: setup failed; awaiting power cycle", "save")
+    assert io.read_text().splitlines() == ["mount", "dmesg", "sync", "umount"]
+    checkpoint("init")
+    checkpoint("FLIPDATA: probe ready")
+    assert "format failed" not in (root / "boot.log").read_text()
+    for prefix in ("FLIPBOOT", "FLIPFAIL"):
+        assert "FLIPDATA: format failed" in (boot / f"{prefix}.TXT").read_text()
     assert "first boot" in (boot / "FLIPFAIL-DMESG.TXT").read_text()
-    assert "second boot" in (boot / "FLIPDMESG.TXT").read_text()
-    print("PASS: setup failure logs survive a successful retry")
+    assert "first boot" in (boot / "FLIPDMESG.TXT").read_text()
+    assert io.read_text().splitlines().count("mount") == 1
+    checkpoint("welcome-done")
+    checkpoint("welcome-seen")
+    (root / "usb.log").write_text("USB snapshot")
+    checkpoint("USB log result=0", "usb")
+    assert (boot / "FLIPUSB.TXT").read_text() == "USB snapshot"
+    assert "format failed" in (boot / "FLIPBOOT.TXT").read_text()
+    print("PASS: RAM checkpoints, persistent failures, welcome marker and explicit USB export")

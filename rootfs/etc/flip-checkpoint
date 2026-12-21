@@ -1,5 +1,19 @@
 #!/bin/sh
-# Temporary bring-up logging. Only touch the FAT partition on the boot card.
+# /run is tmpfs. Only failures, explicit exports and the welcome marker need BOOT.
+umask 077
+log=/run/flip-boot.log
+case "$1" in
+    welcome-seen|welcome-done) ;;
+    init)
+        printf 'Flip: reached userspace\n' > "$log"
+        cat /proc/cmdline >> "$log"
+        exit $?
+        ;;
+    *)
+        printf '%s\n' "$1" >> "$log"
+        case "${2:-}" in save|usb) ;; *) exit 0 ;; esac
+        ;;
+esac
 boot=/run/flip-boot
 lock=/run/flip-checkpoint.lock
 tries=0
@@ -19,19 +33,15 @@ case "$1" in
     welcome-seen) [ -f "$boot/.flip-welcomed" ]; exit $? ;;
     welcome-done) : > "$boot/.flip-welcomed" || exit 1; sync; exit $? ;;
 esac
-if [ "$1" = init ]; then
-    printf 'Flip: reached userspace\n' > "$boot/FLIPBOOT.TXT"
-    cat /proc/cmdline >> "$boot/FLIPBOOT.TXT"
-else
-    printf '%s\n' "$1" >> "$boot/FLIPBOOT.TXT"
+if [ -f /run/flip-usb.log ]; then
+    cat /run/flip-usb.log > "$boot/FLIPUSB.TXT"
 fi
+if [ "$2" = usb ]; then sync; exit $?; fi
+cat "$log" > "$boot/FLIPBOOT.TXT"
 dmesg > "$boot/FLIPDMESG.TXT"
 # Keep the failed attempt even if the next boot finishes setup.
 if [ "$1" = "FLIPDATA: setup failed; awaiting power cycle" ]; then
     busybox cp "$boot/FLIPBOOT.TXT" "$boot/FLIPFAIL.TXT"
     busybox cp "$boot/FLIPDMESG.TXT" "$boot/FLIPFAIL-DMESG.TXT"
-fi
-if [ -f /run/flip-usb.log ]; then
-    cat /run/flip-usb.log > "$boot/FLIPUSB.TXT"
 fi
 sync

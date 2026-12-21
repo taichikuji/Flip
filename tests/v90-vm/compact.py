@@ -21,7 +21,6 @@ def read_at(offset, size):
 
 
 def fat(offset, path):
-    # During boot the checkpoint file may not exist yet. Only read the card.
     result = sp.run(["mtype", "-i", f"{card}@@{offset}", "::" + path],
                     stdout=sp.PIPE, stderr=sp.DEVNULL)
     return result.stdout if not result.returncode else b""
@@ -56,8 +55,23 @@ def keys(*names):
         time.sleep(0.55)
 
 
+def welcome_visible():
+    # The first progress dot and the handheld body share the accent color.
+    snap("welcome")
+    image = (out / "welcome.ppm").read_bytes()
+    header = b"P6\n320 240\n255\n"
+    if not image.startswith(header):
+        return False
+
+    def pixel(x, y):
+        pos = len(header) + 3 * (320 * y + x)
+        return image[pos:pos + 3]
+
+    return pixel(265, 12) == pixel(222, 130) != pixel(277, 12) and pixel(222, 130) != pixel(0, 0)
+
+
 def setup():
-    wait(lambda: b"welcome frame 1 written" in fat(1 << 20, "FLIPBOOT.TXT"), "welcome")
+    wait(welcome_visible, "welcome")
     time.sleep(1)
     keys("alt", "alt", "alt")
     time.sleep(2)
@@ -67,7 +81,7 @@ def setup():
     assert b"Adding " not in serial.read_bytes()
     print("Before final A, P3 header blank and P4 absent", flush=True)
     keys("alt")
-    wait(lambda: b"FLIPDATA: ready" in fat(1 << 20, "FLIPBOOT.TXT"), "setup")
+    wait(lambda: read_at(498, 1) == b"\x0c", "final DATA partition")
     time.sleep(4)
     snap("ready")
     assert read_at(440, 4) == b"FLPA" and read_at(498, 1) == b"\x0c"
@@ -76,8 +90,7 @@ def setup():
 
 
 def normal_boot(n):
-    wait(lambda: b"Adding 262140k swap on /dev/mmcblk0p3" in serial.read_bytes()
-         and b"FLIPDATA: probe ready" in fat(1 << 20, "FLIPBOOT.TXT"), "P3 or DATA")
+    wait(lambda: b"Adding 262140k swap on /dev/mmcblk0p3" in serial.read_bytes(), "P3")
     time.sleep(5)
     snap(f"home{n}")
     if n == 2:
@@ -125,11 +138,10 @@ for n in (1, 2, 3):
                     send("quit")
                 except (EOFError, BrokenPipeError):
                     pass
-    log = fat(1 << 20, "FLIPBOOT.TXT")
-    (out / f"{n}.boot").write_bytes(log)
-    assert b"SWAP: enabled on mmcblk0p3" in log
+    assert b"Adding 262140k swap on /dev/mmcblk0p3" in serial.read_bytes()
+    sp.run(["mdir", "-i", f"{card}@@{1 << 20}", "::/.flip-welcomed"], check=True,
+           stdout=sp.DEVNULL)
     if n > 1:
-        assert b"welcome enter" not in log and b"FLIPDATA: probe ready" in log
         content = fat(data, "1")
         assert content == b"123\n"
         print(f"Boot {n}, DATA/1", hashlib.sha256(content).hexdigest(), flush=True)
