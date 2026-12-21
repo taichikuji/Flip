@@ -105,7 +105,8 @@ with tempfile.TemporaryDirectory() as temp:
     header = b"P6\n320 240\n255\n"
     ink, focus = bytes(3), bytes.fromhex("f5f7f3")
     for mode, highlighted, rows, step in (
-        ("settings", 0, 7, 26), ("restart", 5, 7, 26), ("shutdown", 6, 7, 26),
+        ("settings", 0, 6, 28), ("autostart", 5, 6, 28),
+        ("restart", 5, 6, 28), ("shutdown", 5, 6, 28),
         ("confirm", 1, 2, 28), ("usb", 0, 4, 28), ("music-library", 0, 5, 28),
         ("music-options", 1, 2, 28), ("explorer", 1, 3, 26), ("apps-list", 0, 2, 28),
     ):
@@ -123,6 +124,13 @@ with tempfile.TemporaryDirectory() as temp:
             assert pixel(12, y) == (focus if row == highlighted else ink), mode
             assert pixel(310, y) == ink  # no full-width boxes
         assert pixel(13, 225) == focus  # common B badge
+        # At the bottom of Settings the focus stays put while the list moves.
+        if mode in ("autostart", "restart", "shutdown"):
+            top = len(header) + 25 * 320 * 3
+            stride = step * 320 * 3
+            if mode != "autostart":
+                assert data[top:top + 4 * stride] == previous_rows, mode
+            previous_rows = data[top + stride:top + 5 * stride]
         if mode == "music-library":
             for y in (174, 195):
                 assert any(pixel(x, yy) == focus for x in range(12, 300) for yy in range(y, y+17))
