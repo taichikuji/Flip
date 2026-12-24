@@ -1,4 +1,4 @@
-"""Load every source-built bundle core under the real ARM926 target libc."""
+"""Load every selected bundle core under the real ARM926 target libc."""
 from pathlib import Path
 import subprocess
 import sys
@@ -6,7 +6,7 @@ import tempfile
 
 root = Path(sys.argv[1]).resolve()
 kit = Path(__file__).resolve().parents[1]
-cores = (kit / 'scripts/source-built-cores.txt').read_text().split()
+cores = (kit / 'scripts/bundle-cores.txt').read_text().split()
 with tempfile.TemporaryDirectory() as work:
     source = Path(work) / 'load.c'
     exe = Path(work) / 'load'

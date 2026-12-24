@@ -80,11 +80,13 @@ files under `dist/`. Use an empty destination or pass a new `.img` filename.
 The bundle fixes the compact 128 MiB SYSTEM layout and the normal panel
 configuration. It builds the kernel, Flip programs, BOOT and SYSTEM from
 the checkout and pinned inputs. The explicit [bundle selection](../scripts/bundle-cores.txt)
-contains 67 cores: 58 unchanged Beta 2 cores, three dev.28 variants and
-six rebuilt from their pinned sources. 2048 uses the existing MIT-licensed
+contains 67 cores: 51 unchanged Beta 2 cores, three dev.28 variants and
+thirteen rebuilt from their pinned sources. 2048 uses the existing MIT-licensed
 TIC-80 font. EightyOne, Cap32, RACE, Theodore and vecx keep their emulators
 and original firmware-dependent behavior, but require user-provided firmware
 instead of including it in the core. See [external firmware](external-core-firmware.md).
+Seven additional cores are rebuilt to preserve functionality and handle missing
+or malformed inputs safely. See [core validation](CORE-VALIDATION.md).
 Only blueMSX, xrick and REminiscence are not selected in the new bundle.
 The independent standard two-core/three-core test profiles and old releases
 are unchanged; the 70-core parity mode is a local comparison only.
@@ -92,7 +94,7 @@ are unchanged; the 70-core parity mode is a local comparison only.
 The builder downloads the [dev.28 archive](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.28),
 checks its SHA-256 and extracts only gpSP, PicoDrive, Snes9x 2002 and the
 accompanying notices. Those binaries differ from stock. Each imported core
-is checked before packaging; the six rebuilt cores are built locally from the pinned sources.
+is checked before packaging; the thirteen rebuilt cores are built locally from the pinned sources.
 The new bundle is a test candidate, not an already validated V90 image.
 
 ## Build and stage matching source inputs for a release candidate
@@ -187,14 +189,15 @@ UID 1002. It substitutes QEMU at exec, SDL dummy drivers and a synthetic
 Menu key. It checks both frames, clean exit and a missing SDL diagnostic.
 Device grants, VT restoration and sound on the speaker need a V90.
 
-## Source-built bundle core ARM load check
+## Bundle core ARM load and content checks
 
 After extracting a bundle SYSTEM, use the Zig toolchain from its build and
-static `qemu-arm` to test the six rebuilt cores against the actual target
+static `qemu-arm` to test the thirteen rebuilt cores against the actual target
 libc. This catches unresolved symbols that a successful host build misses.
 
 ```sh
 python3 tests/test_bundle_arm_load.py root
+python3 tests/test_core_rejections.py root /path/to/libretro/headers
 ```
 
 ## Terminal, Explorer and transfer checks

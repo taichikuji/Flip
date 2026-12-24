@@ -48,6 +48,8 @@ def references(path, cores):
             location += ';core-inputs/gitlinks/' + key
         location += ';core-inputs/notices/' + key
         if key in source_built_cores():
+            if (KIT / f'scripts/patches/{key}-repair.patch').is_file():
+                return location, f'scripts/prepare-core-repair.sh; scripts/build-core-repair.sh ({key})'
             return location, f'scripts/prepare-{key}.sh; scripts/build-{key}.sh'
         if key == 'gpsp':
             return location, 'scripts/build-games-from-source.sh (4 MiB variant)'

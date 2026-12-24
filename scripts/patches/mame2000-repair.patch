@@ -1,0 +1,106 @@
+--- a/src/libretro/libretro.c
++++ b/src/libretro/libretro.c
+@@ -56,9 +56,9 @@
+ unsigned frameskip_counter               = 0;
+ unsigned frameskip_interval              = 0;
+ 
+-int retro_audio_buff_active              = false;
+-unsigned retro_audio_buff_occupancy      = 0;
+-int retro_audio_buff_underrun            = false;
++int retro_audio_buff_active __attribute__((visibility("hidden")))              = false;
++unsigned retro_audio_buff_occupancy __attribute__((visibility("hidden")))      = 0;
++int retro_audio_buff_underrun __attribute__((visibility("hidden")))            = false;
+ 
+ unsigned retro_audio_latency             = 0;
+ int update_audio_latency                 = false;
+@@ -515,6 +515,8 @@
+ void run_thread_proc(void)
+ {
+    run_game(game_index);
++   /* run_game can fail before the first frame when ROM chips are missing. */
++   libco_quit = 1;
+    hook_audio_done();
+    hook_video_done();
+ }
+@@ -680,8 +682,13 @@
+ {
+    int i, j;
+ #ifdef WANT_LIBCO
+-   if(libco_quit==0)co_switch(core_thread);
+-   else  printf("running dead emulator");
++   if (!libco_quit)
++      co_switch(core_thread);
++   if (libco_quit)
++   {
++      environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
++      return;
++   }
+ #else
+    lock_mame();
+ 
+@@ -1040,9 +1047,18 @@
+    mame_sleep = 1;
+ 
+ #ifdef WANT_LIBCO
++   libco_quit = 0;
+    main_thread = co_active();
+    core_thread = co_create(0x10000, run_thread_proc);
++   if (!core_thread)
++      return false;
+    co_switch(core_thread);
++   if (libco_quit)
++   {
++      co_delete(core_thread);
++      core_thread = NULL;
++      return false;
++   }
+ #else
+    run_thread = sthread_create(run_thread_proc, NULL);
+ #endif
+@@ -1060,7 +1076,8 @@
+    co_switch(core_thread);
+ }
+ else printf("esc pressed quit!\n");
+-   co_delete(core_thread);
++   if (core_thread) co_delete(core_thread);
++   core_thread = NULL;
+ #else
+    slock_lock(libretro_mutex);
+    // make sure we escape the copyright warning and game warning loops
+--- a/src/libretro/video.c
++++ b/src/libretro/video.c
+@@ -14,9 +14,9 @@
+ extern unsigned frameskip_counter;
+ extern unsigned frameskip_interval;
+ 
+-extern int retro_audio_buff_active;
+-extern unsigned retro_audio_buff_occupancy;
+-extern int retro_audio_buff_underrun;
++extern int retro_audio_buff_active __attribute__((visibility("hidden")));
++extern unsigned retro_audio_buff_occupancy __attribute__((visibility("hidden")));
++extern int retro_audio_buff_underrun __attribute__((visibility("hidden")));
+ extern int should_skip_frame;
+ 
+ int iOS_exitPause = 0;
+--- a/src/vidhrdw/btime.c
++++ b/src/vidhrdw/btime.c
+@@ -527,7 +527,7 @@
+         }
+     }
+ 
+-    for (i = 0; i < sizeof(char_dirty); i++)
++    for (i = 0; i < sizeof(char_dirty) / sizeof(char_dirty[0]); i++)
+     {
+         if (char_dirty[i] == 2)  char_dirty[i] = 0;
+     }
+--- a/src/vidhrdw/cheekyms.c
++++ b/src/vidhrdw/cheekyms.c
+@@ -132,7 +132,7 @@
+ 
+ 	/* Draw the sprites first, because they're supposed to appear below
+ 	   the characters */
+-	for (offs = 0; offs < sizeof(sprites); offs += 4)
++	for (offs = 0; offs < sizeof(sprites) / sizeof(sprites[0]); offs += 4)
+ 	{
+ 		int v1, sx, sy, col, code;
+ 

@@ -13,7 +13,7 @@ selected = build.selected_cores(True, bundle=True)
 keys = {r[0] for r in selected}
 excluded = {'bluemsx', 'xrick', 'reminiscence'}
 rebuilt_keys = set(build.source_built_cores())
-assert rebuilt_keys == {'2048', '81', 'cap32', 'race', 'theodore', 'vecx'}
+assert rebuilt_keys == {'2048', '81', 'cap32', 'race', 'theodore', 'vecx', 'freechaf', 'freeintv', 'jumpnbump', 'numero', 'prboom', 'tyrquake', 'mame2000'}
 assert len(stock) == 70 and len(selected) == len(keys) == 67
 assert {r[0] for r in stock} - keys == excluded
 assert {r[0] for r in build.selected_cores(False)} == {'gambatte', 'gearboy'}

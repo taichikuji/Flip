@@ -1,0 +1,78 @@
+--- a/libnumero/libretro/libretronew.cpp
++++ b/libnumero/libretro/libretronew.cpp
+@@ -601,17 +601,19 @@
+         bool loaded = rom_load(&mycalc, fullpath.c_str());
+ 
+ 
+-        calc_turn_on(&mycalc);
+-
+-        calc_set_running(&mycalc, TRUE);
+-        hasBios = true;
++        if (loaded)
++        {
++            calc_turn_on(&mycalc);
++            calc_set_running(&mycalc, TRUE);
++            hasBios = true;
++        }
+     }
+ }
+ 
+ static size_t serialize_size = 0;
+ size_t retro_serialize_size(void)
+ {
+-    return 2500000;
++    return hasBios ? 2500000 : 0;
+ }
+ 
+ const char* getSaveDir()
+@@ -649,9 +651,11 @@
+ 
+ void saveState(bool progress)
+ {
++    if (!hasBios) return;
+     const char* savepath = progress ? getProgressDir() : getSaveDir();
+ 
+     SAVESTATE_t* savestate = SaveSlot(&mycalc, "calc", "savestate comment");
++    if (!savestate) return;
+     WriteSave(savepath, savestate, 0);
+     FreeSave(savestate);
+ }
+@@ -665,23 +669,24 @@
+ 
+ bool retro_serialize(void* data, size_t size)
+ {
++    if (!hasBios) return false;
+     saveState(false);
+ 
+     const char* savepath = getSaveDir();
+     RFILE* ofile = filestream_open(savepath,
+         RETRO_VFS_FILE_ACCESS_READ,
+         RETRO_VFS_FILE_ACCESS_HINT_NONE);
+-    filestream_seek(ofile, 0, SEEK_END);
+-    int fsize = filestream_tell(ofile);
+-    filestream_seek(ofile, 0, SEEK_SET);
+-    filestream_read(ofile, data, fsize);
++    if (!ofile) return false;
++    int64_t fsize = filestream_get_size(ofile);
++    bool ok = fsize > 0 && (uint64_t)fsize <= size &&
++        filestream_read(ofile, data, fsize) == fsize;
+     filestream_close(ofile);
+-    
+-    return true;
++    return ok;
+ }
+ 
+ bool retro_unserialize(const void* data, size_t size)
+ {
++    if (!hasBios) return false;
+     const char* savepath = getSaveDir();
+     RFILE* ofile = filestream_open(savepath,
+         RETRO_VFS_FILE_ACCESS_WRITE,
+@@ -1246,6 +1251,7 @@
+ 
+     saveState(true);
+     calc_slot_free(&mycalc);
++    hasBios = false;
+ 
+ 
+ #ifdef _3DS

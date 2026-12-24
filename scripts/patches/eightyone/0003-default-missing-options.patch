@@ -1,0 +1,29 @@
+--- a/src/coreopt.c
++++ b/src/coreopt.c
+@@ -141,7 +141,7 @@
+   }
+ 
+   int index = -1;
+-  const char* value;
++  const char* value = NULL;
+ 
+   if ( var->key )
+   {
+@@ -153,7 +153,7 @@
+ 
+       index = coreopt_env( env_cb, options, opt_name, &value );
+ 
+-      if ( !strcmp( value, "auto" ) && sha1 )
++      if ( value && !strcmp( value, "auto" ) && sha1 )
+       {
+         int index2 = coreopt_auto( sha1, options, opt_name, &value );
+ 
+@@ -170,7 +170,7 @@
+     *opt_value = value;
+   }
+ 
+-  log_cb( RETRO_LOG_INFO, "%s = %s (%d)\n", opt_name, value, index );
++  if (log_cb) log_cb( RETRO_LOG_INFO, "%s = %s (%d)\n", opt_name, value ? value : "(default)", index );
+ 
+   return index;
+ }

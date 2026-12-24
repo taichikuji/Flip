@@ -39,6 +39,8 @@ with tempfile.TemporaryDirectory() as work:
                 i += 1
             return True
         if command == 15:
+            if "--no-options" in sys.argv[3:]:
+                return False
             var = C.cast(data, C.POINTER(Variable)).contents
             var.value = defaults.get(var.key)
             return var.value is not None

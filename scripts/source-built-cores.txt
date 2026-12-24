@@ -1,6 +1,13 @@
 2048
 81
 cap32
+freechaf
+freeintv
+jumpnbump
+mame2000
+numero
+prboom
 race
 theodore
+tyrquake
 vecx

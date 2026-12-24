@@ -1,0 +1,81 @@
+--- a/Makefile
++++ b/Makefile
+@@ -294,7 +294,7 @@
+    AR = /opt/miyoo/usr/bin/arm-linux-ar
+    fpic := -fPIC
+    SHARED := -shared -Wl,--no-undefined -Wl,-version-script=$(CORE_DIR)/link.T
+-   FLAGS += -fomit-frame-pointer -ffast-math -mcpu=arm926ej-s
++   FLAGS += -fomit-frame-pointer -ffast-math 
+    WANT_BPP := 16
+ 
+ 
+--- a/libretro.c
++++ b/libretro.c
+@@ -265,6 +265,34 @@
+    }
+ }
+ 
++/* A DOS data archive starts with its directory count and 20-byte entries.
++ * Reject absent/truncated archives before any legacy renderer reads them. */
++static uint32_t dat_u32(const uint8_t *p)
++{
++   return (uint32_t)p[0] | (uint32_t)p[1] << 8 |
++          (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
++}
++
++static bool valid_dat(const struct retro_game_info *info)
++{
++   if (!info || !info->data || info->size < 4)
++      return false;
++   const uint8_t *data = info->data;
++   uint32_t count = dat_u32(data);
++   if (!count || count > (info->size - 4) / 20)
++      return false;
++   for (uint32_t i = 0; i < count; ++i)
++   {
++      const uint8_t *entry = data + 4 + (size_t)i * 20;
++      uint32_t offset = dat_u32(entry + 12);
++      uint32_t length = dat_u32(entry + 16);
++      if (offset < 4 + (size_t)count * 20 || offset > info->size ||
++          !length || length > info->size - offset)
++         return false;
++   }
++   return true;
++}
++
+ bool retro_load_game(const struct retro_game_info *info)
+ {   
+ 
+@@ -275,12 +303,23 @@
+       return false;
+    }
+ 
++   if (!valid_dat(info))
++      return false;
++
+    check_variables();
+ 
+    datafile_buffer = (unsigned char *) malloc(info->size);
++   if (!datafile_buffer)
++      return false;
+    memcpy(datafile_buffer, info->data, info->size);
+ 
+-   init_program();
++   if (init_program())
++   {
++      deinit_program();
++      free(datafile_buffer);
++      datafile_buffer = NULL;
++      return false;
++   }
+    game_state = GAME_STATE_BOOT;
+ 
+    return true;
+@@ -290,6 +329,7 @@
+ {
+    deinit_program();
+    free(datafile_buffer);
++   datafile_buffer = NULL;
+ }
+ 
+ unsigned retro_get_region(void)

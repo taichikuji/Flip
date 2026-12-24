@@ -353,7 +353,10 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
                 (KIT / "licenses/beta2-sources.tsv").read_text().splitlines())}
         for key in source_built_cores():
             target = work / f"{key}-source"
-            run("bash", SCRIPTS / f"build-{key}.sh", tools / f"{key}.tar.gz", zig, target)
+            if (SCRIPTS / f"patches/{key}-repair.patch").is_file():
+                run("bash", SCRIPTS / "build-core-repair.sh", key, tools / f"{key}.tar.gz", zig, target)
+            else:
+                run("bash", SCRIPTS / f"build-{key}.sh", tools / f"{key}.tar.gz", zig, target)
             rebuilt[key] = target
             evidence = Path(pins[key][3])
             shutil.copyfile(target / evidence, notices / f"{key}-{evidence.name}")

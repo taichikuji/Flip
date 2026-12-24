@@ -1,0 +1,154 @@
+--- a/Makefile
++++ b/Makefile
+@@ -309,7 +309,7 @@
+ 	CC = /opt/gcw0-toolchain/usr/bin/mipsel-linux-gcc
+ 	AR = /opt/gcw0-toolchain/usr/bin/mipsel-linux-ar
+ 	fpic := -fPIC
+-	SHARED := -shared -Wl,--version-script=link.T -Wl,-no-undefined
++	SHARED := -shared -Wl,--version-script=link.T -Wl,--no-undefined
+ 	
+ 	DISABLE_ERROR_LOGGING := 1
+ 	CFLAGS += -march=mips32 -mtune=mips32r2 -mhard-float
+@@ -320,7 +320,7 @@
+ 	CC = /opt/retrofw-toolchain/usr/bin/mipsel-linux-gcc
+ 	AR = /opt/retrofw-toolchain/usr/bin/mipsel-linux-ar
+ 	fpic := -fPIC
+-	SHARED := -shared -Wl,--version-script=link.T -Wl,-no-undefined
++	SHARED := -shared -Wl,--version-script=link.T -Wl,--no-undefined
+ 	
+ 	DISABLE_ERROR_LOGGING := 1
+ 	CFLAGS += -Ofast
+@@ -336,8 +336,8 @@
+ 	CC = /opt/miyoo/usr/bin/arm-linux-gcc
+ 	AR = /opt/miyoo/usr/bin/arm-linux-ar
+ 	fpic := -fPIC
+-	SHARED := -shared -Wl,--version-script=link.T -Wl,-no-undefined
+-	CFLAGS += -mcpu=arm926ej-s -ffast-math
++	SHARED := -shared -Wl,--version-script=link.T -Wl,--no-undefined
++	CFLAGS +=  -ffast-math
+ 
+ # Windows MSVC 2010 x64
+ else ifeq ($(platform), windows_msvc2010_x64)
+--- a/src/libretro.c
++++ b/src/libretro.c
+@@ -110,6 +110,16 @@
+ 			keyboardChange = false;
+ 			keyboardDown = false;
+ 	}
++}
++
++static bool bios_ready;
++static bool exact_file_size(const char *path, long size)
++{
++    FILE *f = fopen(path, "rb");
++    if (!f) return false;
++    bool ok = fseek(f, 0, SEEK_END) == 0 && ftell(f) == size;
++    fclose(f);
++    return ok;
+ }
+ 
+ void retro_init(void)
+@@ -174,16 +184,21 @@
+ 	Init();
+ 	Reset();
+ 
+-	// get paths
+-	Environ(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &SystemPath);
+-
+-	// load exec
+-	fill_pathname_join(execPath, SystemPath, "exec.bin", PATH_MAX_LENGTH);
+-	loadExec(execPath);
+-
+-	// load grom
+-	fill_pathname_join(gromPath, SystemPath, "grom.bin", PATH_MAX_LENGTH);
+-	loadGrom(gromPath);
++    bios_ready = false;
++    SystemPath = NULL;
++    if (!Environ(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &SystemPath) || !SystemPath)
++        return;
++
++    fill_pathname_join(execPath, SystemPath, "exec.bin", PATH_MAX_LENGTH);
++    fill_pathname_join(gromPath, SystemPath, "grom.bin", PATH_MAX_LENGTH);
++    if (!exact_file_size(execPath, 8192) || !exact_file_size(gromPath, 2048))
++    {
++        fprintf(stderr, "[FREEINTV] Provide exec.bin (8192 bytes) and grom.bin (2048 bytes) in the system directory.\n");
++        return;
++    }
++    loadExec(execPath);
++    loadGrom(gromPath);
++    bios_ready = true;
+ 
+ 	// Setup keyboard input
+ 	Environ(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &kb);
+@@ -191,8 +206,7 @@
+ 
+ bool retro_load_game(const struct retro_game_info *info)
+ {
+-	LoadGame(info->path);
+-	return true;
++	return bios_ready && info && info->path && LoadGame(info->path);
+ }
+ 
+ void retro_unload_game(void)
+--- a/src/intv.h
++++ b/src/intv.h
+@@ -24,7 +24,7 @@
+ 
+ extern int intv_halt;
+ 
+-void LoadGame(const char *path);
++int LoadGame(const char *path);
+ 
+ void loadExec(const char *path);
+ 
+--- a/src/intv.c
++++ b/src/intv.c
+@@ -32,15 +32,17 @@
+ 
+ int exec(void);
+ 
+-void LoadGame(const char* path) // load cart rom //
++int LoadGame(const char* path) // load cart rom //
+ {
+ 	if(LoadCart(path))
+ 	{
+ 		OSD_drawText(3, 3, "LOAD CART: OKAY");
++        return 1;
+ 	}
+ 	else
+ 	{
+ 		OSD_drawText(3, 3, "LOAD CART: FAIL");
++        return 0;
+ 	}
+ }
+ 
+--- a/src/cart.c
++++ b/src/cart.c
+@@ -54,21 +54,13 @@
+ 
+ 	if((fp = fopen(path,"rb"))!=NULL)
+ 	{
+-		while(fread(word,sizeof(word),1,fp) && size<0x20000)
+-		{
+-			data[size] = word[0];
+-			size++;
+-		}
++        while(size < 0x20000 && fread(word,sizeof(word),1,fp))
++            data[size++] = word[0];
++        int invalid = ferror(fp) || (size == 0x20000 && fgetc(fp) != EOF) || size < 4;
+         fclose(fp);
+-        if (feof(fp))
+-        {
+-            printf("[INFO] [FREEINTV] Successful cartridge load: EOF indicator set\n");
+-        }
+-        if (ferror(fp))
+-        {
+-            printf("[ERROR] [FREEINTV] Cartridge load error indicator set\n");
+-        }
+-        
++        if (invalid)
++            return 0;
++
+ 		OSD_drawText(8, 7, "SIZE:");
+ 		OSD_drawInt(14, 7, size, 10);
+ 

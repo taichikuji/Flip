@@ -92,8 +92,13 @@ if ((bundle)); then
         IFS=$'\t' read -r _ core_sha core_url _ < <(grep -m1 "^$key"$'\t' "$kit/licenses/beta2-sources.tsv")
         fetch "$core_url" "$core_sha" "$work/tools/$key.tar.gz"
     done < "$kit/scripts/source-built-cores.txt"
-    # EightyOne needs the pinned ARMv5 musl GCC SDK for its C++ runtime.
-    if grep -qx 81 "$kit/scripts/source-built-cores.txt"; then
+    while IFS=$'\t' read -r key name digest url; do
+        if grep -qx "$key" "$kit/scripts/source-built-cores.txt"; then
+            fetch "$url" "$digest" "$work/tools/$name"
+        fi
+    done < "$kit/scripts/source-built-extras.tsv"
+    # Rebuild legacy C++ and assembly cores with the pinned ARMv5 musl GCC SDK.
+    if grep -Eq '^(81|numero|mame2000|prboom|tyrquake)$' "$kit/scripts/source-built-cores.txt"; then
         sdk=armv5-eabi--musl--stable-2024.05-1.tar.xz
         fetch "https://toolchains.bootlin.com/downloads/releases/toolchains/armv5-eabi/tarballs/$sdk" \
             9825d9a4515a92d2251aab3228ddbb6258440b0f952b95fcaa94653a4b29c71a "$work/tools/$sdk"

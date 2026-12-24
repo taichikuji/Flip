@@ -65,8 +65,16 @@ def stage_core(row, dest):
             copy_notice(archive, path, notice)
         if name in source_built_cores():
             # Use precisely the same firmware/font-free source as the build.
-            subprocess.run(['bash', str(SCRIPTS / f'prepare-{name}.sh'), str(archive),
-                            str(core / 'source')], check=True)
+            if (SCRIPTS / f'patches/{name}-repair.patch').is_file():
+                for row in (SCRIPTS / 'source-built-extras.tsv').read_text().splitlines():
+                    key, filename, digest, url = row.split('\t')
+                    if key == name:
+                        fetch(url, digest, Path(scratch) / filename)
+                subprocess.run(['bash', str(SCRIPTS / 'prepare-core-repair.sh'), name,
+                                str(archive), str(core / 'source')], check=True)
+            else:
+                subprocess.run(['bash', str(SCRIPTS / f'prepare-{name}.sh'), str(archive),
+                                str(core / 'source')], check=True)
             if name == '2048':
                 shutil.copyfile(KIT / 'licenses/TIC-80.txt', notices / 'TIC-80.txt')
         else:

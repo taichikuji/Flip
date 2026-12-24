@@ -1,0 +1,40 @@
+--- a/common/libretro.c
++++ b/common/libretro.c
+@@ -87,6 +87,7 @@
+ unsigned MEMSIZE_MB;
+ 
+ bool shutdown_core = false;
++static bool content_loaded;
+ 
+ static bool libretro_supports_bitmasks = false;
+ 
+@@ -495,15 +496,18 @@
+ 
+ void retro_deinit(void)
+ {
+-   if (!shutdown_core)
++   if (content_loaded && !shutdown_core)
+    {
+       CL_Disconnect();
+       Host_ShutdownServer(false);
+    }
+ 
+-   Sys_Quit();
++   if (content_loaded)
++      Sys_Quit();
+    if (heap)
+       free(heap);
++   heap = NULL;
++   content_loaded = false;
+ 
+    libretro_supports_bitmasks = false;
+ 
+@@ -1189,6 +1193,8 @@
+       return false;
+    }
+ 
++   content_loaded = true;
++
+    /* Override some default binds with more modern ones if we are booting the 
+     * game for the first time. */
+    fill_pathname_join(cfg_file, g_save_dir, "config.cfg", sizeof(cfg_file));

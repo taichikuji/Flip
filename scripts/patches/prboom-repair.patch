@@ -1,0 +1,86 @@
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -279,6 +279,7 @@
+ }
+ 
+ static bool libretro_supports_bitmasks = false;
++static bool content_loaded;
+ 
+ void retro_init(void)
+ {
+@@ -304,7 +305,8 @@
+ 
+ void retro_deinit(void)
+ {
+-   D_DoomDeinit();
++   if (content_loaded) D_DoomDeinit();
++   content_loaded = false;
+ 
+    if (screen_buf)
+       free(screen_buf);
+@@ -706,18 +708,19 @@
+ 
+ static wadinfo_t get_wadinfo(const char *path)
+ {
+-   wadinfo_t header;
+-   RFILE* fp = filestream_open(path,
+-		   RETRO_VFS_FILE_ACCESS_READ,
+-		   RETRO_VFS_FILE_ACCESS_HINT_NONE);
++   wadinfo_t header = {0};
++   RFILE *fp = filestream_open(path, RETRO_VFS_FILE_ACCESS_READ,
++                              RETRO_VFS_FILE_ACCESS_HINT_NONE);
+    if (fp)
+    {
+-      if(rfread(&header, sizeof(header), 1, fp) != 1)
+-         I_Error("get_wadinfo: error reading file header");
++      int64_t size = filestream_get_size(fp);
++      if (rfread(&header, sizeof(header), 1, fp) != 1 ||
++          header.numlumps <= 0 || header.infotableofs < (int)sizeof(header) ||
++          header.infotableofs > size ||
++          header.numlumps > (size - header.infotableofs) / (int)sizeof(filelump_t))
++         memset(&header, 0, sizeof(header));
+       filestream_close(fp);
+    }
+-   else
+-      memset(&header, 0, sizeof(header));
+    return header;
+ }
+ 
+@@ -744,6 +747,7 @@
+    update_variables(true);
+ 
+    argv[argc++] = strdup("prboom");
++   if (!info || !info->path) return false;
+    if(info->path)
+    {
+       wadinfo_t header;
+@@ -769,8 +773,8 @@
+         // header.identification is static array, always non-NULL, but it might be empty if it couldn't be read
+         if(header.identification[0] == 0)
+         {
+-          I_Error("retro_load_game: couldn't read WAD header from '%s'", info->path);
+-          goto failed;
++          if (log_cb) log_cb(RETRO_LOG_ERROR, "Invalid or incomplete WAD: %s\n", info->path);
++          return false;
+         }
+         if(!strncmp(header.identification, "IWAD", 4))
+         {
+@@ -783,8 +787,8 @@
+           argv[argc++] = strdup(info->path);
+         }
+         else {
+-          I_Error("retro_load_game: invalid WAD header '%.*s'", 4, header.identification);
+-          goto failed;
++          if (log_cb) log_cb(RETRO_LOG_ERROR, "Invalid WAD header: %s\n", info->path);
++          return false;
+         }
+ 
+         /* Check for DEH or BEX files */
+@@ -848,6 +852,7 @@
+    cheats_enabled      = true;
+    cheats_pending      = false;
+    cheats_pending_list = NULL;
++   content_loaded = true;
+ 
+    return true;
+ 

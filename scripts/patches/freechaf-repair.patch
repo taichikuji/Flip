@@ -1,0 +1,22 @@
+--- a/Makefile
++++ b/Makefile
+@@ -175,7 +175,7 @@
+ 	SHARED := -shared -Wl,-version-script=link.T
+ 	CC = /opt/miyoo/usr/bin/arm-linux-gcc
+ 	AR = /opt/miyoo/usr/bin/arm-linux-ar
+-	CFLAGS += -fomit-frame-pointer -ffast-math -march=armv5te -mtune=arm926ej-s
++	CFLAGS += -fomit-frame-pointer -ffast-math
+ 
+ # tvOS
+ else ifeq ($(platform), tvos-arm64)
+--- a/Makefile.common
++++ b/Makefile.common
+@@ -16,6 +16,8 @@
+ ifeq ($(STATIC_LINKING),1)
+ else
+ SOURCES_C += $(LIBRETRO_COMM_DIR)/file/file_path.c \
++                 $(LIBRETRO_COMM_DIR)/string/stdstring.c \
++                 $(LIBRETRO_COMM_DIR)/time/rtime.c \
+ 				 $(LIBRETRO_COMM_DIR)/compat/compat_posix_string.c \
+ 				 $(LIBRETRO_COMM_DIR)/compat/compat_snprintf.c \
+ 				 $(LIBRETRO_COMM_DIR)/compat/compat_strl.c \
