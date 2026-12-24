@@ -8,7 +8,7 @@ output=$3
 bash "$kit/scripts/prepare-2048.sh" "$source" "$output"
 make -C "$output" -f Makefile.libretro -j"${JOBS:-4}" platform=miyoo \
     CC="$zig cc -target arm-linux-musleabi -mcpu=arm926ej_s" \
-    AR="$zig ar" LDFLAGS=-s GIT_VERSION='" 331c1de"'
+    AR="$zig ar" LDFLAGS='-s -Wl,--gc-sections -Wl,--no-undefined' GIT_VERSION='" 331c1de"'
 [[ -f "$output/2048_libretro.so" ]]
 # Verify the linked bytes, not only the patched include path.
 python3 - "$source" "$kit/src/file-font.h" "$output/2048_libretro.so" <<'PY'

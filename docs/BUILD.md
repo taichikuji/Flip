@@ -187,6 +187,16 @@ UID 1002. It substitutes QEMU at exec, SDL dummy drivers and a synthetic
 Menu key. It checks both frames, clean exit and a missing SDL diagnostic.
 Device grants, VT restoration and sound on the speaker need a V90.
 
+## Source-built bundle core ARM load check
+
+After extracting a bundle SYSTEM, use the Zig toolchain from its build and
+static `qemu-arm` to test the six rebuilt cores against the actual target
+libc. This catches unresolved symbols that a successful host build misses.
+
+```sh
+python3 tests/test_bundle_arm_load.py root
+```
+
 ## Terminal, Explorer and transfer checks
 
 For an image built with `--keep-work`, set `work` to the printed build
