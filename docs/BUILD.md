@@ -54,7 +54,8 @@ The older offline GBA assembler targets a different, fixed base image.
 
 `python3 scripts/check-games-licenses.py --public-core-preflight EXTRACTED-SYSTEM`
 compares an extracted image's core files with the recorded inventory and
-reports differences. It is an opt-in diagnostic,
+reports differences. For a rebuilt full bundle pass `--bundle-manifest`
+with that build's `.binaries` file. It is an opt-in diagnostic,
 not part of building or publishing. The experimental
 [EightyOne source build](eightyone-external-firmware.md) is separate and
 does not change the default bundle.
@@ -79,14 +80,38 @@ files under `dist/`. Use an empty destination or pass a new `.img` filename.
 
 The bundle fixes the compact 128 MiB SYSTEM layout and the normal panel
 configuration. It builds the kernel, Flip programs, BOOT and SYSTEM from
-the checkout and pinned inputs. The 70-core selection matches dev.28.
-67 cores come from MiyooCFW Beta 2. The builder downloads the
-[dev.28 archive](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.28),
+the checkout and pinned inputs. The explicit [bundle selection](../scripts/bundle-cores.txt)
+contains 62 cores: 58 unchanged Beta 2 cores, three dev.28 variants and
+2048 rebuilt from its pinned source with the existing MIT-licensed TIC-80
+font. The stock 2048 binary, EightyOne, Cap32, RACE, Theodore, vecx,
+blueMSX, xrick and REminiscence are not extracted into the new bundle.
+The independent standard two-core/three-core test profiles and old releases
+are unchanged; the 70-core parity mode is a local comparison only.
+
+The builder downloads the [dev.28 archive](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.28),
 checks its SHA-256 and extracts only gpSP, PicoDrive, Snes9x 2002 and the
-accompanying license notices. Those binaries differ from stock. Each core is
-checked before packaging. The build still requires that archive to be
-available. See the [upstream distribution notes](../licenses/Beta2.md).
-Plain `./build.sh` still builds the standard two-core image.
+accompanying notices. Those binaries differ from stock. Each imported core
+is checked before packaging; 2048 is built locally from the pinned source.
+The new bundle is a test candidate, not an already validated V90 image.
+
+## Build and stage matching source inputs for a release candidate
+
+Run this from a clean committed checkout on the same supported Linux build
+host, with enough extra space for the upstream source archives and Buildroot
+legal-info downloads:
+
+```sh
+mkdir -p dist
+scripts/build-release-inputs.sh dist/release-candidate
+```
+
+This stages the selected core sources and gitlinks (with pinned hashes and
+primary notices), builds the bundle with those notices installed, retains
+the actual build workspace, and stages the runtime sources, kernel config,
+bootloader source, exact Flip revision and the matching binary manifest.
+The staged directories are private build inputs, not public release assets.
+For the precise current limitations see [Upstream sources](UPSTREAM.md#full-bundle-source-inputs).
+No tag, release or image is uploaded by these commands.
 
 To exercise the compressed result, install `mtools` and follow the
 [VM prerequisites](V90-VM.md#1-build-the-lab-kernel-once). Use a new directory

@@ -9,6 +9,8 @@ import subprocess
 import tarfile
 import tempfile
 
+from build import DEV_CORES, selected_cores
+
 kit = Path(__file__).resolve().parents[1]
 licenses = kit / "licenses"
 # One positive control per core. Compare entire files/byte arrays, not short signatures.
@@ -89,7 +91,7 @@ def metadata(catalog):
     check(not wanted, f"missing metadata {wanted}")
 
 
-def public_core_preflight(root, catalog, report):
+def public_core_preflight(root, catalog, report, bundle_manifest=None):
     """Compare installed core files with the pinned inventory."""
     target = root / "usr/lib/libretro"
     metadata = root / "usr/share/libretro/systems"
@@ -99,6 +101,17 @@ def public_core_preflight(root, catalog, report):
     cores = {p.name.removesuffix("_libretro.so"): p for p in target.iterdir()
              if p.name.endswith("_libretro.so")}
     check(cores.keys() == set(listed), "core files do not match the installed catalog")
+    expected = None
+    if bundle_manifest:
+        expected = {}
+        for line in bundle_manifest.read_text().splitlines():
+            digest, path = line.split("  ", 1)
+            if path.startswith("SYSTEM/usr/lib/libretro/") and path.endswith("_libretro.so"):
+                key = Path(path).name.removesuffix("_libretro.so")
+                check(key not in expected and re.fullmatch("[0-9a-f]{64}", digest), "invalid core manifest")
+                expected[key] = digest
+        check(set(expected) == set(cores) == {row[0] for row in selected_cores(True, bundle=True)},
+              "bundle core manifest or installed selection mismatch")
     blocked = []
     for key, path in sorted(cores.items()):
         check(path.is_file() and not path.is_symlink(), f"{key}: not a regular core file")
@@ -109,10 +122,15 @@ def public_core_preflight(root, catalog, report):
         if key not in catalog or f"|`{key}`|" not in report:
             blocked.append(f"{key}: not in the pinned catalog")
             continue
-        if digest != catalog[key][3]:
-            # The compact GBA candidate is a separately pinned source build.
-            if (key, digest) != ("gpsp", "b0235cc22d23420d7cdd496f2bda5a3d4a18bc0bca5aec0d12a04a25c0069f7d"):
-                blocked.append(f"{key}: binary differs from the reviewed build")
+        if expected is not None and digest != expected[key]:
+            blocked.append(f"{key}: binary differs from the bundle manifest")
+            continue
+        # 2048 was built locally from pinned and patched sources. Its exact
+        # artifact is recorded in the supplied build manifest, not Beta 2.
+        if expected is not None and key == "2048":
+            continue
+        if digest != catalog[key][3] and digest != DEV_CORES.get(key, (None,))[0]:
+            blocked.append(f"{key}: binary differs from the recorded build")
     for item in blocked:
         print(item)
     check(not blocked, f"core inventory mismatch ({len(blocked)} entries)")
@@ -124,6 +142,7 @@ def main():
     parser.add_argument("--fetch", action="store_true", help="verify pinned source archives and info")
     parser.add_argument("--root", type=Path, help="restored parity SYSTEM for embedded-data checks")
     parser.add_argument("--public-core-preflight", type=Path, help="compare the exact extracted SYSTEM with the pinned inventory")
+    parser.add_argument("--bundle-manifest", type=Path, help="exact .binaries manifest for a rebuilt bundle")
     parser.add_argument("cores", nargs="*", help="optional subset for online checks")
     args = parser.parse_args()
     catalog = {row[0]: row for row in rows(kit / "scripts/beta2.tsv")}
@@ -141,9 +160,11 @@ def main():
     check({s[0] for s in sources} == catalog.keys(), "core list mismatch")
     if args.fetch or args.root:
         metadata(catalog)
+    if args.bundle_manifest and not args.public_core_preflight:
+        parser.error("--bundle-manifest requires --public-core-preflight")
     if args.public_core_preflight:
         try:
-            public_core_preflight(args.public_core_preflight, catalog, report)
+            public_core_preflight(args.public_core_preflight, catalog, report, args.bundle_manifest)
         except ValueError as exc:
             parser.exit(1, f"{exc}\n")
     print("70 source pins and references checked.")

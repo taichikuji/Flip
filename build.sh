@@ -69,6 +69,10 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir "$work/tools" "$work/staging"
+if git -C "$kit" rev-parse --verify HEAD >/dev/null 2>&1 &&
+    [[ -z $(git -C "$kit" status --porcelain --untracked-files=normal) ]]; then
+    git -C "$kit" rev-parse HEAD > "$work/flip-revision.txt"
+fi
 
 # Every externally fetched input is checked before it is extracted or run.
 fetch() {
@@ -79,6 +83,13 @@ fetch() {
 }
 
 if ((bundle)); then
+    if [[ -n ${FLIP_SOURCE_INPUTS:-} ]]; then
+        (cd "$FLIP_SOURCE_INPUTS" && sha256sum -c CORE-INPUTS-SHA256SUMS)
+        export FLIP_SOURCE_INPUTS=$(realpath "$FLIP_SOURCE_INPUTS")
+    fi
+    # Build 2048 from the pinned source with a freely licensed replacement font.
+    IFS=$'\t' read -r _ font_sha font_url _ < <(grep -m1 $'^2048\t' "$kit/licenses/beta2-sources.tsv")
+    fetch "$font_url" "$font_sha" "$work/tools/2048.tar.gz"
     # Only three pinned cores and their notices come from the reference.
     fetch 'https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.28/Flip-v90-dev28.img.xz' \
         dfcc82f3deb15cacce1a8324c23827bc06c359b0a7966c44e4ee9118f85502f2 "$work/tools/cores.img.xz"
@@ -157,7 +168,9 @@ with src.open("rb") as source, target.open("xb") as dest:
 PY
 sha256sum -- "$output"
 if ((bundle || candidate)); then
-    python3 "$kit/tests/test_rootfs_image.py" "$output"
+    image_check=()
+    if ((bundle)); then image_check=(--bundle "$work/tools/binaries"); fi
+    python3 "$kit/tests/test_rootfs_image.py" "$output" "${image_check[@]}"
     xz -T2 -6 -k -- "$output"
     (set -C; cd -- "${output%/*}"; sha256sum -- "${output##*/}.xz" > "${output##*/}.xz.sha256")
     (set -C; cat "$work/tools/binaries" > "$output.binaries")

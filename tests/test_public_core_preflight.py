@@ -5,6 +5,9 @@ import io
 from pathlib import Path
 import runpy
 import tempfile
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 preflight = runpy.run_path("scripts/check-games-licenses.py")["public_core_preflight"]
 core = b"\x7fELF test fixture"
@@ -47,3 +50,33 @@ with tempfile.TemporaryDirectory() as work:
     rejected("not an ELF core")
 
 print("PASS: core inventory check rejects changed, missing and substituted cores")
+
+# A source-built 2048 must be matched against the exact artifact manifest;
+# every other bundle core still matches its independent stock/override pin.
+from build import selected_cores
+with tempfile.TemporaryDirectory() as work:
+    root = Path(work)
+    installed = root / 'usr/lib/libretro'
+    installed.mkdir(parents=True)
+    metadata = root / 'usr/share/libretro/systems'
+    metadata.parent.mkdir(parents=True)
+    selected = {row[0] for row in selected_cores(True, bundle=True)}
+    report = '\n'.join(f'|`{key}`|' for key in selected)
+    catalog = {key: ['', '', '', hashlib.sha256(core).hexdigest()] for key in selected}
+    metadata.write_text(''.join(f'{key}\tFixture\tgb\n' for key in sorted(selected)))
+    manifest = root / 'build.binaries'
+    rows = []
+    for key in sorted(selected):
+        data = core + b'new font' if key == '2048' else core
+        (installed / (key + '_libretro.so')).write_bytes(data)
+        rows.append(f'{hashlib.sha256(data).hexdigest()}  SYSTEM/usr/lib/libretro/{key}_libretro.so\n')
+    manifest.write_text(''.join(rows))
+    preflight(root, catalog, report, manifest)
+    (installed / '2048_libretro.so').write_bytes(core + b'wrong font')
+    try:
+        preflight(root, catalog, report, manifest)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('changed rebuilt core accepted')
+print('PASS: bundle manifest verifies exact selection and source-built 2048 digest')

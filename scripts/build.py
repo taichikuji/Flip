@@ -133,17 +133,26 @@ def extract_dev_cores(archive, work, root):
     return reference / "usr/lib/libretro"
 
 
-def install_games(main, root, work, parity, overrides=None, candidate=False):
-    games = work / "games"
-    games.mkdir()
+def selected_cores(parity, candidate=False, bundle=False):
     records = [line.split("\t") for line in (SCRIPTS / "beta2.tsv").read_text().splitlines()]
     standard = set((SCRIPTS / "standard-cores.txt").read_text().split())
     if candidate:
         standard.add("gpsp")
-    selected = [row for row in records if parity or row[0] in standard]
-    if not parity and {row[0] for row in selected} != standard:
-        raise ValueError("unknown standard core")
-    core_names = "|".join(re.escape(row[0]) for row in selected)
+    if bundle:
+        standard = set((SCRIPTS / "bundle-cores.txt").read_text().split())
+    selected = [row for row in records if (parity and not bundle) or row[0] in standard]
+    if (bundle or not parity) and {row[0] for row in selected} != standard:
+        raise ValueError("unknown selected core")
+    return selected
+
+
+def install_games(main, root, work, parity, overrides=None, candidate=False, rebuilt_2048=None):
+    games = work / "games"
+    games.mkdir()
+    bundle = rebuilt_2048 is not None
+    selected = selected_cores(parity, candidate, bundle)
+    # The unmodified 2048 binary is not extracted in the bundle profile.
+    core_names = "|".join(re.escape(row[0]) for row in selected if not (bundle and row[0] == "2048"))
     info_names = "|".join(re.escape(row[4]) for row in selected)
     files = rf"/cores(|/({core_names})_libretro[.]so)|/core_info(|/({info_names})_libretro[.]info)"
     run("btrfs", "restore", "--path-regex",
@@ -161,7 +170,7 @@ def install_games(main, root, work, parity, overrides=None, candidate=False):
         shutil.copyfile(overrides / "BUILD-INFO.txt", notices / "gpSP-BUILD-INFO.txt")
         sources = (KIT / "licenses/beta2-sources.tsv").read_text().splitlines(True)
         (notices / "beta2-sources.tsv").write_text("".join(
-            row for row in sources if row.split("\t")[0] in standard))
+            row for row in sources if row.split("\t")[0] in {r[0] for r in selected}))
     frontend = games / "emus/retroarch/retroarch"
     check_hash(frontend, "f85e067ea06738159f8e81827ca34c8326dd13c09422a2e2a91bf31a6a7efdb1")
     frontend.rename(root / "bin/retroarch")
@@ -173,7 +182,12 @@ def install_games(main, root, work, parity, overrides=None, candidate=False):
     catalog = []
     for key, title, formats, digest, info, info_digest, *_ in selected:
         core = source / "cores" / (key + "_libretro.so")
-        check_hash(core, digest)
+        if bundle and key == "2048":
+            core = rebuilt_2048 / core.name
+            if not core.is_file() or core.is_symlink():
+                raise ValueError("missing rebuilt 2048")
+        else:
+            check_hash(core, digest)
         if overrides and key in DEV_CORES:
             digest, label = DEV_CORES[key]
             title = label or title
@@ -325,9 +339,25 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
             raise ValueError("candidate requires the compact three-core profile")
         documents += ["BUSYBOX-COPYRIGHT.txt", "musl-COPYRIGHT.txt", "alsa-utils-GPL-2.0.txt",
                       "umtprd-GPL-3.0.txt"]
-    install_games(main, root, work, parity, overrides, candidate)
+    rebuilt_2048 = None
+    if archive.is_file():
+        rebuilt_2048 = work / "2048-source"
+        run("bash", SCRIPTS / "build-2048.sh", tools / "2048.tar.gz", zig, rebuilt_2048)
+        shutil.copyfile(rebuilt_2048 / "COPYING", notices / "2048-COPYING.txt")
+        shutil.copyfile(rebuilt_2048 / "TIC-80.txt", notices / "2048-TIC-80.txt")
+    install_games(main, root, work, parity, overrides, candidate, rebuilt_2048)
     if parity:
         documents.append("Beta2.md")
+    if rebuilt_2048:
+        selected = {row[0] for row in selected_cores(parity, candidate, True)}
+        (notices / "beta2-sources.tsv").write_text("".join(
+            row for row in (KIT / "licenses/beta2-sources.tsv").read_text().splitlines(True)
+            if row.split("\t")[0] in selected))
+        if source_inputs := os.environ.get("FLIP_SOURCE_INPUTS"):
+            core_notices = Path(source_inputs) / "notices"
+            if {p.name for p in core_notices.iterdir() if p.is_dir()} != selected:
+                raise ValueError("staged core notices do not match bundle selection")
+            shutil.copytree(core_notices, notices / "cores")
     for name in documents:
         shutil.copyfile(KIT / "licenses" / name, notices / name)
 
@@ -375,7 +405,8 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
 
     set_runtime_permissions(root)
     if overrides or candidate:
-        write_manifest(tools / "binaries", root, boot, gap, 3 if candidate else 70)
+        write_manifest(tools / "binaries", root, boot, gap,
+                       len(selected_cores(parity, candidate, archive.is_file())))
     data = work / "root.squashfs"
     system_size = system_mib * 1024 * 1024
     run("mksquashfs", root, data, "-comp", "lz4", "-b", "65536",

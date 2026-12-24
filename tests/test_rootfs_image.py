@@ -1,5 +1,6 @@
 """Check BOOT and the on-disk SYSTEM metadata without mounting the image."""
 from pathlib import Path
+import hashlib
 import re
 import stat
 import struct
@@ -59,6 +60,18 @@ with tempfile.TemporaryDirectory() as work:
     assert "Compression lz4\n" in info and "Block size 65536\n" in info, info
     listing = subprocess.check_output(["unsquashfs", "-lln", partition], text=True)
     print("PASS: SquashFS LZ4 with 64 KiB blocks")
+    if "--bundle" in sys.argv[2:]:
+        expected = {}
+        for line in Path(sys.argv[3]).read_text().splitlines():
+            digest, path = line.split("  ", 1)
+            if path.startswith("SYSTEM/usr/lib/libretro/") and path.endswith("_libretro.so"):
+                expected[path.removeprefix("SYSTEM/")] = digest
+        selected = set((SCRIPTS / "bundle-cores.txt").read_text().split())
+        assert set(expected) == {f"usr/lib/libretro/{key}_libretro.so" for key in selected}
+        for path, digest in expected.items():
+            data = subprocess.check_output(["unsquashfs", "-cat", partition, path])
+            assert hashlib.sha256(data).hexdigest() == digest, f"packaged core mismatch: {path}"
+        print(f"PASS: {len(expected)} packaged core hashes match the build manifest")
 
 # Use the image metadata, not host ownership after unprivileged extraction.
 modes = {}
@@ -87,3 +100,12 @@ for path, expected in (("/", 0o40755), ("/root", 0o40700), ("/bin/flip-music", 0
     assert modes[record] == stat.filemode(expected), (path, modes[record])
     print(f"PASS: {path} 0:0 {expected & 0o7777:04o}")
 print(f"PASS: all {len(modes)} SYSTEM inodes owned by 0:0")
+
+if "--bundle" in sys.argv[2:]:
+    expected_cores = set((SCRIPTS / "bundle-cores.txt").read_text().split())
+    installed_cores = {p.name.removesuffix("_libretro.so") for p in modes
+                       if p.parent == Path("/usr/lib/libretro") and p.name.endswith("_libretro.so")}
+    infos = {p.name.removesuffix("_libretro.info") for p in modes
+             if p.parent == Path("/usr/share/libretro") and p.name.endswith("_libretro.info")}
+    assert installed_cores == infos == expected_cores, "bundle core files and metadata must match the selection"
+    print(f"PASS: exact {len(expected_cores)}-core bundle inventory")

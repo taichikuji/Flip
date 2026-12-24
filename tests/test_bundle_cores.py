@@ -1,0 +1,63 @@
+"""Exercise the full bundle core selection and actual installation path."""
+from pathlib import Path
+import re
+import sys
+import tempfile
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+import build
+
+stock = build.selected_cores(True)
+selected = build.selected_cores(True, bundle=True)
+keys = {r[0] for r in selected}
+excluded = {'81', 'cap32', 'race', 'theodore', 'vecx', 'bluemsx', 'xrick', 'reminiscence'}
+assert len(stock) == 70 and len(selected) == len(keys) == 62
+assert {r[0] for r in stock} - keys == excluded
+assert {r[0] for r in build.selected_cores(False)} == {'gambatte', 'gearboy'}
+assert {r[0] for r in build.selected_cores(False, True)} == {'gambatte', 'gearboy', 'gpsp'}
+assert {'gpsp', 'mgba', 'gambatte', 'snes9x2002', 'picodrive', 'pcsx_rearmed'} <= keys
+
+with tempfile.TemporaryDirectory() as workdir:
+    work = Path(workdir)
+    root = work / 'root'
+    for folder in ('bin', 'usr/lib', 'usr/share'):
+        (root / folder).mkdir(parents=True)
+    main = work / 'main.btrfs'
+    main.touch()
+    rebuilt = work / '2048'
+    rebuilt.mkdir()
+    (rebuilt / '2048_libretro.so').write_bytes(b'patched font')
+    overrides = work / 'dev28'
+    overrides.mkdir()
+    for key in build.DEV_CORES:
+        (overrides / (key + '_libretro.so')).write_bytes(b'override')
+
+    def restore(*args):
+        assert args[:3] == ('btrfs', 'restore', '--path-regex')
+        expression = re.compile(args[3])
+        dest = args[-1]
+        (dest / 'emus/retroarch').mkdir(parents=True)
+        (dest / 'emus/retroarch/retroarch').touch()
+        for path in ('.retroarch/cores', '.retroarch/core_info'):
+            (dest / path).mkdir(parents=True)
+        for key, _, _, _, info, *_ in stock:
+            core = f'/.retroarch/cores/{key}_libretro.so'
+            meta = f'/.retroarch/core_info/{info}_libretro.info'
+            if expression.fullmatch(core):
+                assert key not in excluded | {'2048'}
+                (dest / core[1:]).write_bytes(b'stock')
+            if expression.fullmatch(meta):
+                (dest / meta[1:]).touch()
+
+    with patch.object(build, 'run', side_effect=restore), patch.object(build, 'check_hash'):
+        build.install_games(main, root, work, True, overrides, rebuilt_2048=rebuilt)
+    cores = root / 'usr/lib/libretro'
+    assert {p.name.removesuffix('_libretro.so') for p in cores.iterdir()} == keys
+    meta = root / 'usr/share/libretro'
+    assert {line.split('\t', 1)[0] for line in (meta / 'systems').read_text().splitlines()} == keys
+    assert {p.name.removesuffix('_libretro.info') for p in meta.glob('*.info')} == keys
+    assert (cores / '2048_libretro.so').read_bytes() == b'patched font'
+    assert (cores / 'gpsp_libretro.so').read_bytes() == b'override'
+    assert not main.exists()
+print('PASS: 62 selected bundle cores, no excluded or stock 2048 binaries, compact profiles unchanged')

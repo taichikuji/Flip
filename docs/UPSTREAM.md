@@ -99,3 +99,25 @@ dependency sources and test relinking and installation. This is a staged
 input set for two programs. It does not cover every library, kernel, tool or
 boot component. See [core source pins](../licenses/Beta2.md) and
 [upstream notices](../licenses/RetroArch.md).
+
+## Full bundle source inputs
+
+`./scripts/build-release-inputs.sh dist/release-candidate` stages inputs
+for the selected bundle, rather than automatically distributing everything
+in the original Miyoo image. Its core source archive checks use the pins and
+gitlinks in `licenses/`, and 2048 is prepared by exactly the same font
+replacement step used to compile it. Buildroot's targeted `legal-info`
+collects the imported userspace package sources, patches, configuration and
+notices. The exact native code revision, retained kernel config, U-Boot
+revision, Debian source archives and ELF hashes are captured separately.
+`binary-sources.tsv` associates each emitted ELF or boot binary with the
+source inputs and recipe, including any concrete missing variant recipe.
+
+The downloaded inputs can include files not needed by the actual V90 build;
+keep them local and package only the corresponding sources and relevant
+notices. In particular, the dev.28 PicoDrive and Snes9x 2002 variants still
+need their exact original build inputs or source rebuilds before their
+corresponding sources can be claimed complete. The selected core count and
+staged source files are not by themselves a legal clearance or proof of
+matching a prebuilt ELF. Preserve the final source archive with the image
+and its hashes, rather than replacing or removing it on subsequent releases.
