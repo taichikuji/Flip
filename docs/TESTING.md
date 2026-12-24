@@ -16,6 +16,8 @@ results.
 | Platform and performance | [Cloud audit and hardening](CLOUD-1.0-AUDIT.md) · [Kernel experiment](KERNEL-REVIEW.md) |
 | Interface | [Native UI](renders/native-ui.md) · [Launcher UI verification](renders/minui-validation.md) |
 
+See the [dev31 test results and manifests](release-audit/dev31/README.md) for both private candidates.
+
 The [full dev30 inventory](release-audit/dev30-full/README.md) records the
 70-core artifact separately from the compact tests below.
 
