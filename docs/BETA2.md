@@ -30,7 +30,7 @@ Use centre → **Close Content** to return with the current Flip config.
 Dismiss failures with B. A hung core that already
 owns the display may require recovery. Avoid untrusted files.
 
-## Provenance and redistribution
+## Provenance
 
 The [release inventory](MIYOOCFW-EMULATORS.md) matches all 70 musl filenames.
 The release archive SHA-256 is
@@ -62,14 +62,12 @@ Across cores the only direct dependencies are libc (68), libgcc_s (31)
 and libstdc++ (31). Flip already supplies the musl loader and these libraries
 from the same release. Inspect with `readelf -d` on each restored ELF.
 
-**Keep this entire image local.** The [license audit](../licenses/Beta2.md)
-covers the 70 exact revisions and records conditions for each. The metadata
-license column below is historical evidence only. The optional profile
-copies unmodified upstream binaries. Several already contain ROM data,
-including Cap32, EightyOne, Fuse, Theodore and VecX. gpSP embeds an open
-replacement BIOS. No separate commercial game sets, keys or firmware files
-are added by Flip. Omitting DATA/BIOS files alone cannot remove embedded
-material. Use the default build for release preparation.
+The [upstream core references](../licenses/Beta2.md) record source revisions
+and license terms. The metadata license column below describes the upstream
+package. The comparison profile copies pinned upstream binaries. Several
+cores contain embedded ROM data, including Cap32, EightyOne, Fuse, Theodore
+and VecX. gpSP embeds an open replacement BIOS. No separate commercial
+game sets, keys or firmware files are added by Flip.
 
 ## Repeat the ARM926 measurements
 

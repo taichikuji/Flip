@@ -1,20 +1,18 @@
-# Tier 1 binary and source audit
+# Tier 1 binary inventory and dev25
 
 Reference: MiyooCFW 2.0.0 Beta 2 MUSL and Flip Tier 1 at `44fb93f`.
-This audit distinguishes upstream redistribution grants, embedded data,
-and matching source. The unchanged local Tier 1 image is not the dev25
-release. The official archive being downloadable does not
-supply any missing rights to data compiled into the cores.
+The recorded local Tier 1 image is distinct from the dev25 release.
+The observations below describe the exact historical binaries.
 
 ## Embedded data found in the laboratory image
 
-| Core | Evidence in the shipped ELF | Decision |
-|---|---|---|
-| Snes9x 2002 | Exact 2,048-byte DSP‑1B data at `0x881dc` | Do not distribute the unchanged core. Rebuild without the hardware dump and test explicit handling of unsupported enhancement chips. |
-| Snes9x 2005 | Same 2,048 bytes at `0xa20e8` | Same; check other embedded firmware before selecting a public build. |
-| RACE | Complete 12,288-byte `koyote.bin` payload at `0x359a4` | Omit from public builds until the post-boot RAM dump has a verified grant or a clean replacement. |
-| PicoDrive | Sega CD BIOS search is external; SVP loads from the cartridge. The 32X initialisation uses small built-in bootstrap code introduced by [the upstream replacement implementation](https://github.com/libretro/picodrive/commit/83ff19ec52ff47992b5d6ceda3900b914eda2123). | The [pinned terms](https://github.com/libretro/picodrive/blob/019421c9a1d70cc7d30ae4bfa60a79660a0e2bcd/COPYING) explicitly allow noncommercial redistribution with notices; include matching sources for the exact build and account for its dependencies. |
-| gpSP | Embedded 16,384-byte OpenGBA replacement matches the pinned source | Include the assembly, corresponding source and build instructions. This is not a Nintendo BIOS. |
+| Core | Evidence in the shipped ELF |
+|---|---|
+| Snes9x 2002 | Exact 2,048-byte DSP‑1B data at `0x881dc` |
+| Snes9x 2005 | Same 2,048 bytes at `0xa20e8` |
+| RACE | Complete 12,288-byte `koyote.bin` payload at `0x359a4` |
+| PicoDrive | Sega CD BIOS search is external; SVP loads from the cartridge. The 32X initialisation uses small built-in bootstrap code introduced by [the upstream replacement implementation](https://github.com/libretro/picodrive/commit/83ff19ec52ff47992b5d6ceda3900b914eda2123). |
+| gpSP | Embedded 16,384-byte OpenGBA replacement matches the pinned source |
 
 DSP‑1B range SHA‑256:
 `8546cbac530830446bb8a277f6b139d4ad64d650bdbac7e4e150e2f095665049`.
@@ -23,7 +21,7 @@ Its SHA‑1 matches Libretro's `dsp1b.data.rom` in
 The RACE range SHA‑256 is
 `530080da0ed1b92b83668b0588849dc900c1f7e0db2396ac8eded713581e7194`.
 Upstream [describes this as a post-boot RAM dump](https://github.com/libretro/RACE/blob/f65011e6639ccbbbb44b6ffa63ca50c070475df4/race-memory.c#L412-L472);
-the exact source archive alone does not establish a grant for the dump.
+the payload is a separate embedded data file.
 
 The Snes9x base grants
 ([2002](https://github.com/libretro/snes9x2002/blob/540baad622d9833bba7e0696193cb06f5f02f564/src/copyright.h#L21-L35),
@@ -52,10 +50,8 @@ components that already permit commercial use.
   expressly covers noncommercial use and redistribution with attribution
   to Stéphane Dallongeville. DrZ80 is not compiled in. Sega CD still
   needs a user-supplied BIOS.
-- We omit RACE due to its embedded RAM dump, and use Gearboy for GB/GBC
-  rather than also shipping Gambatte. Stella 2014 and Gambatte are withheld
-  pending clarification of GPLv2-only plugin compatibility with the GPLv3
-  frontend. None of the omitted stock binaries are bundled.
+- This dev25 profile omitted RACE, Stella 2014 and Gambatte; it used
+  Gearboy for GB/GBC. None of those omitted stock binaries were bundled.
 - The separate sources cover the modified cores and their build recipes,
   the V90 kernel and effective configuration, and the bootloader, runtime
   components, notices and image assembly instructions. We reproduced the

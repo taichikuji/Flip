@@ -12,11 +12,11 @@ results.
 | --- | --- |
 | Storage, USB and boot | [Storage](STORAGE.md) · [USB and serial probe](USB.md#repeatable-serial-checks-for-10) · [Boot diagnostics](DIAGNOSTICS.md) |
 | Games and core comparisons | [Core matrix](CORE-MATRIX.md) · [70-core Beta 2 comparison](BETA2.md) · [RetroArch A/B](RETROARCH-AB.md) · [Standalone emulator research](MIYOOCFW-EMULATORS.md) |
-| Historical test build and provenance | [Tier 1 local image](TIER1-LOCAL.md) · [Tier 1 binary audit](TIER1-REDISTRIBUTION.md) · [Compact image inventory](#compact-test-image-component-inventory) |
+| Historical test build and provenance | [Tier 1 local image](TIER1-LOCAL.md) · [Tier 1 binary inventory](TIER1-REDISTRIBUTION.md) · [Compact image inventory](#compact-test-image-component-inventory) |
 | Platform and performance | [Cloud audit and hardening](CLOUD-1.0-AUDIT.md) · [Kernel experiment](KERNEL-REVIEW.md) |
 | Interface | [Native UI](renders/native-ui.md) · [Launcher UI verification](renders/minui-validation.md) |
 
-See the [dev31 test results and manifests](release-audit/dev31/README.md) for both private candidates.
+See the [dev31 test results and manifests](release-audit/dev31/README.md) for both build profiles.
 
 The [full dev30 inventory](release-audit/dev30-full/README.md) records the
 70-core artifact separately from the compact tests below.
@@ -261,22 +261,13 @@ not an image built from current `main`.
   The complete per-file inventory and hashes are
   `dist/Flip-v90-candidate.img.binaries`.
 
-### Exact binary inventory and disposition
+### Component provenance
 
-| Image component | Version / origin | License and source material |
-| --- | --- | --- |
-| BOOT SPL, U-Boot, boot script and V90 DTB | MiyooCFW 2.0 beta 2 musl release, hardware files pinned by `scripts/build.py`; DTB is patched for the Flip brightness table | U-Boot/SPL and kernel source, exact configuration, patch set and build instructions must accompany the image. Existing repository links and checksums identify inputs but do not deliver all corresponding sources as a release set. |
-| Linux 5.15.141 V90 kernel and modules | MiyooCFW kernel commit `437e6d57f136f50678c2327cc9d6200b44df9a28`; Flip applies its checked patches and configuration | GPL-2.0-only kernel sources, exact .config, patches, compiler, commands, module source and notices are required. Repository source/build material exists, but the release source bundle and reproducible offline rebuild have not been assembled and checked against these exact bytes. |
-| BusyBox | Debian armel BusyBox package SHA is pinned in `scripts/build.py` | GPL-2.0-or-later; `licenses/BUSYBOX-COPYRIGHT.txt` is included in SYSTEM. The exact Debian source package, patches and relink procedure are not in the Games source archive. |
-| musl runtime and compiler support files | MiyooCFW beta 2 userspace plus Debian armel compatibility libraries | musl notice is in `licenses/musl-COPYRIGHT.txt`. A full exact source/build/relink collection for inherited runtime and compatibility files is not staged with this image. |
-| Flip Launcher, Menu, Explorer, Editor, Storage, Music and helper | Flip sources at image build revision; source files are under `src/` and scripts | Flip-owned code currently has no repository-wide license declaration. This is a maintainer decision. Keep this decision separate from third-party licenses. After choosing, add the license text and confirm contributor rights before stable publication. |
-| Terminal `st-sdl` | Miyoo st-sdl revision and Flip patch are pinned in the build inputs | Upstream license and attribution, patched source and build recipe must ship. `docs/RETROARCH.md` does not cover it. |
-| RetroArch 1.16.0 | MiyooCFW beta 2 binary in this test image | GPL-3.0-or-later. Existing notices are `licenses/RetroArch-GPL-3.0.txt`, `RetroArch-components.txt`, `RetroArch.md`. The current `dist/Games-gpsp-inputs.tar.gz` is not RetroArch's full corresponding source. |
-| Gambatte and Gearboy | MiyooCFW beta 2 cores in this image | Gambatte GPL-2.0 text is in `licenses/Gambatte-COPYING.txt`; Gearboy GPL-3.0-or-later and bundled LGPL audio components are covered by source-level notices in `licenses/RetroArch.md`. The image's matching core hashes are in its binary manifest. The core sources are staged by `scripts/games-sources.sh`, but no verified image-wide source set accompanies this candidate. |
-| gpSP 4 MiB | Source build of gpSP revision `092c5144827ee3ac07a6af9276244221c303ca41`, Miyoo Buildroot recipe and pinned Bootlin SDK | GPL-2.0. Its license and build report are inside the candidate SYSTEM. `dist/Games-gpsp-inputs.tar.gz` is a Games-only source archive with SHA `522800960d9516dd3a2ca1c88f4b504ebef288e773d4fced2adbc3c1d2c57b25`. It does not include full SYSTEM sources. |
-| ALSA, mpg123, SDL, zlib, tslib, fonts and other libraries | Mixed Debian armel packages and MiyooCFW build files; see the image manifest for exact shipped paths/hashes | Notices exist for ALSA and DejaVu, but there is no complete package/version/license/source/relink map for all shipped shared libraries and the decoder. |
-| Games metadata, core info and presets | MiyooCFW metadata and Flip configuration | Core-info MIT notice exists. GBA filter/presets and other configuration provenance need explicit attribution where sourced. |
-| ROMs, commercial firmware and BIOS | No ROM or proprietary BIOS is included | The user supplies original ROMs and BIOS files when a core requires them. Flip's factory folders and documentation do not grant rights to such data. |
+See the [upstream source references and notices](UPSTREAM.md), the
+[core inventory](../licenses/Beta2.md), and the build-specific binary
+manifest above. These identify the inputs and notices for the recorded
+image; source archives and hashes are not interchangeable with the
+original binaries.
 
 ### Build provenance
 

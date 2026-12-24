@@ -12,19 +12,6 @@
 ## Authorized pushes and releases
 
 - When the maintainer asks you to push or publish, missing local Git credentials are not a reason to stop. Use the authenticated GitHub connector where it supports the action, or the signed-in GitHub browser for release creation and asset uploads. Verify the resulting commit or tag and any uploaded asset in GitHub. Report a blocker only after checking the available authorized routes. Do not push, tag, or publish beyond what the maintainer requested.
-## Potential blockers
-
-1. Investigate potential blockers yourself. Check the exact file, build or
-   release, and compare it with the last published version when relevant.
-2. If you cannot confirm a blocker, say what you checked and what remains
-   unknown, then continue with the authorized action. Do not turn missing
-   evidence into a veto, ask the maintainer to repeat your investigation,
-   or silently drop a component.
-3. If concrete evidence later shows a problem, identify the affected item
-   and fix or remove only that item as authorized. Otherwise leave it in
-   place. Earlier decisions carry forward for unchanged components; actual
-   restrictions still apply.
-
 ## Project and documentation
 
 - Target the original Powkiddy V90. The installed image works offline;

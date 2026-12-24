@@ -54,7 +54,7 @@ The older offline GBA assembler targets a different, fixed base image.
 
 `python3 scripts/check-games-licenses.py --public-core-preflight EXTRACTED-SYSTEM`
 compares an extracted image's core files with the recorded inventory and
-reports differences or unresolved entries. It is an opt-in diagnostic,
+reports differences. It is an opt-in diagnostic,
 not part of building or publishing. The experimental
 [EightyOne source build](eightyone-external-firmware.md) is separate and
 does not change the default bundle.

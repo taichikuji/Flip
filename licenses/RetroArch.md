@@ -34,7 +34,7 @@ from an empty directory. scripts/games-sources.sh stages the default Games
 inputs. It cannot certify the build history of a precompiled release or
 complete the obligations of the rest of SYSTEM.
 
-The optional 70-core comparison image is private. Beta2.md in that image
-records the individual terms and embedded data. libretro-core-info 1.16.0.3
+The 70-core comparison profile includes Beta2.md, which records upstream
+terms and embedded data. libretro-core-info 1.16.0.3
 uses MIT despite the GPL label in the package recipe. Its grant applies to
 the metadata, not to the programs it describes.

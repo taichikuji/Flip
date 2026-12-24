@@ -97,5 +97,5 @@ Keep the exact Flip source revision alongside the submission. Reproduce the
 selected build with its effective configuration, include any required
 dependency sources and test relinking and installation. This is a staged
 input set for two programs. It does not cover every library, kernel, tool or
-boot component. Before distribution follow [the individual decisions](../licenses/Beta2.md)
-and [the source delivery rules](../licenses/RetroArch.md).
+boot component. See [core source pins](../licenses/Beta2.md) and
+[upstream notices](../licenses/RetroArch.md).

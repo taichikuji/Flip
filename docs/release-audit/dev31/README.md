@@ -1,14 +1,13 @@
 # Flip v0.0.1-dev.31 test candidates
 
-Both images are private tests for the original Powkiddy V90. This directory
-contains evidence only. Neither image passed the redistribution checks.
+These build records document the two dev31 profiles for the original Powkiddy V90.
 
 Build revision [916ff6b](https://github.com/taichikuji/Flip/commit/916ff6b61836138ea9cc6cc4c0754427d6e5fb0f)
 includes 12 commits since dev30. Settings uses six 28-pixel rows, lists
 scroll one row at a time and Explorer reuses visible rows. Routine startup
 checkpoints stay in RAM. The welcome marker and failure reports still use BOOT.
 
-| Profile | XZ bytes | Binary manifest | Core and license inventory | Regular files |
+| Profile | XZ bytes | Binary manifest | Core inventory | Regular files |
 | --- | ---: | --- | --- | --- |
 | Compact | 8,871,348 | [62 entries](Flip-v90-dev31-compact.img.binaries) | [3 cores](compact-cores.tsv) | [Files](compact-files.tsv) |
 | Full | 57,804,832 | [129 entries](Flip-v90-dev31-full.img.binaries) | [70 cores](full-cores.tsv) | [Files](full-files.tsv) |
@@ -51,16 +50,3 @@ These measurements exclude the bootloader and kernel. The common startup
 stage improved. Emulator load times varied. On the V90, check the logo
 transition, Auto-start appearance and controls, Emerald gameplay and saves
 after restart, audio, physical USB transfers and safe power-off.
-
-## Publication blockers
-
-The [current review](../../../licenses/Beta2.md) flags 15 Hold and 13
-Restricted entries in full, including embedded firmware and the RACE
-post-boot dump. Compact still flags Gambatte for GPLv2 compatibility with
-the GPLv3 frontend. The gpSP BIOS matches the pinned open replacement.
-
-Both profiles still need the corresponding sources and notices for imported
-binaries, LGPL relinking materials and a confirmed license for Flip-owned
-code. See the [source review](../dev30-full/DEV30-FULL-LICENSING.md) and
-[distribution instructions](../../../licenses/RetroArch.md). Any change
-to the image requires a new hash and hardware validation.

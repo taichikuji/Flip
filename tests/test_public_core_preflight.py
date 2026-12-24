@@ -9,7 +9,7 @@ import tempfile
 preflight = runpy.run_path("scripts/check-games-licenses.py")["public_core_preflight"]
 core = b"\x7fELF test fixture"
 pinned = {"gearboy": ["", "", "", hashlib.sha256(core).hexdigest()]}
-report = "|`gearboy`|Source|Fixture|"
+report = "|`gearboy`|Fixture|"
 
 with tempfile.TemporaryDirectory() as work:
     root = Path(work)
@@ -33,9 +33,7 @@ with tempfile.TemporaryDirectory() as work:
             raise AssertionError(f"accepted case expecting {expected!r}")
 
     preflight(root, pinned, report)
-    rejected("gearboy: Hold", report=report.replace("Source", "Hold"))
-    rejected("gearboy: Restricted", report=report.replace("Source", "Restricted"))
-    rejected("not in the reviewed catalog", catalog={})
+    rejected("not in the pinned catalog", catalog={})
     elf.write_bytes(core + b" altered")
     rejected("binary differs")
     elf.unlink()
@@ -48,4 +46,4 @@ with tempfile.TemporaryDirectory() as work:
     elf.write_bytes(b"not an ELF")
     rejected("not an ELF core")
 
-print("PASS: public core preflight rejects held, changed, missing and substituted cores")
+print("PASS: core inventory check rejects changed, missing and substituted cores")

@@ -22,9 +22,7 @@ performance or physical stability result is available.
   cartridge without its machine data. For Atari 5200 use a5200 first,
   then Atari800. Neither proved game execution.
 
-Keep the private baseline intact. Use the [per-core distribution
-decisions](../licenses/Beta2.md) before considering any public addition.
-Hardware measurements and matching source delivery remain separate checks.
+See [upstream core sources and terms](../licenses/Beta2.md) for the recorded inputs.
 
 ## Earlier individual probes and systems absent from Beta 2
 
@@ -47,22 +45,22 @@ x86-64. These earlier probes ran outside SYSTEM.
 |SNES|Snes9x 2002 7.2.0|probe.sfc 120/119|No base BIOS. Non-commercial terms, enhancement chips and sustained load pending|
 |Master System|Gearsystem 3.4.2|probe.sms 120/0|GPLv3, internal boot. Hold for actual rendering|
 |Game Gear|Gearsystem 3.4.2|probe.gg 120/0|GPLv3, internal boot. Hold for viewport and input|
-|Mega Drive|PicoDrive 2.00-alpha1|probe.md 120/0|No BIOS. Hold for mixed license review and scrolling workloads|
+|Mega Drive|PicoDrive 2.00-alpha1|probe.md 120/0|No BIOS. Non-commercial upstream terms; scrolling workloads untested|
 |Sega CD|Genesis Plus GX 1.7.4|probe.cue + data track rejected, bios_CD_U.bin missing|US BIOS required here, E/J for other regions. Non-commercial, disc and CDDA untested|
-|PC Engine / TurboGrafx-16|Beetle PCE Fast 1.31.0.0|probe.pce 120/0|HuCard needs no system card. GPLv2 metadata, audit recipe before inclusion|
-|Neo Geo MVS|MAME 2003-Plus 6c413c2|nam1975.zip euro rejected, sp-s2.sp1 missing|Hold for BIOS, complete sets and non-commercial terms|
+|PC Engine / TurboGrafx-16|Beetle PCE Fast 1.31.0.0|probe.pce 120/0|HuCard needs no system card. GPLv2 metadata, recipe details in upstream references|
+|Neo Geo MVS|MAME 2003-Plus 6c413c2|nam1975.zip euro rejected, sp-s2.sp1 missing|BIOS and complete sets needed; non-commercial terms|
 |Neo Geo AES|MAME 2003-Plus 6c413c2|same fixture asia-aes rejected, neo-epo.bin missing|Both modes also lack sfix.sfx, mame.sm1, mamelo.lo and V11/V21–23 audio chips|
-|Neo Geo Pocket|RACE 2.16|probe.ngp 119/0|No external BIOS used. GPLv2 recipe, verify rights and execution|
+|Neo Geo Pocket|RACE 2.16|probe.ngp 119/0|No external BIOS used. GPLv2 recipe; execution unconfirmed|
 |Pocket Color|RACE 2.16|probe.ngc 119/0|Same license. Color output unconfirmed|
 |WonderSwan|Beetle WonderSwan 0.9.35.1|probe.ws 120/119|No external BIOS. GPLv2+, review recipe and rotation|
 |WonderSwan Color|Beetle WonderSwan 0.9.35.1|probe.wsc 120/119|Same license. Verify color modes and key layout|
 |Atari 2600|Stella 2014 3.9.3|probe.a26 120/119|GPLv2, no BIOS. Hold for timing and controllers|
 |Atari 7800|ProSystem 1.3e|probe.a78 120/0|GPLv2+, optional US BIOS. Hold for rendering|
 |ColecoVision|Gearcoleco 1.0.1|probe.col 120/0 without firmware, boot unconfirmed|GPLv3. Require colecovision.rom per metadata and verify keypad|
-|Commodore 64|VICE x64 3.10 cd72607|probe.prg 500/358 host only, media detection warnings|GPLv2. Hold for embedded ROM rights and ARM build. Zig C build failed on undeclared strcasestr|
-|ZX Spectrum|Fuse 1.6.0|probe.z80 120/119|GPLv3. Check machine ROM rights and keyboard|
-|MSX|fMSX 6.0|probe.rom 118/0|Non-commercial. Check MSX system ROMs, cartridge startup unconfirmed|
-|PICO-8|Retro8 alpha 0.1b|probe.p8 120/59, scripted palette changes|GPLv3 recipe, third-party runtime. Hold for API accuracy, PNG carts and source review|
+|Commodore 64|VICE x64 3.10 cd72607|probe.prg 500/358 host only, media detection warnings|GPLv2. ARM build untested; embedded ROMs. Zig C build failed on undeclared strcasestr|
+|ZX Spectrum|Fuse 1.6.0|probe.z80 120/119|GPLv3. Keyboard untested; embedded machine ROM|
+|MSX|fMSX 6.0|probe.rom 118/0|Non-commercial. MSX system ROMs; cartridge startup unconfirmed|
+|PICO-8|Retro8 alpha 0.1b|probe.p8 120/59, scripted palette changes|GPLv3 recipe, third-party runtime. API accuracy and PNG carts untested|
 |Arcade / MAME|MAME 2003-Plus 6c413c2|pacman.zip 120/1, Z80 loop|Legacy non-commercial terms. No board BIOS required for this fixture|
 |CPS1|MAME 2003-Plus 6c413c2|sf2.zip 120/1, 68000 loop|Same terms. Hold for real workloads and RAM|
 |CPS2|MAME 2003-Plus 6c413c2|ssf2.zip rejected, ssf2.key missing|Same terms. No keys supplied|
@@ -86,7 +84,7 @@ The [Buildroot recipes](https://github.com/MiyooCFW/buildroot/tree/fc489c06805c6
 pin those revisions. Several cores report the Buildroot suffix fc489c06
 instead of their source revision. See [Libretro docs](https://docs.libretro.com/library/)
 and [core metadata](https://github.com/libretro/libretro-core-info/tree/949b1ff9db5ff6790e78c874c6a16dbe5cf3bb21)
-for requirements. License labels are screening information, not clearance.
+for requirements.
 
 ```bash
 scripts/games-sources.sh "$scratch/sources"
