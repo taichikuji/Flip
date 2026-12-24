@@ -11,8 +11,10 @@ import build
 stock = build.selected_cores(True)
 selected = build.selected_cores(True, bundle=True)
 keys = {r[0] for r in selected}
-excluded = {'81', 'cap32', 'race', 'theodore', 'vecx', 'bluemsx', 'xrick', 'reminiscence'}
-assert len(stock) == 70 and len(selected) == len(keys) == 62
+excluded = {'bluemsx', 'xrick', 'reminiscence'}
+rebuilt_keys = set(build.source_built_cores())
+assert rebuilt_keys == {'2048', '81', 'cap32', 'race', 'theodore', 'vecx'}
+assert len(stock) == 70 and len(selected) == len(keys) == 67
 assert {r[0] for r in stock} - keys == excluded
 assert {r[0] for r in build.selected_cores(False)} == {'gambatte', 'gearboy'}
 assert {r[0] for r in build.selected_cores(False, True)} == {'gambatte', 'gearboy', 'gpsp'}
@@ -25,9 +27,12 @@ with tempfile.TemporaryDirectory() as workdir:
         (root / folder).mkdir(parents=True)
     main = work / 'main.btrfs'
     main.touch()
-    rebuilt = work / '2048'
-    rebuilt.mkdir()
-    (rebuilt / '2048_libretro.so').write_bytes(b'patched font')
+    rebuilt = {}
+    for key in rebuilt_keys:
+        directory = work / key
+        directory.mkdir()
+        (directory / (key + '_libretro.so')).write_bytes(('rebuilt ' + key).encode())
+        rebuilt[key] = directory
     overrides = work / 'dev28'
     overrides.mkdir()
     for key in build.DEV_CORES:
@@ -45,19 +50,20 @@ with tempfile.TemporaryDirectory() as workdir:
             core = f'/.retroarch/cores/{key}_libretro.so'
             meta = f'/.retroarch/core_info/{info}_libretro.info'
             if expression.fullmatch(core):
-                assert key not in excluded | {'2048'}
+                assert key not in excluded | rebuilt_keys
                 (dest / core[1:]).write_bytes(b'stock')
             if expression.fullmatch(meta):
                 (dest / meta[1:]).touch()
 
     with patch.object(build, 'run', side_effect=restore), patch.object(build, 'check_hash'):
-        build.install_games(main, root, work, True, overrides, rebuilt_2048=rebuilt)
+        build.install_games(main, root, work, True, overrides, rebuilt_cores=rebuilt)
     cores = root / 'usr/lib/libretro'
     assert {p.name.removesuffix('_libretro.so') for p in cores.iterdir()} == keys
     meta = root / 'usr/share/libretro'
     assert {line.split('\t', 1)[0] for line in (meta / 'systems').read_text().splitlines()} == keys
     assert {p.name.removesuffix('_libretro.info') for p in meta.glob('*.info')} == keys
-    assert (cores / '2048_libretro.so').read_bytes() == b'patched font'
+    for key in rebuilt_keys:
+        assert (cores / (key + '_libretro.so')).read_bytes() == ('rebuilt ' + key).encode()
     assert (cores / 'gpsp_libretro.so').read_bytes() == b'override'
     assert not main.exists()
-print('PASS: 62 selected bundle cores, no excluded or stock 2048 binaries, compact profiles unchanged')
+print('PASS: 67 selected bundle cores, no excluded or replaced stock binaries, compact profiles unchanged')

@@ -15,7 +15,7 @@ import tarfile
 import tempfile
 import os
 
-from build import KIT, SCRIPTS, selected_cores
+from build import KIT, SCRIPTS, selected_cores, source_built_cores
 
 
 # Additional, concrete embedded-data or dependency notices at the exact
@@ -63,11 +63,12 @@ def stage_core(row, dest):
             notice = notices / path
             notice.parent.mkdir(parents=True, exist_ok=True)
             copy_notice(archive, path, notice)
-        if name == '2048':
-            # Never keep the original Apple IIgs font in the staged source.
-            subprocess.run(['bash', str(SCRIPTS / 'prepare-2048.sh'), str(archive),
+        if name in source_built_cores():
+            # Use precisely the same firmware/font-free source as the build.
+            subprocess.run(['bash', str(SCRIPTS / f'prepare-{name}.sh'), str(archive),
                             str(core / 'source')], check=True)
-            shutil.copyfile(KIT / 'licenses/TIC-80.txt', notices / 'TIC-80.txt')
+            if name == '2048':
+                shutil.copyfile(KIT / 'licenses/TIC-80.txt', notices / 'TIC-80.txt')
         else:
             shutil.move(archive, core / archive.name)
 

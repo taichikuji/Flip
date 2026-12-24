@@ -14,7 +14,7 @@ spec = importlib.util.spec_from_file_location('sources', scripts / 'stage-bundle
 sources = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sources)
 pins, gitlinks = sources.source_rows()
-assert len(pins) == 62
+assert len(pins) == 67
 assert {p[0] for p in pins} == {p[0] for p in sources.selected_cores(True, bundle=True)}
 assert {r[0] for r in gitlinks} <= {p[0] for p in pins}
 with tempfile.TemporaryDirectory() as work:
@@ -61,7 +61,7 @@ for line in manifest.read_text().splitlines():
         continue
     assert all(index.references(path, selected)), path
     entries.append(path)
-assert len(entries) == 121
+assert len(entries) == 126
 try:
     index.references('SYSTEM/bin/unknown', selected)
 except ValueError:

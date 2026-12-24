@@ -3,7 +3,7 @@
 from pathlib import Path
 import sys
 
-from build import KIT, selected_cores
+from build import KIT, selected_cores, source_built_cores
 
 GITLINKS = {line.split('\t', 1)[0] for line in (KIT / 'licenses/beta2-gitlinks.tsv').read_text().splitlines()}
 
@@ -47,8 +47,8 @@ def references(path, cores):
         if key in GITLINKS:
             location += ';core-inputs/gitlinks/' + key
         location += ';core-inputs/notices/' + key
-        if key == '2048':
-            return location, 'scripts/prepare-2048.sh; scripts/build-2048.sh'
+        if key in source_built_cores():
+            return location, f'scripts/prepare-{key}.sh; scripts/build-{key}.sh'
         if key == 'gpsp':
             return location, 'scripts/build-games-from-source.sh (4 MiB variant)'
         if key in ('picodrive', 'snes9x2002'):

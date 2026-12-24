@@ -105,8 +105,9 @@ boot component. See [core source pins](../licenses/Beta2.md) and
 `./scripts/build-release-inputs.sh dist/release-candidate` stages inputs
 for the selected bundle, rather than automatically distributing everything
 in the original Miyoo image. Its core source archive checks use the pins and
-gitlinks in `licenses/`, and 2048 is prepared by exactly the same font
-replacement step used to compile it. Buildroot's targeted `legal-info`
+gitlinks in `licenses/`. The six source-built cores are prepared by exactly
+the same font/firmware substitution steps used to compile them. Firmware
+files required at runtime are not part of the source inputs or the image. Buildroot's targeted `legal-info`
 collects the imported userspace package sources, patches, configuration and
 notices. The exact native code revision, retained kernel config, U-Boot
 revision, Debian source archives and ELF hashes are captured separately.

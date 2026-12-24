@@ -1,0 +1,95 @@
+--- a/81/zx81/snap.c
++++ b/81/zx81/snap.c
+@@ -34,7 +34,7 @@
+ #include <funcs.h>
+ #include <libretro.h>
+ 
+-#include <src/snaps/zx81_16k.h>
++extern const unsigned char *flip_zx81_firmware(const char *name, size_t *size);
+ 
+ extern retro_log_printf_t log_cb;
+ 
+@@ -279,8 +279,10 @@
+   if ( !strcmp( filename, "zx81_16k.z81" ) )
+   {
+     FILE f;
+-    f.buf = src_snaps_zx81_16k_z81;
+-    f.len = src_snaps_zx81_16k_z81_len;
++    size_t size;
++    f.buf = flip_zx81_firmware("zx81_16k.z81", &size);
++    if (!f.buf) return 0;
++    f.len = (int)size;
+     f.pos = 0;
+ 
+     while ( !feof( &f ) )
+@@ -482,7 +484,6 @@
+ }
+ #endif
+ 
+-extern const unsigned char *flip_zx81_firmware(const char *name, size_t *size);
+ 
+ int memory_load(char *filename, int address, int length)
+ {
+--- a/src/libretro.cpp
++++ b/src/libretro.cpp
+@@ -104,7 +104,7 @@
+ };
+ 
+ /* Keep third-party firmware out of both the core and its source package. */
+-static unsigned char zx81_firmware[8192], dk_firmware[4096];
++static unsigned char zx81_firmware[8192], dk_firmware[4096], boot_snapshot[905];
+ static bool dk_available;
+ 
+ static bool read_firmware(const char *name, unsigned char *data, size_t size)
+@@ -130,6 +130,10 @@
+     *size = sizeof(zx81_firmware);
+     return zx81_firmware;
+   }
++  if (!strcmp(name, "zx81_16k.z81")) {
++    *size = sizeof(boot_snapshot);
++    return boot_snapshot;
++  }
+   if (dk_available && !strcmp(name, "dkchr.rom")) {
+     *size = sizeof(dk_firmware);
+     return dk_firmware;
+@@ -406,6 +410,21 @@
+     log_cb(RETRO_LOG_ERROR, "Provide an 8192-byte zx81.rom in the system directory\n");
+     return false;
+   }
++  // The text snapshot parser was designed for a trusted fixed input. Do not
++  // pass it an arbitrary user file; accept only the exact known boot state.
++  SHA1Context snapshot_sha1;
++  static const unsigned expected_snapshot[] = {0x5fe5ad03, 0xff4844dc, 0xd40b2562, 0x3d2ac9eb, 0x5a3d2a4c};
++  bool snapshot_ok = read_firmware("zx81_16k.z81", boot_snapshot, sizeof(boot_snapshot));
++  if (snapshot_ok) {
++    SHA1Reset(&snapshot_sha1);
++    SHA1Input(&snapshot_sha1, boot_snapshot, sizeof(boot_snapshot));
++    snapshot_ok = SHA1Result(&snapshot_sha1) &&
++      !memcmp(snapshot_sha1.Message_Digest, expected_snapshot, sizeof(expected_snapshot));
++  }
++  if (!snapshot_ok) {
++    if (log_cb) log_cb(RETRO_LOG_ERROR, "Provide the exact zx81_16k.z81 boot snapshot in the system directory\n");
++    return false;
++  }
+   dk_available = read_firmware("dkchr.rom", dk_firmware, sizeof(dk_firmware));
+ 
+   if ( !env_cb( RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &fmt ) )
+--- a/build/Makefile.common
++++ b/build/Makefile.common
+@@ -43,5 +43,3 @@
+ SOURCES_CXX += $(CORE_DIR)/src/compat.cpp
+ 
+ 
+-SNAPS += $(CORE_DIR)/src/snaps/zx81_16k.z81
+-#SNAPS += $(CORE_DIR)/src/snaps/zx81_48k.z81
+--- a/Makefile.libretro
++++ b/Makefile.libretro
+@@ -341,7 +341,7 @@
+    CXX = /opt/miyoo/usr/bin/arm-linux-g++
+    AR = /opt/miyoo/usr/bin/arm-linux-ar
+    PLATFORM_DEFINES += -D_GNU_SOURCE
+-   CFLAGS += -fomit-frame-pointer -ffast-math -march=armv5te -mtune=arm926ej-s
++   CFLAGS += -fomit-frame-pointer -ffast-math 
+    CFLAGS += -fno-common -ftree-vectorize -funswitch-loops
+    DEFINES += -std=c99
+ 

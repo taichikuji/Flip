@@ -56,9 +56,8 @@ The older offline GBA assembler targets a different, fixed base image.
 compares an extracted image's core files with the recorded inventory and
 reports differences. For a rebuilt full bundle pass `--bundle-manifest`
 with that build's `.binaries` file. It is an opt-in diagnostic,
-not part of building or publishing. The experimental
-[EightyOne source build](eightyone-external-firmware.md) is separate and
-does not change the default bundle.
+not part of building or publishing. The [EightyOne source build](eightyone-external-firmware.md) can also
+be run independently without building an image.
 
 ## Compact V90 bundle
 
@@ -81,17 +80,19 @@ files under `dist/`. Use an empty destination or pass a new `.img` filename.
 The bundle fixes the compact 128 MiB SYSTEM layout and the normal panel
 configuration. It builds the kernel, Flip programs, BOOT and SYSTEM from
 the checkout and pinned inputs. The explicit [bundle selection](../scripts/bundle-cores.txt)
-contains 62 cores: 58 unchanged Beta 2 cores, three dev.28 variants and
-2048 rebuilt from its pinned source with the existing MIT-licensed TIC-80
-font. The stock 2048 binary, EightyOne, Cap32, RACE, Theodore, vecx,
-blueMSX, xrick and REminiscence are not extracted into the new bundle.
+contains 67 cores: 58 unchanged Beta 2 cores, three dev.28 variants and
+six rebuilt from their pinned sources. 2048 uses the existing MIT-licensed
+TIC-80 font. EightyOne, Cap32, RACE, Theodore and vecx keep their emulators
+and original firmware-dependent behavior, but require user-provided firmware
+instead of including it in the core. See [external firmware](external-core-firmware.md).
+Only blueMSX, xrick and REminiscence are not selected in the new bundle.
 The independent standard two-core/three-core test profiles and old releases
 are unchanged; the 70-core parity mode is a local comparison only.
 
 The builder downloads the [dev.28 archive](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.28),
 checks its SHA-256 and extracts only gpSP, PicoDrive, Snes9x 2002 and the
 accompanying notices. Those binaries differ from stock. Each imported core
-is checked before packaging; 2048 is built locally from the pinned source.
+is checked before packaging; the six rebuilt cores are built locally from the pinned sources.
 The new bundle is a test candidate, not an already validated V90 image.
 
 ## Build and stage matching source inputs for a release candidate

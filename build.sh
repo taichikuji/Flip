@@ -87,9 +87,17 @@ if ((bundle)); then
         (cd "$FLIP_SOURCE_INPUTS" && sha256sum -c CORE-INPUTS-SHA256SUMS)
         export FLIP_SOURCE_INPUTS=$(realpath "$FLIP_SOURCE_INPUTS")
     fi
-    # Build 2048 from the pinned source with a freely licensed replacement font.
-    IFS=$'\t' read -r _ font_sha font_url _ < <(grep -m1 $'^2048\t' "$kit/licenses/beta2-sources.tsv")
-    fetch "$font_url" "$font_sha" "$work/tools/2048.tar.gz"
+    # Fetch the exact source for each locally rebuilt bundle core.
+    while read -r key; do
+        IFS=$'\t' read -r _ core_sha core_url _ < <(grep -m1 "^$key"$'\t' "$kit/licenses/beta2-sources.tsv")
+        fetch "$core_url" "$core_sha" "$work/tools/$key.tar.gz"
+    done < "$kit/scripts/source-built-cores.txt"
+    # EightyOne needs the pinned ARMv5 musl GCC SDK for its C++ runtime.
+    if grep -qx 81 "$kit/scripts/source-built-cores.txt"; then
+        sdk=armv5-eabi--musl--stable-2024.05-1.tar.xz
+        fetch "https://toolchains.bootlin.com/downloads/releases/toolchains/armv5-eabi/tarballs/$sdk" \
+            9825d9a4515a92d2251aab3228ddbb6258440b0f952b95fcaa94653a4b29c71a "$work/tools/$sdk"
+    fi
     # Only three pinned cores and their notices come from the reference.
     fetch 'https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.28/Flip-v90-dev28.img.xz' \
         dfcc82f3deb15cacce1a8324c23827bc06c359b0a7966c44e4ee9118f85502f2 "$work/tools/cores.img.xz"

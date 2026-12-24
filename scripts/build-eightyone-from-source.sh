@@ -25,19 +25,7 @@ IFS=$'\t' read -r _ digest url _ < <(grep -m1 $'^81\t' "$kit/licenses/beta2-sour
 fetch eightyone.tar.gz "$url" "$digest"
 fetch "$sdk" "https://toolchains.bootlin.com/downloads/releases/toolchains/armv5-eabi/tarballs/$sdk" \
     9825d9a4515a92d2251aab3228ddbb6258440b0f952b95fcaa94653a4b29c71a
-mkdir "$work/src" "$work/sdk"
-tar xzf "$work/eightyone.tar.gz" --strip-components=1 -C "$work/src" \
-    --exclude='*/bin/ROM/*'
-tar xJf "$work/$sdk" --strip-components=1 -C "$work/sdk"
-(cd "$work/sdk" && ./relocate-sdk.sh)
-cross=$work/sdk/bin/arm-buildroot-linux-musleabi-
-# Normalize legacy DOS line endings before applying this exact-revision patch.
-sed -i 's/[[:blank:]\r]*$//' "$work/src/"{81/zx81/snap.c,src/libretro.cpp,build/Makefile.common,Makefile.libretro}
-patch --batch --fuzz=0 -p1 -d "$work/src" < "$kit/scripts/patches/eightyone/0001-load-user-firmware.patch"
-make -C "$work/src" -j"${JOBS:-$(nproc)}" platform=miyoo \
-    CC="${cross}gcc -ffile-prefix-map=$work=/build/flip-eightyone" \
-    CXX="${cross}g++ -ffile-prefix-map=$work=/build/flip-eightyone" AR="${cross}ar"
-"${cross}strip" --strip-unneeded "$work/src/81_libretro.so"
+bash "$kit/scripts/build-81.sh" "$work/eightyone.tar.gz" unused "$work/src"
 mkdir -- "$1"
 install -m 0644 "$work/src/81_libretro.so" "$work/src/LICENSE" "$1"
 (cd "$1" && sha256sum 81_libretro.so LICENSE > SHA256SUMS)

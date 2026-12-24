@@ -1,0 +1,6 @@
+2048
+81
+cap32
+race
+theodore
+vecx

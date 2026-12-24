@@ -51,9 +51,9 @@ with tempfile.TemporaryDirectory() as work:
 
 print("PASS: core inventory check rejects changed, missing and substituted cores")
 
-# A source-built 2048 must be matched against the exact artifact manifest;
+# A source-built core must be matched against the exact artifact manifest;
 # every other bundle core still matches its independent stock/override pin.
-from build import selected_cores
+from build import selected_cores, source_built_cores
 with tempfile.TemporaryDirectory() as work:
     root = Path(work)
     installed = root / 'usr/lib/libretro'
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as work:
     manifest = root / 'build.binaries'
     rows = []
     for key in sorted(selected):
-        data = core + b'new font' if key == '2048' else core
+        data = core + key.encode() if key in source_built_cores() else core
         (installed / (key + '_libretro.so')).write_bytes(data)
         rows.append(f'{hashlib.sha256(data).hexdigest()}  SYSTEM/usr/lib/libretro/{key}_libretro.so\n')
     manifest.write_text(''.join(rows))
@@ -79,4 +79,4 @@ with tempfile.TemporaryDirectory() as work:
         pass
     else:
         raise AssertionError('changed rebuilt core accepted')
-print('PASS: bundle manifest verifies exact selection and source-built 2048 digest')
+print('PASS: bundle manifest verifies exact selection and source-built core digests')

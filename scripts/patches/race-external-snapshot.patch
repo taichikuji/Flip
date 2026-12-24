@@ -1,0 +1,123 @@
+--- a/race-memory.c
++++ b/race-memory.c
+@@ -19,7 +19,7 @@
+ #include "input.h"		/* for Gameboy Input */
+ #include "graphics.h"	/* for i/o ports of the game gear */
+ #include "tlcs900h.h"
+-#include "koyote_bin.h"
++unsigned char flip_race_snapshot[12288];
+ 
+ #ifdef DRZ80
+ #include "DrZ80_support.h"
+@@ -424,7 +424,7 @@
+ 
+ 
+ 			//koyote.bin handling
+-            memcpy(mainram,koyote_bin,KOYOTE_BIN_SIZE/*12*1024*/);
++            memcpy(mainram, flip_race_snapshot, sizeof(flip_race_snapshot));
+ 
+ 			// setup interrupt vectors in RAM
+ 			for(i=0; i<18; i++) {
+@@ -448,32 +448,9 @@
+             cpurom[0x3203]=0x6b;//from Koyote
+ 
+ 			//koyote.bin handling
+-            memcpy(mainram,koyote_bin,KOYOTE_BIN_SIZE/*12*1024*/);
++            memcpy(mainram, flip_race_snapshot, sizeof(flip_race_snapshot));
++
+ 
+-			/* What is this code, and why is it disabled?
+-			 * koyote.bin is supposed to be a memory dump from the
+-			 * console immediately after a boot (i.e. bios has executed
+-			 * all of its routines and the ROM has just loaded, giving
+-			 * us a fresh RAM post-bios). But it seems we already have
+-			 * this data in koyote_bin. So why were we reading from
+-			 * file here? And if this is legacy code (replaced by
+-			 * koyote_bin), why not outright delete it? */
+-#if 0
+-			 RFILE *fp = filestream_open("koyote.bin", RETRO_VFS_FILE_ACCESS_READ,
+-					RETRO_VFS_FILE_ACCESS_HINT_NONE)
+-            if (fp!=NULL)
+-			{
+-				filestream_read(fp, mainram, KOYOTE_BIN_SIZE/*12*1024*/);
+-				filestream_close(fp);
+-			}
+-			else
+-			{
+-				// setup interrupt vectors in RAM
+-				for(i=0; i<18; i++) {
+-					*((unsigned int *)(&mainram[0x2FB8+4*i])) = (unsigned int)0x00FFF800;
+-				}
+-			}
+-#endif
+             // setup the additional CPU ram
+             // interrupt priorities, timer settings, transfer settings, etc
+             for(i=0; i<sizeof(ngpcpuram); i++)
+--- a/race-memory.h
++++ b/race-memory.h
+@@ -289,6 +289,8 @@
+       flashChipWrite(addr, data);
+ }
+ 
++extern unsigned char flip_race_snapshot[12288];
++
+ #ifdef __cplusplus
+ }
+ #endif
+--- a/libretro/libretro.c
++++ b/libretro/libretro.c
+@@ -456,6 +456,30 @@
+    return (ret == 1);
+ }
+ 
++/* The HLE BIOS uses an external post-boot RAM snapshot. */
++static bool load_user_snapshot(void)
++{
++   const char *dir = NULL;
++   char path[_MAX_PATH];
++   RFILE *file;
++   unsigned char extra;
++   int n;
++   bool ok;
++   if (!environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &dir) || !dir || !*dir)
++      return false;
++   n = snprintf(path, sizeof(path), "%s/koyote.bin", dir);
++   if (n < 0 || (size_t)n >= sizeof(path))
++      return false;
++   file = filestream_open(path, RETRO_VFS_FILE_ACCESS_READ, RETRO_VFS_FILE_ACCESS_HINT_NONE);
++   if (!file)
++      return false;
++   ok = filestream_read(file, flip_race_snapshot, sizeof(flip_race_snapshot)) == sizeof(flip_race_snapshot) &&
++        filestream_read(file, &extra, 1) == 0;
++   filestream_close(file);
++   if (!ok) memset(flip_race_snapshot, 0, sizeof(flip_race_snapshot));
++   return ok;
++}
++
+ bool retro_load_game(const struct retro_game_info *info)
+ {
+    const struct retro_game_info_ext *info_ext = NULL;
+@@ -475,6 +499,12 @@
+       { 0 },
+    };
+ 
++   if (!load_user_snapshot())
++   {
++      if (log_cb) log_cb(RETRO_LOG_ERROR, "Provide a 12288-byte koyote.bin in the system directory\n");
++      return false;
++   }
++
+    content_path[0] = '\0';
+ 
+    /* Attempt to fetch extended game info */
+--- a/Makefile
++++ b/Makefile
+@@ -370,7 +370,7 @@
+    fpic := -fPIC
+    SHARED := -shared -Wl,-version-script=$(LIBRETRO_DIR)/link.T
+    PLATFORM_DEFINES := -DCC_RESAMPLER -DCC_RESAMPLER_NO_HIGHPASS
+-   CFLAGS += -fomit-frame-pointer -ffast-math -march=armv5te -mtune=arm926ej-s
++   CFLAGS += -fomit-frame-pointer -ffast-math 
+    CXXFLAGS += $(CFLAGS)
+    
+ # Windows MSVC 2010 x64

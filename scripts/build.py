@@ -146,13 +146,20 @@ def selected_cores(parity, candidate=False, bundle=False):
     return selected
 
 
-def install_games(main, root, work, parity, overrides=None, candidate=False, rebuilt_2048=None):
+def source_built_cores():
+    return (SCRIPTS / "source-built-cores.txt").read_text().split()
+
+
+def install_games(main, root, work, parity, overrides=None, candidate=False, rebuilt_cores=None):
     games = work / "games"
     games.mkdir()
-    bundle = rebuilt_2048 is not None
+    bundle = rebuilt_cores is not None
     selected = selected_cores(parity, candidate, bundle)
-    # The unmodified 2048 binary is not extracted in the bundle profile.
-    core_names = "|".join(re.escape(row[0]) for row in selected if not (bundle and row[0] == "2048"))
+    rebuilt = rebuilt_cores or {}
+    if bundle and (set(rebuilt) != set(source_built_cores()) or not set(rebuilt) <= {r[0] for r in selected}):
+        raise ValueError("source-built cores do not match bundle selection")
+    # Never extract the stock binaries replaced by verified source builds.
+    core_names = "|".join(re.escape(row[0]) for row in selected if row[0] not in rebuilt)
     info_names = "|".join(re.escape(row[4]) for row in selected)
     files = rf"/cores(|/({core_names})_libretro[.]so)|/core_info(|/({info_names})_libretro[.]info)"
     run("btrfs", "restore", "--path-regex",
@@ -182,10 +189,10 @@ def install_games(main, root, work, parity, overrides=None, candidate=False, reb
     catalog = []
     for key, title, formats, digest, info, info_digest, *_ in selected:
         core = source / "cores" / (key + "_libretro.so")
-        if bundle and key == "2048":
-            core = rebuilt_2048 / core.name
+        if key in rebuilt:
+            core = rebuilt[key] / core.name
             if not core.is_file() or core.is_symlink():
-                raise ValueError("missing rebuilt 2048")
+                raise ValueError(f"missing rebuilt {key}")
         else:
             check_hash(core, digest)
         if overrides and key in DEV_CORES:
@@ -339,16 +346,23 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
             raise ValueError("candidate requires the compact three-core profile")
         documents += ["BUSYBOX-COPYRIGHT.txt", "musl-COPYRIGHT.txt", "alsa-utils-GPL-2.0.txt",
                       "umtprd-GPL-3.0.txt"]
-    rebuilt_2048 = None
+    rebuilt = None
     if archive.is_file():
-        rebuilt_2048 = work / "2048-source"
-        run("bash", SCRIPTS / "build-2048.sh", tools / "2048.tar.gz", zig, rebuilt_2048)
-        shutil.copyfile(rebuilt_2048 / "COPYING", notices / "2048-COPYING.txt")
-        shutil.copyfile(rebuilt_2048 / "TIC-80.txt", notices / "2048-TIC-80.txt")
-    install_games(main, root, work, parity, overrides, candidate, rebuilt_2048)
+        rebuilt = {}
+        pins = {row[0]: row for row in (line.split("\t") for line in
+                (KIT / "licenses/beta2-sources.tsv").read_text().splitlines())}
+        for key in source_built_cores():
+            target = work / f"{key}-source"
+            run("bash", SCRIPTS / f"build-{key}.sh", tools / f"{key}.tar.gz", zig, target)
+            rebuilt[key] = target
+            evidence = Path(pins[key][3])
+            shutil.copyfile(target / evidence, notices / f"{key}-{evidence.name}")
+        shutil.copyfile(rebuilt["2048"] / "TIC-80.txt", notices / "2048-TIC-80.txt")
+        shutil.copyfile(KIT / "docs/external-core-firmware.md", notices / "external-core-firmware.md")
+    install_games(main, root, work, parity, overrides, candidate, rebuilt)
     if parity:
         documents.append("Beta2.md")
-    if rebuilt_2048:
+    if rebuilt:
         selected = {row[0] for row in selected_cores(parity, candidate, True)}
         (notices / "beta2-sources.tsv").write_text("".join(
             row for row in (KIT / "licenses/beta2-sources.tsv").read_text().splitlines(True)
