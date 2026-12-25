@@ -20,6 +20,22 @@ assert {r[0] for r in build.selected_cores(False)} == {'gambatte', 'gearboy'}
 assert {r[0] for r in build.selected_cores(False, True)} == {'gambatte', 'gearboy', 'gpsp'}
 assert {'gpsp', 'mgba', 'gambatte', 'snes9x2002', 'picodrive', 'pcsx_rearmed'} <= keys
 
+# Factory preferences are ordered in the catalog, not baked into core binaries.
+console_rows = {row[0]: row for row in (line.split('\t') for line in
+                (build.SCRIPTS / 'consoles.tsv').read_text().splitlines() if not line.startswith('#'))}
+expected_defaults = {
+    'gb': 'gambatte', 'gbc': 'gambatte', 'gba': 'gpsp', 'nes': 'fceumm',
+    'snes': 'snes9x2002', 'megadrive': 'picodrive', 'segacd': 'picodrive',
+    'sega32x': 'picodrive', 'sms': 'picodrive', 'gg': 'genesisplusgx',
+    'sg1000': 'genesisplusgx', 'arcade': 'mame2000', 'atari5200': 'a5200',
+    'msx': 'fmsx', 'ps1': 'pcsx_rearmed',
+}
+for system, core in expected_defaults.items():
+    candidates = console_rows[system][2].split('|')
+    assert candidates[0] == core and set(candidates) <= keys
+assert set(console_rows['arcade'][2].split('|')) == {'mame2000', 'mame2003', 'mame2003_plus'}
+print('PASS: V90 factory core priorities, alternatives still installed')
+
 with tempfile.TemporaryDirectory() as workdir:
     work = Path(workdir)
     root = work / 'root'

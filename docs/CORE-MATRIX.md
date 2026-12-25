@@ -1,26 +1,39 @@
 # Original V90 · candidate runs
 
-See the [70-core Beta 2 matrix and repeatable commands](BETA2.md) for
-the current private image. All 70 are included for comparison. No V90
-performance or physical stability result is available.
+See the [historical 70-core Beta 2 matrix and repeatable commands](BETA2.md).
+The official bundle has 68 cores. The factory order lives in
+[`scripts/consoles.tsv`](../scripts/consoles.tsv); the launcher chooses the
+first installed core supporting the file extension unless a system or game
+profile specifies another one. Explicit choices and per-core save paths are
+unchanged when factory priorities change.
 
-## First comparisons on hardware
+## Factory defaults for the original V90
 
-* GB/GBC starts with Gearboy because input, state and SRAM have been
-  exercised. Try Gambatte next. mGBA rejected these synthetic GB headers.
-* FCEUmm produced the intended NES colour changes while QuickNES was
-  static. gpSP and mGBA both changed GBA pixels. Start with gpSP and
-  compare audio continuity. The change count does not measure speed.
-* Both Snes9x probes changed 119 times. Try 2002 first on the limited CPU,
-  then 2005 for accuracy. Test enhancement chips separately.
-* Try Gearsystem for SMS/GG, PicoDrive for Mega Drive and Genesis Plus GX
-  for discs with a legally supplied BIOS. Static results cannot rank
-  rendering. Wide has no demonstrated advantage on a 320×240 screen.
-* Start with MAME 2003-Plus for the two synthetic boards it accepted.
-  Compare memory against MAME 2003. MAME 2000 crashed. CPS2 and Neo Geo
-  still need complete sets. Test fMSX before blueMSX, which rejected the
-  cartridge without its machine data. For Atari 5200 use a5200 first,
-  then Atari800. Neither proved game execution.
+These are practical starting choices for ARM926/32 MiB, not rankings from a
+new physical benchmark. The [MiyooCFW Beta 2 changelog](https://github.com/TriForceX/MiyooCFW/blob/master/CHANGELOG.md)
+identifies optimizations to FCEUmm, MAME 2000, SNES9x 2002, gpSP and other
+cores. The [Miyoo RetroArch guide](https://github.com/TriForceX/MiyooCFW/wiki/RetroArch-Setup#recommended-cores-by-systems)
+and [Apaczer's Miyoo comparison](https://github.com/TriForceX/MiyooCFW/discussions/358)
+provide device-specific guidance. Existing alternatives remain selectable.
+
+| System | Default | Why / when to switch |
+| --- | --- | --- |
+| GB / GBC | Gambatte | Miyoo guidance favors speed; Gearboy/mGBA are alternatives. |
+| GBA | gpSP | ARM dynarec and Miyoo's optimization; mGBA if a title needs it. |
+| NES / Famicom | FCEUmm | Beta 2 optimized it; wider mapper/disk support. QuickNES is lighter for supported NES games. |
+| SNES | Snes9x 2002 | Optimized for Beta 2; Snes9x 2005 may suit PAL or compatibility cases. |
+| Mega Drive / 32X | PicoDrive | Miyoo guidance favors its performance. 32X has no other bundled core. |
+| Sega CD | PicoDrive | Expected lighter option on V90, not measured head-to-head; Genesis Plus GX for compatibility. Supply the correct regional BIOS. |
+| Master System | PicoDrive | Miyoo guide calls it faster, particularly with scaling; Gearsystem/Genesis Plus GX are alternatives. |
+| Game Gear / SG-1000 | Genesis Plus GX | Miyoo comparison favors it for these systems; Gearsystem and PicoDrive alternatives. |
+| Arcade | MAME 2000 | ARM-optimized, low-cost starting point **with a 0.37b5 ROM set**. For MAME 2003-Plus sets (based on 0.78 with additions), select that core in game options; sets are not interchangeable. MAME 2003 also remains available. |
+| Atari 5200 | a5200 | Dedicated core, likely lighter; no comparative V90 benchmark. Atari800 remains available. |
+| MSX | fMSX | Simpler starting point for common MSX games; no physical benchmark. blueMSX supports more machine variants and requires user-supplied Machines/Databases. |
+
+Single-core systems keep their existing emulator. If a previously played title
+used a different automatic core, choose that core again in game options to
+access its separate existing saves/states. Changing the default does not
+migrate or delete them. The 68 binaries stay unchanged.
 
 See [upstream core sources and terms](../licenses/Beta2.md) for the recorded inputs.
 

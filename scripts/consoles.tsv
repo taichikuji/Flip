@@ -3,16 +3,16 @@ gb	Game Boy	gambatte|gearboy|mgba	gb|dmg	auto
 gbc	Game Boy Color	gambatte|gearboy|mgba	gbc|cgb	auto
 gba	GBA	gpsp|mgba	gba|agb|gbz|u1	auto
 nes	NES / Famicom	fceumm|quicknes	nes|fds|unf|unif	auto
-snes	SNES	snes9x2005|snes9x2002	sfc|smc|fig|bsx|swc	auto
+snes	SNES	snes9x2002|snes9x2005	sfc|smc|fig|bsx|swc	auto
 megadrive	Mega Drive	picodrive|genesisplusgx|genesisplusgxwide	md|smd|gen|mdx	auto
-segacd	Sega CD	genesisplusgx|picodrive|genesisplusgxwide	-	auto
+segacd	Sega CD	picodrive|genesisplusgx|genesisplusgxwide	-	auto
 sega32x	Sega 32X	picodrive	32x|pco	auto
-sms	Master System	gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide	sms	auto
-gg	Game Gear	gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide	gg	auto
-sg1000	SG-1000	gearsystem|genesisplusgx|smsplus|picodrive|genesisplusgxwide	sg	auto
+sms	Master System	picodrive|gearsystem|genesisplusgx|smsplus|genesisplusgxwide	sms	auto
+gg	Game Gear	genesisplusgx|gearsystem|picodrive|smsplus|genesisplusgxwide	gg	auto
+sg1000	SG-1000	genesisplusgx|gearsystem|picodrive|smsplus|genesisplusgxwide	sg	auto
 ps1	PlayStation	pcsx_rearmed	-	auto
 pce	PC Engine	mednafen_pce_fast	pce	auto
-arcade	Arcade	mame2003_plus|mame2003|mame2000	-	auto
+arcade	Arcade	mame2000|mame2003_plus|mame2003	-	auto
 ngp	Neo Geo Pocket	race	ngp|ngc|ngpc|npc	auto
 ws	WonderSwan	mednafen_wswan	ws|wsc	auto
 atari2600	Atari 2600	stella2014	-	auto
@@ -21,7 +21,7 @@ atari7800	Atari 7800	prosystem	-	auto
 atari8bit	Atari 8-bit	atari800	-	auto
 lynx	Atari Lynx	handy	-	auto
 coleco	ColecoVision	gearcoleco	-	auto
-msx	MSX	bluemsx|fmsx	-	auto
+msx	MSX	fmsx|bluemsx	-	auto
 cpc	Amstrad CPC	cap32	-	auto
 zxspectrum	ZX Spectrum	fuse	-	auto
 zx81	ZX81	81	-	auto
