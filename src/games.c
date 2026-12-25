@@ -374,11 +374,17 @@ static void load_cache(struct games *g)
         if (!relative(path)) continue;
         int s = 0;
         while (s < system_count && strcmp(line, systems[s].id)) ++s;
-        if (s == system_count || !cores_for(g, s, path, NULL)) continue;
+        if (s == system_count) continue;
+        const char *slash = strrchr(path, '/');
+        const char *name = slash ? slash + 1 : path;
+        // Core support depends only on system and suffix. Reuse a positive
+        // match within this load, after validating every path independently.
+        const struct rom *prev = g->nroms ? &g->roms[g->nroms - 1] : NULL;
+        bool same = prev && prev->sys == s && !strcmp(ext(prev->path + prev->name), ext(name));
+        if (!same && !cores_for(g, s, path, NULL)) continue;
         char *copy = strdup(path);
         if (!copy) break;
-        const char *slash = strrchr(copy, '/');
-        g->roms[g->nroms++] = (struct rom){copy, s, slash ? slash + 1 - copy : 0};
+        g->roms[g->nroms++] = (struct rom){copy, s, name - path};
         ++g->start[s + 1];
     }
     fclose(f);

@@ -354,6 +354,15 @@ int main(int argc, char **argv)
         games_close(g);
     }
 
+    // A previous match cannot authorize another console, a different
+    // suffix, or an invalid path. A dotted directory is not an extension.
+    file(CACHE, "gb\ta.gb\nnes\tb.gb\ngb\tc.nes\ngb\t../d.gb\n"
+                "gb\tfolder.gb/noext\ngb\tfolder.gb/e.gb\nnes\tf.nes\n");
+    g = games_open(false);
+    assert(g && g->nroms == 3 && !strcmp(g->roms[0].path, "a.gb"));
+    assert(!strcmp(g->roms[1].path, "folder.gb/e.gb") && !strcmp(g->roms[2].path, "f.nes"));
+    games_close(g);
+
     // Sort by basename, then by full path for case-insensitive ties. The
     // last slash can be beyond byte 255 even with valid directory names.
     char deep[PATH_CAP], catalog[PATH_CAP + 80];
