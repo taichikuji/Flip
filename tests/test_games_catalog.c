@@ -325,6 +325,20 @@ int main(int argc, char **argv)
     assert(g->nrecent == RECENT_LIMIT - 1);
     games_close(g);
 
+    // Sort by basename, then by full path for case-insensitive ties. The
+    // last slash can be beyond byte 255 even with valid directory names.
+    char deep[PATH_CAP], catalog[PATH_CAP + 80];
+    snprintf(deep, sizeof deep, "%0150d/%0150d/Alpha.gb", 1, 2);
+    snprintf(catalog, sizeof catalog, "gb\tz/alpha.gb\ngb\tBeta.gb\ngb\t%s\n", deep);
+    file(CACHE, catalog);
+    g = games_open(false);
+    assert(g && games_home_enter(g, 0));
+    games_show(g);
+    assert(seen.count == 3 && !strcmp(selected(g), deep));
+    assert(!strcmp(seen.rows[0].name, "Alpha") && !strcmp(seen.rows[1].name, "alpha"));
+    assert(!strcmp(seen.rows[2].name, "Beta"));
+    games_close(g);
+
     // Absent DATA must not create fallback history outside the mounted volume.
     struct stat journal;
     assert(!stat(RECENT, &journal) && !unlink(MOUNTED));

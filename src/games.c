@@ -35,7 +35,8 @@ static char console_data[8192];
 static int system_count;
 
 struct core { char id[32], title[64], formats[192]; };
-struct rom { char *path; int sys; };
+// Cache the basename offset once, keeping the ARM catalog at eight bytes per ROM.
+struct rom { char *path; unsigned short sys, name; };
 enum { DISPLAY_DEFAULT, DISPLAY_KEEP, DISPLAY_FILL, DISPLAY_PIXEL, DISPLAY_MIX, DISPLAY_SOFT };
 static const char *const aspect_keys[] = {"default", "keep", "fill", "pixel", "mix", "soft"};
 struct profile { char core[32], bios[NAME_SIZE]; int aspect; }; // -1: inherit
@@ -299,8 +300,7 @@ static int compare_rom(const void *p, const void *q)
 {
     const struct rom *a = p, *b = q;
     if (a->sys != b->sys) return a->sys - b->sys;
-    const char *x = strrchr(a->path, '/'), *y = strrchr(b->path, '/');
-    int cmp = strcasecmp(x ? x + 1 : a->path, y ? y + 1 : b->path);
+    int cmp = strcasecmp(a->path + a->name, b->path + b->name);
     return cmp ? cmp : strcmp(a->path, b->path);
 }
 
@@ -377,7 +377,8 @@ static void load_cache(struct games *g)
         if (s == system_count || !cores_for(g, s, path, NULL)) continue;
         char *copy = strdup(path);
         if (!copy) break;
-        g->roms[g->nroms++] = (struct rom){copy, s};
+        const char *slash = strrchr(copy, '/');
+        g->roms[g->nroms++] = (struct rom){copy, s, slash ? slash + 1 - copy : 0};
         ++g->start[s + 1];
     }
     fclose(f);
@@ -866,9 +867,8 @@ void games_show(struct games *g)
         v.more = start + FILE_ROWS < n;
         for (unsigned i = start; i < n && v.count < FILE_ROWS; ++i) {
             if (!g->recent_view && g->sys < 0) { add_row(&v, systems[rows[i]].title); continue; }
-            const char *path = g->roms[g->recent_view ? g->recent[i] : first + i].path;
-            const char *name = strrchr(path, '/');
-            name = name ? name + 1 : path;
+            const struct rom *rom = &g->roms[g->recent_view ? g->recent[i] : first + i];
+            const char *name = rom->path + rom->name;
             const char *dot = strrchr(name, '.');
             if (dot && dot > name) {
                 char title[NAME_SIZE];
