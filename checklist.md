@@ -22,6 +22,10 @@ for published builds.
 
 ## Hardware experiments
 
+- [ ] On the original V90, time cold boot to Home and D-pad response with a
+  large SD catalog. Check RGB565 output for tearing, focus after USB rescans,
+  and peak launcher RAM during scans and game return.
+
 - [ ] Measure battery life, sustained frame timing and audio on the V90 when useful.
 - [ ] Keep the [Linux 6.18 experiment](docs/KERNEL-REVIEW.md) separate from the
   current kernel. Record driver review and recovery evidence before changing defaults.

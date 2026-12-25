@@ -21,6 +21,34 @@ See the [dev31 test results and manifests](release-audit/dev31/README.md) for bo
 The [full dev30 inventory](release-audit/dev30-full/README.md) records the
 70-core artifact separately from the compact tests below.
 
+## Launcher on ARM926, 25 December 2026
+
+Compared `f7e853c` with `112edb7` on QEMU 10.0.13 VersatilePB, ARM926,
+32 MiB, with Zig 0.15.2 static musl builds at `-Os`. A temporary initramfs
+ran both launchers on the lab kernel. Each used a simulated 320×240 RGB565
+framebuffer, pipe input and the production renderer. The cached Game Boy
+catalog used one core, four nested folders and permuted filenames
+(`i * 173 % count`). The USB lock kept the scanner out of the timings.
+
+| ROMs | Launch to Home, ms | Key to frame, ms | Key p95, ms | Home RSS, KiB | Peak RSS, KiB |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 15.565 → 12.217 | 1.229 → 0.605 | 2.710 → 1.316 | 456 → 456 | 476 → 476 |
+| 256 | 21.175 → 16.830 | 1.339 → 0.675 | 2.934 → 1.686 | 480 → 480 | 500 → 500 |
+| 4096 | 171.910 → 79.837 | 1.278 → 0.635 | 2.567 → 1.238 | 876 → 876 | 896 → 896 |
+
+Medians except p95. Three VM boots with alternating builds, discarding the
+first of eight runs per build and size per boot. Each cell covers 21 launches
+or 1,344 inputs (32 Down, 32 Up per run). Timing starts just before launcher
+exec or event injection and ends after the framebuffer write. Frame checksums
+matched across builds. RSS includes the simulated framebuffer. Peak is
+`VmHWM` after navigation. Host load affects these timings.
+
+The Linux host suite, ARM926 catalog and launcher handoff tests passed.
+A rescan that inserted Game Boy Color previously moved focus off GBA.
+Tests now cover that insertion and the positions of Apps and Settings as
+the list changes. The host idle probe recorded zero extra frames and zero
+CPU ticks over 10.5 seconds on both builds.
+
 ## Boot checkpoints on ARM926 QEMU
 
 Compared the dev30 boot scripts (unchanged at `08f0d99`) with RAM logging.
