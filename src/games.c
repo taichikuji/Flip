@@ -490,7 +490,26 @@ void games_release_cache(struct games *g)
     memset(g->start, 0, sizeof g->start);
 }
 
-bool games_update(struct games *g)
+// Keep Home on the same console or trailing action when a scan changes
+// the list. An empty first boot should still land on the first new game system.
+static void reload_home(struct games *g, unsigned *home)
+{
+    int rows[SYSTEM_COUNT];
+    unsigned first = g->nrecent != 0;
+    unsigned apps = first + visible(g, rows);
+    int sys = *home >= first && *home < apps ? rows[*home - first] : -1;
+    load_cache(g);
+    unsigned n = visible(g, rows);
+    if (*home && *home >= apps) {
+        *home = (g->nrecent != 0) + n + (*home != apps);
+        return;
+    }
+    *home = 0;
+    for (unsigned i = 0; i < n; ++i)
+        if (rows[i] == sys) *home = i + (g->nrecent != 0);
+}
+
+bool games_update(struct games *g, unsigned *home)
 {
     if (!g) return false;
     bool redraw = false;
@@ -510,7 +529,8 @@ bool games_update(struct games *g)
             if (path && !g->resume) g->resume = strdup(path);
             // Apps can release the index while a worker finishes. Keep only
             // its on-disk result until Games is displayed again.
-            if (g->roms) load_cache(g);
+            if (g->roms && home) reload_home(g, home);
+            else if (g->roms) load_cache(g);
             if (g->roms && g->resume) {
                 free(g->resume);
                 g->resume = NULL;

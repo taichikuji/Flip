@@ -17,7 +17,7 @@ struct games;
 struct games *games_open(bool boot);
 void games_close(struct games *g);
 void games_release_cache(struct games *g);
-bool games_update(struct games *g);
+bool games_update(struct games *g, unsigned *home);
 bool games_scan_pending(const struct games *g);
 void games_show(struct games *g);
 bool games_key(struct games *g, int key);

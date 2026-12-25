@@ -307,7 +307,7 @@ int main(int argc, char **argv)
     else draw(games, home_index, charge, charging, preview);
     long long refresh = preview ? -1 : now_ms() + 10000;
     for (;;) {
-        if (!preview && games_update(games) && !blank) {
+        if (!preview && games_update(games, opened ? NULL : &home_index) && !blank) {
             if (opened && selected == HOME_GAMES) games_show(games);
             else if (!opened) draw(games, home_index, charge, charging, false);
         }
@@ -368,7 +368,8 @@ int main(int argc, char **argv)
             continue;
         }
         const bool quick_power = key == KEY_ENTER;
-        if (quick_power || (!opened && home_index == games_home_count(games) - 1 && key == KEY_LEFTALT)) {
+        if (quick_power || (!opened && key == KEY_LEFTALT && home_index >= games_home_count(games) - 1)) {
+            bool from_apps = opened;
             leave_apps(&apps);
             opened = false;
             if (preview)
@@ -389,6 +390,7 @@ int main(int argc, char **argv)
                 if (max <= 0 || level <= 0 || level > max)
                     max = -1;
             }
+            if (from_apps) home_index = games_home_count(games) - 2;
         } else if (opened) {
             if (selected == HOME_APPS && apps.view != APPS_LIST) {
                 struct app_entry *entry = &apps.entries[apps.index];
@@ -437,6 +439,8 @@ int main(int argc, char **argv)
             if (key == KEY_LEFTCTRL) {
                 opened = false;
                 leave_apps(&apps);
+                // The catalog may have changed or been released while in Apps.
+                home_index = games_home_count(games) - 2;
             } else if (selected == HOME_APPS && app_ui) {
                 if (key == KEY_LEFTSHIFT || (!apps.count && key == KEY_LEFTALT)) {
                     apps.view = APPS_ADD;

@@ -54,16 +54,21 @@ static void remember(struct games *g, char *path)
     load_recent(g);
 }
 
-static void settled(struct games *g)
+static void settle_scan(struct games *g, unsigned *home)
 {
     for (unsigned i = 0; i < 200; ++i) {
-        games_update(g);
+        games_update(g, home);
         if (!games_scan_pending(g)) return;
         struct timespec delay = {0, 10000000};
         nanosleep(&delay, NULL);
     }
     assert(!"scan timed out");
 }
+static void settled(struct games *g)
+{
+    settle_scan(g, NULL);
+}
+
 static void press(struct games *g, int key)
 {
     assert(games_key(g, key));
@@ -109,7 +114,9 @@ int main(int argc, char **argv)
     assert(effective(g, 1, "Example.gbc", NULL, false).aspect == DISPLAY_SOFT);
     assert(effective(g, 3, "Example.nes", NULL, false).aspect == DISPLAY_DEFAULT);
     assert(!display_available(0, DISPLAY_MIX) && display_available(0, DISPLAY_SOFT));
-    settled(g);
+    unsigned home = 0;
+    settle_scan(g, &home);
+    assert(home == 0);
     assert(g->nroms == 3 && !g->scanner);
     unsigned first;
     assert(range(g, 0, &first) == 1 && first == 0);
@@ -176,7 +183,7 @@ int main(int argc, char **argv)
     file(MTP, "");
     assert(!rmdir(DATA "/ROMs/ps1"));
     press(g, KEY_SPACE);
-    assert(!games_update(g) && access(DATA "/ROMs/ps1", F_OK) == -1);
+    assert(!games_update(g, NULL) && access(DATA "/ROMs/ps1", F_OK) == -1);
     press(g, KEY_LEFTALT);
     assert(launches == 3 && starting_frames == 3);
     file(DATA "/ROMs/new.gbc", "rom");
@@ -205,7 +212,7 @@ int main(int argc, char **argv)
     games_close(g);
     g = games_open(false);
     games_resume(g, "gba/pokemon emerald.gba", "0");
-    assert(!games_update(g) && !games_scan_pending(g));
+    assert(!games_update(g, NULL) && !games_scan_pending(g));
     games_close(g);
     assert(!unlink(DATA "/ROMs/late.gb"));
     file(DATA "/ROMs/ps1/Game.cue",
@@ -240,7 +247,7 @@ int main(int argc, char **argv)
     games_release_cache(g); // Empty catalogs and repeated app launches are safe.
     assert(!g->roms && !g->nroms && !g->refresh);
     assert(!range(g, 2, &first) && first == 0);
-    assert(!games_update(g) && !g->roms && !games_scan_pending(g));
+    assert(!games_update(g, NULL) && !g->roms && !games_scan_pending(g));
     games_show(g); // Reopen the index only when Games is displayed.
     assert(g->nroms == 12 && !strcmp(selected(g), "gba/pokemon emerald.gba"));
     assert(!stat(CACHE, &reopened) && cached.st_ino == reopened.st_ino &&
@@ -324,6 +331,28 @@ int main(int argc, char **argv)
         assert(strcmp(g->roms[g->recent[i]].path, "Sample.gb"));
     assert(g->nrecent == RECENT_LIMIT - 1);
     games_close(g);
+
+    // A background scan can move the selected row while Home is open.
+    file(RECENT, "");
+    file(CACHE, "gb\tSample.gb\ngba\tOther.gba\n");
+    g = games_open(false);
+    home = 1;
+    assert(!strcmp(games_home_title(g, home), "GBA"));
+    settle_scan(g, &home); // Game Boy Color now precedes GBA.
+    assert(!strcmp(games_home_title(g, home), "GBA"));
+    assert(games_home_enter(g, home) && g->sys == 2);
+    games_close(g);
+    for (unsigned tail = 1; tail <= 2; ++tail) {
+        if (tail == 1) assert(!unlink(DATA "/ROMs/Test.nes")); // shrink
+        else file(CACHE, "gb\ta.gb\n"); // grow
+        g = games_open(false);
+        unsigned previous = games_home_count(g);
+        home = previous - tail;
+        settle_scan(g, &home);
+        assert(previous != games_home_count(g));
+        assert(home == games_home_count(g) - tail);
+        games_close(g);
+    }
 
     // Sort by basename, then by full path for case-insensitive ties. The
     // last slash can be beyond byte 255 even with valid directory names.
