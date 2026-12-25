@@ -4,6 +4,7 @@ a5200
 arduous
 atari800
 bk
+bluemsx
 cannonball
 cap32
 chailove

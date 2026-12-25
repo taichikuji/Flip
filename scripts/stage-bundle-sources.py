@@ -21,6 +21,7 @@ from build import KIT, SCRIPTS, selected_cores, source_built_cores
 # Additional, concrete embedded-data or dependency notices at the exact
 # pinned revisions. Preserve their original relative paths.
 EXTRA_NOTICES = {
+    'bluemsx': ('Src/VideoChips/V9938.h',),
     'fuse': ('fuse/roms/README.copyright', 'fuse/COPYING', 'libspectrum/COPYING',
              'libspectrum/buffer_license.txt', 'bzip2/LICENSE', 'zlib/README'),
     'jumpnbump': ('README.md',),

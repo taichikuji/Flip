@@ -80,22 +80,40 @@ files under `dist/`. Use an empty destination or pass a new `.img` filename.
 The bundle fixes the compact 128 MiB SYSTEM layout and the normal panel
 configuration. It builds the kernel, Flip programs, BOOT and SYSTEM from
 the checkout and pinned inputs. The explicit [bundle selection](../scripts/bundle-cores.txt)
-contains 67 cores: 51 unchanged Beta 2 cores, three dev.28 variants and
-thirteen rebuilt from their pinned sources. 2048 uses the existing MIT-licensed
+contains 68 cores: 51 unchanged Beta 2 cores, three dev.28 variants and
+fourteen rebuilt from their pinned sources. 2048 uses the existing MIT-licensed
 TIC-80 font. EightyOne, Cap32, RACE, Theodore and vecx keep their emulators
 and original firmware-dependent behavior, but require user-provided firmware
 instead of including it in the core. See [external firmware](external-core-firmware.md).
 Seven additional cores are rebuilt to preserve functionality and handle missing
 or malformed inputs safely. See [core validation](CORE-VALIDATION.md).
-Only blueMSX, xrick and REminiscence are not selected in the new bundle.
+blueMSX is restored from its pinned source with user-supplied machine firmware and cartridge samples.
+Only XRick and REminiscence are not in the distributable bundle.
 The independent standard two-core/three-core test profiles and old releases
 are unchanged; the 70-core parity mode is a local comparison only.
 
 The builder downloads the [dev.28 archive](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.28),
 checks its SHA-256 and extracts only gpSP, PicoDrive, Snes9x 2002 and the
 accompanying notices. Those binaries differ from stock. Each imported core
-is checked before packaging; the thirteen rebuilt cores are built locally from the pinned sources.
+is checked before packaging; the fourteen rebuilt cores are built locally from the pinned sources.
 The new bundle is a test candidate, not an already validated V90 image.
+
+## Personal 70-core image
+
+If you have your original compact 70-core Flip image (for example dev31),
+restore its exact XRick and REminiscence binaries into a freshly built bundle:
+
+```sh
+python3 scripts/restore-local-cores.py dist/Flip-v90-dev.img \
+    /path/to/your-original-dev31.img.xz dist/Flip-v90-personal.img
+```
+
+This works offline, verifies both imported binary and metadata hashes, leaves
+both input images intact and carries over every newer rebuild. The resulting
+70-core image is for personal use, not redistribution. The two imported
+engines still require the original game data. XRick's author describes the
+license as being in the spirit of GPL; the pinned REminiscence engine revision
+postdates the explicit GPL grant in version 0.2.1. No broader grant is assumed.
 
 ## Build and stage matching source inputs for a release candidate
 
@@ -192,7 +210,7 @@ Device grants, VT restoration and sound on the speaker need a V90.
 ## Bundle core ARM load and content checks
 
 After extracting a bundle SYSTEM, use the Zig toolchain from its build and
-static `qemu-arm` to test the thirteen rebuilt cores against the actual target
+static `qemu-arm` to test the fourteen rebuilt cores against the actual target
 libc. This catches unresolved symbols that a successful host build misses.
 
 ```sh

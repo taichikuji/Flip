@@ -98,7 +98,7 @@ if ((bundle)); then
         fi
     done < "$kit/scripts/source-built-extras.tsv"
     # Rebuild legacy C++ and assembly cores with the pinned ARMv5 musl GCC SDK.
-    if grep -Eq '^(81|numero|mame2000|prboom|tyrquake)$' "$kit/scripts/source-built-cores.txt"; then
+    if grep -Eq '^(81|bluemsx|numero|mame2000|prboom|tyrquake)$' "$kit/scripts/source-built-cores.txt"; then
         sdk=armv5-eabi--musl--stable-2024.05-1.tar.xz
         fetch "https://toolchains.bootlin.com/downloads/releases/toolchains/armv5-eabi/tarballs/$sdk" \
             9825d9a4515a92d2251aab3228ddbb6258440b0f952b95fcaa94653a4b29c71a "$work/tools/$sdk"

@@ -70,3 +70,21 @@ The second exercises each concrete defect above with controlled negative
 cases, plus successful synthetic FreeChaF and MAME 2000 launches and
 Numero's no-BIOS exit. Unverified physical performance remains a separate
 test, not a reason to delete a core.
+
+### blueMSX
+
+The restored pinned e21bf74 revision loads on ARM926 with the shipped libc.
+A synthetic MSX cartridge with the BSD-licensed C-BIOS machine configuration
+ran for 120 frames through the shipped RetroArch; missing machine files were
+rejected with exit 1. The sample loader was checked with synthetic present,
+missing, oversized and empty inputs. See [external firmware](external-core-firmware.md#bluemsx).
+The user-provided samples, other MSX models and physical V90 performance
+remain untested.
+
+For the personal 70-core image only, XRick and REminiscence retain their exact
+legacy binaries. Both identify successfully on ARM926. XRick rejects an invalid
+ZIP; the legacy REminiscence 0.3.6 engine segfaults on a lone map without its PC
+data. The Flip launcher now rejects missing startup assets before launching
+RetroArch. The launcher check accepts complete PC layouts and the demo archive,
+but is not a validator for corrupt or mismatched game files. Actual game data
+and playability remain user-supplied/unverified.

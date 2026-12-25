@@ -1,0 +1,201 @@
+--- a/libretro.c
++++ b/libretro.c
+@@ -96,6 +96,7 @@
+ #endif
+ 
+ static char base_dir[PATH_MAX];
++char flip_sample_dir[PATH_MAX];
+ 
+ /* .dsk support */
+ enum{
+@@ -846,6 +847,7 @@
+    else /* Fallback */
+       extract_directory(properties_dir, info->path, sizeof(properties_dir));
+ 
++   snprintf(flip_sample_dir, sizeof(flip_sample_dir), "%s%c%s", properties_dir, SLASH, "blueMSX");
+    snprintf(machines_dir, sizeof(machines_dir), "%s%c%s", properties_dir, SLASH, "Machines");
+    snprintf(mediadb_dir, sizeof(mediadb_dir), "%s%c%s", properties_dir, SLASH, "Databases");
+ 
+--- /dev/null
++++ b/Src/Memory/FlipExternalSamples.h
+@@ -0,0 +1,25 @@
++/* Samples are optional user-provided raw unsigned 8-bit PCM at 11025 Hz. */
++#ifndef FLIP_EXTERNAL_SAMPLES_H
++#define FLIP_EXTERNAL_SAMPLES_H
++#include <limits.h>
++extern char flip_sample_dir[PATH_MAX];
++static UInt8* flipLoadSample(const char* game, unsigned int id, UInt32* length)
++{
++    char path[PATH_MAX];
++    UInt8* data = NULL;
++    long size;
++    int n = snprintf(path, sizeof(path), "%s/%s/%x.raw", flip_sample_dir, game, id);
++    *length = 0;
++    if (n < 0 || (size_t)n >= sizeof(path)) return NULL;
++    FILE* file = fopen(path, "rb");
++    if (!file) return NULL;
++    if (fseek(file, 0, SEEK_END) == 0 && (size = ftell(file)) > 0 && size <= 1024 * 1024 &&
++        fseek(file, 0, SEEK_SET) == 0) {
++        data = malloc(size);
++        if (data && fread(data, 1, size, file) == (size_t)size) *length = (UInt32)size;
++        else { free(data); data = NULL; }
++    }
++    fclose(file);
++    return data;
++}
++#endif
+--- a/Src/Memory/romMapperPlayBall.c
++++ b/Src/Memory/romMapperPlayBall.c
+@@ -38,6 +38,8 @@
+ 
+ typedef struct {
+     SamplePlayer* samplePlayer;
++    UInt8* samples[16];
++    UInt32 sampleLengths[16];
+     int deviceHandle;
+     UInt8* romData;
+     int slot;
+@@ -89,11 +91,12 @@
+ 
+ #else
+ 
+-#include "PlayballSamples.h"
++#include "FlipExternalSamples.h"
+ 
+ static void destroy(RomMapperPlayBall* rm)
+ {
+     samplePlayerDestroy(rm->samplePlayer);
++    for (unsigned int i = 0; i < 16; ++i) free(rm->samples[i]);
+     slotUnregister(rm->slot, rm->sslot, rm->startPage);
+     deviceManagerUnregister(rm->deviceHandle);
+     free(rm->romData);
+@@ -114,24 +117,9 @@
+     if (address == 0x7fff) {
+         samplePlayerDoSync(rm->samplePlayer);
+         if (samplePlayerIsIdle(rm->samplePlayer)) {
+-            switch (value) {
+-            case 0:  samplePlayerWrite(rm->samplePlayer, playball_0,  sizeof(playball_0)  / sizeof(playball_0[0]),  NULL, 0); break;
+-            case 1:  samplePlayerWrite(rm->samplePlayer, playball_1,  sizeof(playball_1)  / sizeof(playball_1[0]),  NULL, 0); break;
+-            case 2:  samplePlayerWrite(rm->samplePlayer, playball_2,  sizeof(playball_2)  / sizeof(playball_2[0]),  NULL, 0); break;
+-            case 3:  samplePlayerWrite(rm->samplePlayer, playball_3,  sizeof(playball_3)  / sizeof(playball_3[0]),  NULL, 0); break;
+-            case 4:  samplePlayerWrite(rm->samplePlayer, playball_4,  sizeof(playball_4)  / sizeof(playball_4[0]),  NULL, 0); break;
+-            case 5:  samplePlayerWrite(rm->samplePlayer, playball_0,  sizeof(playball_0)  / sizeof(playball_0[0]),  NULL, 0); break;
+-            case 6:  samplePlayerWrite(rm->samplePlayer, playball_6,  sizeof(playball_6)  / sizeof(playball_6[0]),  NULL, 0); break;
+-            case 7:  samplePlayerWrite(rm->samplePlayer, playball_7,  sizeof(playball_7)  / sizeof(playball_7[0]),  NULL, 0); break;
+-            case 8:  samplePlayerWrite(rm->samplePlayer, playball_8,  sizeof(playball_8)  / sizeof(playball_8[0]),  NULL, 0); break;
+-            case 9:  samplePlayerWrite(rm->samplePlayer, playball_9,  sizeof(playball_9)  / sizeof(playball_9[0]),  NULL, 0); break;
+-            case 10: samplePlayerWrite(rm->samplePlayer, playball_10, sizeof(playball_10) / sizeof(playball_10[0]), NULL, 0); break;
+-            case 11: samplePlayerWrite(rm->samplePlayer, playball_11, sizeof(playball_11) / sizeof(playball_11[0]), NULL, 0); break;
+-            case 12: samplePlayerWrite(rm->samplePlayer, playball_12, sizeof(playball_12) / sizeof(playball_12[0]), NULL, 0); break;
+-            case 13: samplePlayerWrite(rm->samplePlayer, playball_13, sizeof(playball_13) / sizeof(playball_13[0]), NULL, 0); break;
+-            case 14: samplePlayerWrite(rm->samplePlayer, playball_14, sizeof(playball_14) / sizeof(playball_14[0]), NULL, 0); break;
+-            default: break;
+-            }
++            unsigned int id = value == 5 ? 0 : value;
++            if (id < 15 && rm->samples[id])
++                samplePlayerWrite(rm->samplePlayer, rm->samples[id], rm->sampleLengths[id], NULL, 0);
+         }
+     }
+ }
+@@ -145,6 +133,10 @@
+     rm = malloc(sizeof(RomMapperPlayBall));
+ 
+     rm->samplePlayer = samplePlayerCreate(boardGetMixer(), MIXER_CHANNEL_PCM, 8, 11025);
++    for (unsigned int i = 0; i < 16; ++i) {
++        rm->samples[i] = i < 15 ? flipLoadSample("playball", i, &rm->sampleLengths[i]) : NULL;
++        if (!rm->samples[i]) rm->sampleLengths[i] = 0;
++    }
+ 
+     if (size > 0x8000) {
+         size = 0x8000;
+--- a/Src/Memory/romMapperNettouYakyuu.c
++++ b/Src/Memory/romMapperNettouYakyuu.c
+@@ -39,6 +39,8 @@
+ 
+ typedef struct {
+     SamplePlayer* samplePlayer;
++    UInt8* samples[16];
++    UInt32 sampleLengths[16];
+     int deviceHandle;
+     UInt8* romData;
+     int slot;
+@@ -151,11 +153,12 @@
+ 
+ #else
+ 
+-#include "NettouYakyuuSamples.h"
++#include "FlipExternalSamples.h"
+ 
+ static void destroy(RomMapperNettouYakyuu* rm)
+ {
+     samplePlayerDestroy(rm->samplePlayer);
++    for (unsigned int i = 0; i < 16; ++i) free(rm->samples[i]);
+     slotUnregister(rm->slot, rm->sslot, rm->startPage);
+     deviceManagerUnregister(rm->deviceHandle);
+ 
+@@ -205,13 +208,9 @@
+ 		return;
+ 	}
+ 	
+-	switch (value&0xf) {
+-		#define S(c, x) case c: loop_sample=nettou_##x; loop_sample_size=sizeof(nettou_##x) / sizeof(nettou_##x[0]); break
+-		S(0x0,0); S(0x1,1); S(0x2,2); S(0x3,3); S(0x4,4); S(0x5,5); S(0x6,6); S(0x7,7);
+-		S(0x8,8); S(0x9,9); S(0xa,a); S(0xb,b); S(0xc,c); S(0xd,d); S(0xe,e); S(0xf,f);
+-		#undef S
+-		default: break;
+-	}
++	loop_sample=rm->samples[value&0xf];
++	loop_sample_size=rm->sampleLengths[value&0xf];
++	if (!loop_sample) { samplePlayerReset(rm->samplePlayer); return; }
+ 	
+ 	if (!idle) {
+ 		if (samplePlayerIsLooping(rm->samplePlayer)) {
+@@ -244,6 +243,10 @@
+ 
+     rm = malloc(sizeof(RomMapperNettouYakyuu));
+     rm->samplePlayer = samplePlayerCreate(boardGetMixer(), MIXER_CHANNEL_PCM, 8, 11025);
++    for (unsigned int i = 0; i < 16; ++i) {
++        rm->samples[i] = i < 16 ? flipLoadSample("nettou", i, &rm->sampleLengths[i]) : NULL;
++        if (!rm->samples[i]) rm->sampleLengths[i] = 0;
++    }
+     rm->deviceHandle = deviceManagerRegister(ROM_NETTOUYAKYUU, &callbacks, rm);
+     slotRegister(slot, sslot, startPage, 4, NULL, NULL, write, destroy, rm);
+ 
+--- a/Src/Memory/romMapperKonamiKeyboardMaster.c
++++ b/Src/Memory/romMapperKonamiKeyboardMaster.c
+@@ -26,7 +26,6 @@
+ ******************************************************************************
+ */
+ #include "romMapperKonamiKeyboardMaster.h"
+-#include "VLM5030VoiceData.h"
+ #include "MediaDb.h"
+ #include "SlotManager.h"
+ #include "DeviceManager.h"
+@@ -129,7 +128,7 @@
+     RomMapperKonamiKeyboardMaster* rm;
+     int i;
+ 
+-    if (size != 0x4000) {
++    if (size != 0x4000 || !voiceRom || voiceSize != 0x4000) {
+         return 0;
+     }
+ 
+@@ -143,16 +142,8 @@
+     rm->romData = malloc(size);
+     memcpy(rm->romData, romData, size);
+ 
+-    rm->voiceData = calloc(1, 0x4000);
+-    if (voiceRom != NULL) {
+-        if (voiceSize > 0x4000) {
+-            voiceSize = 0x4000;
+-        }
+-        memcpy(rm->voiceData, voiceRom, voiceSize);
+-    }
+-    else {
+-        memcpy(rm->voiceData, voiceData, 0x4000);
+-    }
++    rm->voiceData = malloc(0x4000);
++    memcpy(rm->voiceData, voiceRom, 0x4000);
+ 
+     rm->vlm5030 = vlm5030Create(boardGetMixer(), rm->voiceData, 0x4000);
+     rm->slot  = slot;

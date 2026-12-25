@@ -11,10 +11,10 @@ import build
 stock = build.selected_cores(True)
 selected = build.selected_cores(True, bundle=True)
 keys = {r[0] for r in selected}
-excluded = {'bluemsx', 'xrick', 'reminiscence'}
+excluded = {'xrick', 'reminiscence'}
 rebuilt_keys = set(build.source_built_cores())
-assert rebuilt_keys == {'2048', '81', 'cap32', 'race', 'theodore', 'vecx', 'freechaf', 'freeintv', 'jumpnbump', 'numero', 'prboom', 'tyrquake', 'mame2000'}
-assert len(stock) == 70 and len(selected) == len(keys) == 67
+assert rebuilt_keys == {'2048', '81', 'bluemsx', 'cap32', 'race', 'theodore', 'vecx', 'freechaf', 'freeintv', 'jumpnbump', 'numero', 'prboom', 'tyrquake', 'mame2000'}
+assert len(stock) == 70 and len(selected) == len(keys) == 68
 assert {r[0] for r in stock} - keys == excluded
 assert {r[0] for r in build.selected_cores(False)} == {'gambatte', 'gearboy'}
 assert {r[0] for r in build.selected_cores(False, True)} == {'gambatte', 'gearboy', 'gpsp'}
@@ -66,4 +66,4 @@ with tempfile.TemporaryDirectory() as workdir:
         assert (cores / (key + '_libretro.so')).read_bytes() == ('rebuilt ' + key).encode()
     assert (cores / 'gpsp_libretro.so').read_bytes() == b'override'
     assert not main.exists()
-print('PASS: 67 selected bundle cores, no excluded or replaced stock binaries, compact profiles unchanged')
+print('PASS: 68 selected bundle cores, no excluded or replaced stock binaries, compact profiles unchanged')

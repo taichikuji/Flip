@@ -1,5 +1,6 @@
 2048
 81
+bluemsx
 cap32
 freechaf
 freeintv

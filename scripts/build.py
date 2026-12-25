@@ -360,6 +360,9 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
             rebuilt[key] = target
             evidence = Path(pins[key][3])
             shutil.copyfile(target / evidence, notices / f"{key}-{evidence.name}")
+            if key == "bluemsx":
+                header = (target / "Src/VideoChips/V9938.c").read_text().split("*/", 1)[0] + "*/\n"
+                (notices / "bluemsx-V9938.txt").write_text(header)
         shutil.copyfile(rebuilt["2048"] / "TIC-80.txt", notices / "2048-TIC-80.txt")
         shutil.copyfile(KIT / "docs/external-core-firmware.md", notices / "external-core-firmware.md")
     install_games(main, root, work, parity, overrides, candidate, rebuilt)

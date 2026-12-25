@@ -114,4 +114,21 @@ with tempfile.TemporaryDirectory() as work:
     assert 'savestate_auto_save = "false"' in (workdir / "game.cfg").read_text()
     assert cfg.read_text() == 'savestate_auto_save = "true"\n'
     assert run(name)[0:3] == ["--config", str(cfg), "-L"]
+    (root / "systems").open("a").write("reminiscence\tFlashback\tmap\n")
+    (root / "reminiscence_libretro.so").write_bytes(b"core")
+    flashback = games / "Flashback"
+    flashback.mkdir()
+    (flashback / "level1.map").write_bytes(b"fixture")
+    assert "missing FB_TXT.FNT" in run("Flashback/level1.map", 1, "reminiscence")
+    for asset in ("fb_txt.fnt", "global.icn", "global.spc", "perso.spr", "perso.off", "logos.cmd", "logos.pol", "engcine.txt", "engcine.bin"):
+        (flashback / asset).write_bytes(b"fixture")
+    assert run("Flashback/level1.map", core_id="reminiscence")[-1] == str(flashback / "level1.map")
+    (flashback / "engcine.bin").unlink()
+    (flashback / "fr_cine.txt").write_bytes(b"fixture")
+    (flashback / "fr_cine.bin").write_bytes(b"fixture")
+    assert "missing cinematic resources" in run("Flashback/level1.map", 1, "reminiscence")
+    (flashback / "fb_txt.fnt").unlink()
+    (flashback / "demo_uk.aba").write_bytes(b"fixture")
+    assert run("Flashback/level1.map", core_id="reminiscence")[-1] == str(flashback / "level1.map")
+    print("PASS: legacy Flashback missing startup data rejected; full PC/demo layouts allowed")
     print("PASS: metadata-driven saves, isolated display and firmware, per-core auto-state defaults")

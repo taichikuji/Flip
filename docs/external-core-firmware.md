@@ -66,3 +66,17 @@ other selected emulators are unaffected.
 These builds have passed host initialization smoke tests and ARMv5
 cross-compilation; actual gameplay, audio, saves and speed on the V90
 still need hardware validation. No firmware or boot snapshot from these five cores is shipped.
+
+## blueMSX
+
+Use the upstream `Machines` and `Databases` directory layout under `DATA/BIOS`
+with firmware you may use (for example the BSD-licensed C-BIOS). The V9938
+command engine explicitly permits distribution as part of an MSX emulator;
+its original notice is included. The original MSX cartridge mapper code is
+preserved; optional user-provided unsigned 8-bit PCM samples at 11025 Hz for
+Playball and Nettou Yakyuu go under `DATA/BIOS/blueMSX/playball/` (hexadecimal
+filenames `0.raw` through `e.raw`, index 5 reuses 0) and
+`DATA/BIOS/blueMSX/nettou/` (`0.raw` through `f.raw`). Missing samples are silent.
+Konami Keyboard Master requires its separate 16 KiB `<cartridge>_voice.rom`
+next to the cartridge, as already supported by upstream. No manufacturer ROM
+or recorded cartridge samples are shipped in Flip.

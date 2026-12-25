@@ -40,6 +40,28 @@ core=/usr/lib/libretro/${id}_libretro.so
 [ -s "$core" ] || fail "$id core missing. Reflash Flip SYSTEM."
 [ -x /bin/retroarch ] || fail "RetroArch missing. Reflash Flip SYSTEM."
 
+# The legacy Flashback engine dereferences missing startup resources.
+# Its file system searches the selected game's directory recursively.
+if [ "$id" = reminiscence ]; then
+    game_dir=${rom%/*}
+    has_asset() {
+        [ -n "$(/bin/busybox find "$game_dir" -type f -iname "$1" -size +0c -print -quit)" ]
+    }
+    if ! has_asset DEMO_UK.ABA; then
+        for asset in FB_TXT.FNT GLOBAL.ICN GLOBAL.SPC PERSO.SPR PERSO.OFF; do
+            has_asset "$asset" || fail "Flashback: missing $asset. Copy the complete PC game data."
+        done
+        for asset in LOGOS.CMD LOGOS.POL; do
+            has_asset "$asset" || fail "Flashback: missing $asset. Copy the complete PC game data."
+        done
+        for prefix in ENG FR_ GER SPA ITA; do
+            if has_asset "${prefix}CINE.TXT"; then break; fi
+        done
+        has_asset "${prefix}CINE.TXT" && has_asset "${prefix}CINE.BIN" || \
+            fail "Flashback: missing cinematic resources. Copy the complete PC game data."
+    fi
+fi
+
 # Keep the extension and the relative path so duplicate titles cannot share saves.
 slot=$1
 legacy=
