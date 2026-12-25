@@ -210,7 +210,7 @@ Device grants, VT restoration and sound on the speaker need a V90.
 ## Bundle core ARM load and content checks
 
 After extracting a bundle SYSTEM, use the Zig toolchain from its build and
-static `qemu-arm` to test the fourteen rebuilt cores against the actual target
+static `qemu-arm` to test all 68 selected cores against the actual target
 libc. This catches unresolved symbols that a successful host build misses.
 
 ```sh

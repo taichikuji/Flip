@@ -105,7 +105,9 @@ boot component. See [core source pins](../licenses/Beta2.md) and
 `./scripts/build-release-inputs.sh dist/release-candidate` stages inputs
 for the selected bundle, rather than automatically distributing everything
 in the original Miyoo image. Its core source archive checks use the pins and
-gitlinks in `licenses/`. The thirteen source-built cores are prepared by exactly
+gitlinks in `licenses/`. For ECWolf the libretro build uses `src/libretro/libretro-common`.
+The three SDL submodules belong to the standalone port and stay out of the bundle inputs.
+The [locally built cores](../scripts/source-built-cores.txt) are prepared by exactly
 the same font/firmware substitution or targeted repair steps used to compile them. Firmware
 files required at runtime are not part of the source inputs or the image. Buildroot's targeted `legal-info`
 collects the imported userspace package sources, patches, configuration and

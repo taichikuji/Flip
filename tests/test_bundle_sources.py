@@ -17,6 +17,7 @@ pins, gitlinks = sources.source_rows()
 assert len(pins) == 68
 assert {p[0] for p in pins} == {p[0] for p in sources.selected_cores(True, bundle=True)}
 assert {r[0] for r in gitlinks} <= {p[0] for p in pins}
+assert [r[1] for r in gitlinks if r[0] == 'ecwolf'] == ['src/libretro/libretro-common']
 with tempfile.TemporaryDirectory() as work:
     work = Path(work)
     fixture = work / 'test.tar.gz'

@@ -114,7 +114,11 @@ def source_rows():
     if len(result) != len(selected) or {row[0] for row in result} != selected:
         raise ValueError('bundle source pins do not match selected cores')
     gitlinks = [line.split('\t') for line in (KIT / 'licenses/beta2-gitlinks.tsv').read_text().splitlines()]
-    return result, [row for row in gitlinks if row[0] in selected]
+    # ECWolf's src/libretro/Makefile.common uses libretro-common, not the
+    # standalone port's SDL submodules. Keep all upstream pins in licenses/.
+    standalone = {'deps/SDL', 'deps/SDL_mixer', 'deps/SDL_net'}
+    return result, [row for row in gitlinks if row[0] in selected
+                    and not (row[0] == 'ecwolf' and row[1] in standalone)]
 
 
 def main(dest):
