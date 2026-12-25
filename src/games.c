@@ -43,6 +43,7 @@ struct games {
     struct core cores[72];
     unsigned ncores;
     struct rom *roms;
+    unsigned short start[SYSTEM_COUNT + 1]; // offsets in the sorted catalog (at most ROM_LIMIT)
     unsigned nroms, index, option, choices[72], npacks;
     unsigned home_first, list_first_row;
     unsigned recent[RECENT_LIMIT], nrecent; // indices into the existing catalog
@@ -317,8 +318,7 @@ static void restore(struct games *g)
                 g->resume = NULL;
                 return;
             }
-            g->index = 0;
-            while (i && g->roms[i - 1].sys == g->sys) { --i; ++g->index; }
+            g->index = i - g->start[g->sys];
             free(g->resume);
             g->resume = NULL;
             return;
@@ -360,6 +360,7 @@ static void load_cache(struct games *g)
     if (!f) return;
     for (unsigned i = 0; i < g->nroms; ++i) free(g->roms[i].path);
     g->nroms = 0;
+    memset(g->start, 0, sizeof g->start);
     char line[PATH_CAP + 32];
     while (g->nroms < ROM_LIMIT && fgets(line, sizeof line, f)) {
         char *end = strchr(line, '\n'), *path = strchr(line, '\t');
@@ -377,19 +378,21 @@ static void load_cache(struct games *g)
         char *copy = strdup(path);
         if (!copy) break;
         g->roms[g->nroms++] = (struct rom){copy, s};
+        ++g->start[s + 1];
     }
     fclose(f);
     qsort(g->roms, g->nroms, sizeof *g->roms, compare_rom);
+    for (int s = 0; s < system_count; ++s) g->start[s + 1] += g->start[s];
     load_recent(g);
     restore(g);
 }
 
-struct games *games_open(void)
+static void games_autostart(struct games *g);
+
+struct games *games_open(bool boot)
 {
     struct games *g = calloc(1, sizeof *g);
     if (!g) return NULL;
-    g->roms = calloc(ROM_LIMIT, sizeof *g->roms);
-    if (!g->roms) { free(g); return NULL; }
     g->sys = -1;
     g->charge = -1;
     g->refresh = true;
@@ -425,6 +428,10 @@ struct games *games_open(void)
         }
         fclose(f);
     }
+    // Auto-start validates the journal entry directly. Only the menu needs the catalog.
+    if (boot) games_autostart(g);
+    g->roms = calloc(ROM_LIMIT, sizeof *g->roms);
+    if (!g->roms) { free(g); return NULL; }
     if (!access(MOUNTED, F_OK)) load_cache(g);
     return g;
 }
@@ -447,21 +454,17 @@ bool games_scan_pending(const struct games *g)
 
 static unsigned range(const struct games *g, int sys, unsigned *first)
 {
-    unsigned i = 0;
-    while (i < g->nroms && g->roms[i].sys < sys) ++i;
-    *first = i;
-    while (i < g->nroms && g->roms[i].sys == sys) ++i;
-    return i - *first;
+    *first = g->start[sys];
+    return g->start[sys + 1] - *first;
 }
 
 static unsigned visible(const struct games *g, int *out)
 {
     unsigned n = 0;
-    int prev = -1;
-    for (unsigned i = 0; i < g->nroms; ++i) {
+    for (unsigned i = 0; i < g->nroms;) {
         int s = g->roms[i].sys;
-        if (s != prev) out[n++] = s;
-        prev = s;
+        out[n++] = s;
+        i = g->start[s + 1];
     }
     return n;
 }
@@ -483,6 +486,7 @@ void games_release_cache(struct games *g)
     free(g->roms);
     g->roms = NULL;
     g->nroms = g->nrecent = 0;
+    memset(g->start, 0, sizeof g->start);
 }
 
 bool games_update(struct games *g)
@@ -984,9 +988,9 @@ static bool launch(struct games *g, int sys, const char *path, bool boot)
     return true;
 }
 
-void games_autostart(struct games *g)
+static void games_autostart(struct games *g)
 {
-    if (!g || !autostart_enabled() || !lock_data()) return;
+    if (!autostart_enabled() || !lock_data()) return;
     // The visible list filters missing games. Never silently boot its runner-up.
     FILE *f = read_file(RECENT);
     char path[PATH_CAP];
@@ -1018,7 +1022,7 @@ bool games_key(struct games *g, int key)
     if (!g) return key != KEY_LEFTCTRL;
     g->notice = NULL;
     int rows[SYSTEM_COUNT];
-    unsigned n = visible(g, rows), first;
+    unsigned consoles = visible(g, rows), n = consoles, first;
     int sys = option_sys(g, rows, n);
     if (g->editing) return sys < 0 || edit_key(g, key, sys);
     if (key == KEY_SPACE) { g->refresh = true; return true; }
@@ -1036,7 +1040,7 @@ bool games_key(struct games *g, int key)
     if (key == KEY_DOWN && g->index + 1 < n) ++g->index;
     if (key == KEY_LEFT) g->index = g->index > FILE_ROWS ? g->index - FILE_ROWS : 0;
     if (key == KEY_RIGHT && n) g->index = g->index + FILE_ROWS < n ? g->index + FILE_ROWS : n - 1;
-    sys = option_sys(g, rows, visible(g, rows));
+    sys = option_sys(g, rows, consoles);
     if (sys < 0) return true;
     const char *path = selected(g);
     if (key == KEY_LEFTSHIFT) {

@@ -14,7 +14,7 @@ static char args[5][PATH_CAP];
 static unsigned launches, starting_frames;
 
 bool screen_open(void) { return true; }
-void screen_close(void) { assert(starting_frames == launches + 1); }
+void screen_close(void) {}
 bool screen_status(const char *title, const char *line)
 {
     assert(!strcmp(title, "GAMES") && !strcmp(line, "STARTING GAME..."));
@@ -26,6 +26,14 @@ void screen_files(const struct file_view *v) { seen = *v; }
 static int capture(const char *file, char *const arg[])
 {
     assert(!strcmp(file, "/bin/flip-helper") && !strcmp(arg[1], "--game"));
+    if (arg[7]) {
+        assert(!strcmp(arg[7], "--boot") && !strcmp(arg[2], "Sample.gb"));
+        assert(starting_frames == launches);
+        assert(!rename(CACHE ".saved", CACHE));
+        errno = ENOENT;
+        return -1;
+    }
+    assert(starting_frames == launches + 1);
     for (unsigned i = 0; i < 5; ++i) strcpy(args[i], arg[i + 2]);
     ++launches;
     errno = ENOENT;
@@ -93,7 +101,7 @@ int main(int argc, char **argv)
     file(DATA "/BIOS/unrelated/scph1001.bin", "mock");
 
     file(FLIP_CPU_CLOCK_RATE, "600000000\n");
-    struct games *g = games_open();
+    struct games *g = games_open(false);
     assert(g && !g->nroms);
     assert(!strcmp(get_profile("gb").core, "gearboy"));
     assert(!strcmp(effective(g, 1, "Example.gbc", NULL, false).core, "gambatte"));
@@ -103,6 +111,10 @@ int main(int argc, char **argv)
     assert(!display_available(0, DISPLAY_MIX) && display_available(0, DISPLAY_SOFT));
     settled(g);
     assert(g->nroms == 3 && !g->scanner);
+    unsigned first;
+    assert(range(g, 0, &first) == 1 && first == 0);
+    assert(range(g, 1, &first) == 0 && first == 1);
+    assert(range(g, 2, &first) == 2 && first == 1);
     struct stat created;
     assert(!stat(DATA "/ROMs/ps1", &created) && S_ISDIR(created.st_mode));
     assert(!stat(DATA "/ROMs/gb", &created) && S_ISDIR(created.st_mode));
@@ -155,7 +167,7 @@ int main(int argc, char **argv)
     games_close(g);
     struct profile unsupported = {.core = "fceumm", .bios = "Missing", .aspect = -1};
     assert(save_profile("gba/Other.GBA", unsupported, NULL, -1));
-    g = games_open(); // fresh process / cached index before scanning
+    g = games_open(false); // fresh process / cached index before scanning
     assert(g && g->nroms == 4);
     struct profile fallback = effective(g, 2, "gba/Other.GBA", NULL, false);
     assert(!strcmp(fallback.core, "mgba") && !strcmp(fallback.bios, "@"));
@@ -184,14 +196,14 @@ int main(int argc, char **argv)
     // launcher learns of the marker. A cached index is not proof of freshness.
     file(DATA "/ROMs/late.gb", "rom");
     file(GENERATION, "");
-    g = games_open();
+    g = games_open(false);
     assert(g && g->nroms == 5);
     games_resume(g, "gba/pokemon emerald.gba", "0");
     settled(g);
     assert(g->nroms == 6 && !strcmp(selected(g), "gba/pokemon emerald.gba"));
     assert(access(GENERATION, F_OK) == -1 && errno == ENOENT);
     games_close(g);
-    g = games_open();
+    g = games_open(false);
     games_resume(g, "gba/pokemon emerald.gba", "0");
     assert(!games_update(g) && !games_scan_pending(g));
     games_close(g);
@@ -213,7 +225,7 @@ int main(int argc, char **argv)
          "FILE ../gba/Foreign.bin BINARY\n TRACK 02 AUDIO\n");
     file(DATA "/ROMs/ps1/DoNotHide.bin", "rom");
     file(DATA "/ROMs/gba/Foreign.bin", "rom");
-    g = games_open();
+    g = games_open(false);
     g->refresh = true;
     settled(g);
     assert(g->nroms == 12); // Five previous entries, six PS1 entries, one unreferenced GBA BIN.
@@ -227,6 +239,7 @@ int main(int argc, char **argv)
     games_release_cache(g);
     games_release_cache(g); // Empty catalogs and repeated app launches are safe.
     assert(!g->roms && !g->nroms && !g->refresh);
+    assert(!range(g, 2, &first) && first == 0);
     assert(!games_update(g) && !g->roms && !games_scan_pending(g));
     games_show(g); // Reopen the index only when Games is displayed.
     assert(g->nroms == 12 && !strcmp(selected(g), "gba/pokemon emerald.gba"));
@@ -244,7 +257,7 @@ int main(int argc, char **argv)
     games_close(g);
     // Home uses only the existing catalog: no empty systems or dead collections.
     file(RECENT, "");
-    g = games_open();
+    g = games_open(false);
     int consoles[SYSTEM_COUNT];
     unsigned nc = visible(g, consoles);
     assert(games_home_count(g) == nc + 2);
@@ -264,7 +277,11 @@ int main(int argc, char **argv)
     remember(g, "Sample.gb");
     assert(g->nrecent == RECENT_LIMIT && !strcmp(g->roms[g->recent[0]].path, "Sample.gb"));
     games_close(g);
-    g = games_open();
+    // The catalog becomes available only after the direct handoff fails.
+    file(AUTOSTART, "");
+    assert(!rename(CACHE, CACHE ".saved"));
+    g = games_open(true);
+    assert(!unlink(AUTOSTART));
     assert(g->nrecent == RECENT_LIMIT && !strcmp(games_home_title(g, 0), "Recently Played"));
     assert(!games_home_options(g, 0)); // Recently Played
     assert(!games_home_options(g, games_home_count(g) - 2)); // Apps
@@ -286,7 +303,7 @@ int main(int argc, char **argv)
     assert(!strcmp(selected(g), recent_path) && g->index == 1);
     assert(!strcmp(seen.notice, "CANNOT START FLIP HELPER"));
     games_close(g);
-    g = games_open();
+    g = games_open(false);
     assert(!strcmp(g->roms[g->recent[0]].path, "Sample.gb"));
     remember(g, recent_path);
     games_resume(g, recent_path, "0");
@@ -294,7 +311,7 @@ int main(int argc, char **argv)
     assert(!games_key(g, KEY_LEFTCTRL));
     assert(games_home_enter(g, 0));
     games_close(g);
-    g = games_open();
+    g = games_open(false);
     games_resume(g, recent_path, "RETROARCH STOPPED: SIGNAL 11");
     assert(!strcmp(selected(g), recent_path) && !strcmp(g->notice, "RETROARCH STOPPED: SIGNAL 11"));
     games_close(g);
@@ -302,7 +319,7 @@ int main(int argc, char **argv)
 
     // Missing files are omitted even with a stale catalog and no scan.
     assert(!unlink(DATA "/ROMs/Sample.gb"));
-    g = games_open();
+    g = games_open(false);
     for (unsigned i = 0; i < g->nrecent; ++i)
         assert(strcmp(g->roms[g->recent[i]].path, "Sample.gb"));
     assert(g->nrecent == RECENT_LIMIT - 1);
@@ -311,7 +328,7 @@ int main(int argc, char **argv)
     // Absent DATA must not create fallback history outside the mounted volume.
     struct stat journal;
     assert(!stat(RECENT, &journal) && !unlink(MOUNTED));
-    g = games_open();
+    g = games_open(false);
     assert(!g->nroms && !g->nrecent && games_home_count(g) == 2);
     assert(!strcmp(games_home_title(g, 0), "Apps"));
     assert(!strcmp(games_home_title(g, 1), "Settings"));

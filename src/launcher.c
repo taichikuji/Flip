@@ -289,8 +289,7 @@ int main(int argc, char **argv)
     if (max <= 0 || level <= 0 || level > max)
         max = -1;
     bool blank = false, opened = resumed;
-    struct games *games = preview ? NULL : games_open();
-    if (boot) games_autostart(games);
+    struct games *games = preview ? NULL : games_open(boot);
     unsigned home_index = 0;
     if (resumed) {
         games_resume(games, argv[2], argv[3]);
