@@ -11,8 +11,8 @@
 #include <string.h>
 #include <unistd.h>
 
-static unsigned char framebuffer[320 * 240 * 4];
-static unsigned bytes = 2;
+static _Alignas(2) unsigned char framebuffer[320 * 240 * 4];
+static unsigned bytes = 2, padding, offset;
 static int mode = KD_TEXT;
 static int text_switches, maps, unmaps;
 
@@ -32,14 +32,14 @@ int __wrap_ioctl(int device, unsigned long request, ...)
         assert(device == 3);
         *va_arg(args, struct fb_fix_screeninfo *) = (struct fb_fix_screeninfo){
             .type = FB_TYPE_PACKED_PIXELS, .visual = FB_VISUAL_TRUECOLOR,
-            .line_length = 320 * bytes, .smem_len = sizeof framebuffer,
+            .line_length = 320 * bytes + padding, .smem_len = sizeof framebuffer,
         };
         break;
     case FBIOGET_VSCREENINFO: {
         assert(device == 3);
         struct fb_var_screeninfo *v = va_arg(args, struct fb_var_screeninfo *);
         *v = (struct fb_var_screeninfo){
-            .xres = 320, .yres = 240, .bits_per_pixel = bytes * 8,
+            .xres = 320, .yres = 240, .xoffset = offset, .yoffset = offset, .bits_per_pixel = bytes * 8,
             .red = {11, 5, 0}, .green = {5, 6, 0}, .blue = {0, 5, 0},
         };
         if (bytes != 2) {
@@ -152,6 +152,23 @@ int main(void)
     screen_close();
     assert(__wrap_ioctl(0, KDSETMODE, KD_TEXT) == 0 && text_switches == 1);  // Explicit terminal only.
     assert(maps == 5 && unmaps == maps);
+    // Odd pitch alternates aligned and unaligned RGB565 rows. Check every
+    // pixel against a packed frame and keep the virtual-screen margins intact.
+    static unsigned char packed[240][640];
+    assert(screen_open() && screen_theme(2, 0, false));
+    memcpy(packed, framebuffer, sizeof packed);
+    screen_close();
+    memset(framebuffer, 0xa5, sizeof framebuffer);
+    padding = 5;
+    offset = 1;
+    assert(screen_open() && screen_theme(2, 0, false));
+    for (unsigned y = 0; y < 240; ++y) {
+        unsigned char *line = framebuffer + (y + 1) * 645 + 2;
+        assert(!memcmp(line, packed[y], sizeof packed[y]));
+        assert(line[-1] == 0xa5 && line[640] == 0xa5);
+    }
+    screen_close();
+    padding = offset = 0;
     for (bytes = 3; bytes <= 4; ++bytes) {
         assert(screen_open() && screen_theme(2, 0, false));
         assert(!memcmp(framebuffer, "\x1a\x1c\x21\0", bytes));

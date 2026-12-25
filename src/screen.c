@@ -310,6 +310,15 @@ static bool present(void)
     for (unsigned y = 0; y < HEIGHT; ++y) {
         unsigned char *dst = fb + (y + var.yoffset) * fix.line_length
                                 + var.xoffset * bytes;
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+        // V90: one halfword store per pixel. An odd pitch can misalign alternate rows.
+        if (bytes == 2 && !((uintptr_t)dst & 1)) {
+            uint16_t *row = (uint16_t *)dst;
+            for (unsigned x = 0; x < WIDTH; ++x)
+                row[x] = (uint16_t)native[pixels[y][x]];
+            continue;
+        }
+#endif
         for (unsigned x = 0; x < WIDTH; ++x) {
             uint32_t color = native[pixels[y][x]];
             for (unsigned b = 0; b < bytes; ++b)
