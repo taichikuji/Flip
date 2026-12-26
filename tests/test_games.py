@@ -57,10 +57,18 @@ with tempfile.TemporaryDirectory() as work:
     assert run(name) == ["--config", str(cfg), "-L", str(core), "-s", f"{home}/saves/{name}/",
                          "-S", f"{home}/states/{name}/", str(rom)]
     assert cfg.read_bytes() == (etc / "retroarch.cfg").read_bytes()
-    custom = f'system_directory = "{data}/RetroArch/system"\nfps_show = "true"\n'
-    cfg.write_text(custom)
+    # Interrupted first launch can leave an empty configuration on DATA.
     for folder in ("saves", "states"):
         (home / folder / name / "keep").write_text("saved")
+    cfg.write_bytes(b"")
+    cfg.with_suffix(".cfg.new").write_text("incomplete")
+    assert run(name)[0:3] == ["--config", str(cfg), "-L"]
+    assert cfg.read_bytes() == (etc / "retroarch.cfg").read_bytes()
+    assert not cfg.with_suffix(".cfg.new").exists()
+    for folder in ("saves", "states"):
+        assert (home / folder / name / "keep").read_text() == "saved"
+    custom = f'system_directory = "{data}/RetroArch/system"\nfps_show = "true"\n'
+    cfg.write_text(custom)
     other = "Title $(false).gb"
     (games / other).write_bytes(bytes(32768))
     run(other)

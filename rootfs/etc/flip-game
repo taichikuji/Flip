@@ -74,7 +74,8 @@ if [ "$pack" != @ ]; then
 fi
 mkdir -p "$saves" "$states" "$firmware" || fail "Cannot create RetroArch folders on DATA."
 cfg=$HOME/retroarch.cfg
-if [ ! -e "$cfg" ]; then
+# A power loss can leave a zero-byte config even after the rename.
+if [ ! -e "$cfg" ] || { [ -f "$cfg" ] && [ ! -s "$cfg" ]; }; then
     cat /etc/retroarch.cfg > "$cfg.new" && /bin/busybox mv "$cfg.new" "$cfg" ||
         fail "Cannot save RetroArch settings on DATA."
 fi
