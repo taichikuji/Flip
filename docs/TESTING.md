@@ -16,10 +16,28 @@ results.
 | Platform and performance | [Cloud audit and hardening](CLOUD-1.0-AUDIT.md) · [Kernel experiment](KERNEL-REVIEW.md) |
 | Interface | [Native UI](renders/native-ui.md) · [Launcher UI verification](renders/minui-validation.md) |
 
-See the [dev31 test results and manifests](release-audit/dev31/README.md) for both build profiles.
+Historical inventories cover [dev31](release-audit/dev31/README.md)
+and [dev30](release-audit/dev30-full/README.md).
 
-The [full dev30 inventory](release-audit/dev30-full/README.md) records the
-70-core artifact separately from the compact tests below.
+## v1.0.0 compatibility after cleanup
+
+Compared the [official manifest](release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries)
+with a 68-core build based on `42f2370`. The build reused pinned inputs and
+the matching kernel. Of 127 binary hashes, 124 matched, including all cores.
+The stripped ARM launcher, menu and storage tool shrank by 1,200, 120 and
+104 bytes respectively. The compact image remains 137 MiB.
+
+Host regressions passed. QEMU ARM926 loaded all 68 cores and exercised
+GB/GBC saves, states and launcher return. FAT32 fixtures at 2, 16 and
+64 GB preserved a 5,243,007-byte file. Invalid labels were refused without
+rewriting either header.
+
+The 32 MiB guest initialized a fresh 512 MiB virtual card after confirmation,
+activated P3 and retained an Explorer file across shutdowns. A separate copy
+of a card initialized by v1.0.0 booted with the rebuilt SYSTEM and retained
+the same file, Games.ini and Music profile. The final test image used the
+release permissions for cached kernel modules. All 550 remaining SquashFS
+entries matched the original modes and owners. No physical V90 was used.
 
 ## Launcher on ARM926, 25 December 2026
 
@@ -118,8 +136,8 @@ python3 tests/v90-vm/compact.py dist/Flip-v90-candidate.img.xz .vm-squashfs /tmp
 python3 tests/v90-vm/serial.py /tmp/v1-cycles/3.img .vm-squashfs
 ```
 
-- Host and ARM926 user-mode checks passed. FAT32 2/16/64 GB fixtures and
-  legacy DATA preserved 5,243,007 bytes. Foreign layouts refused. Tested
+- Host and ARM926 user-mode checks passed. FAT32 2/16/64 GB fixtures
+  preserved 5,243,007 bytes. Foreign layouts refused. Tested
   launcher and power menu, ARM game return, SRAM and states, MTP interlock,
   failure recovery, Terminal PTY as UID 1002, GMU and Pixel Reader draw/exit,
   missing SDL, and MTP packet upload/download after responder restart.
@@ -159,8 +177,7 @@ The v1.0.0 image preserves the tested dev35 BOOT and SYSTEM payload
 except for `flip-storage`, compiled from `d6eb2a0` for the standard SWAP
 label. All 68 core files, remaining regular files, symlinks and modes
 match dev35. The repacked image passed the root filesystem and core hash
-checks, compact/full swap fixtures (including legacy FLIPSWAP), boot
-setup checks and XZ integrity. The final image itself has not been
+checks, compact/full swap fixtures, boot setup checks and XZ integrity. The final image itself has not been
 separately booted on a physical device; no fresh FPS, battery life or
 full hardware coverage is claimed.
 
@@ -297,8 +314,7 @@ No `unsafe/` ROM was run.
 
 ### Archived test artifact
 
-The only compact image currently in `dist` is the prior private test image,
-not an image built from current `main`.
+This inventory describes a private test image built before v1.0.0.
 
 - Raw image SHA-256: `104fcaec3887608a52f4a4224178e69b00179f86e7c45024a768238a6efbd774`
 - Compressed image SHA-256: `13eaf15ab0268891eec03991247a3ce93481edac2a6674fd8980b045656ea25a`

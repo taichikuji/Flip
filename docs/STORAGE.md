@@ -2,9 +2,10 @@
 
 **For a fresh flash to a spare or backed-up card. Flashing erases the selected
 card.** On the first boot, Flip uses the free tail of that card for a separate
-FAT32 volume named **DATA**. New images use **BOOT**, **SYSTEM**, **SWAP** and **DATA**.
-Older cards keep their existing **FLIPBOOT**, **FLIPROOT**, **FLIPSWAP** and **FLIPDATA**
-labels; Flip does not rename or reformat them.
+FAT32 volume named **DATA**. The v1.0.0 layout uses **BOOT**, **SYSTEM**, **SWAP** and **DATA**.
+On an initialized card, Flip activates swap only with the exact SWAP label
+and mounts DATA only with the exact DATA label. It never relabels a volume.
+
 Keep the V90 on until Flip says **Safe to switch off now**. Then move the
 physical power switch to **OFF**, then **ON**. Flip does not restart itself.
 
@@ -24,13 +25,13 @@ screens. Routine diagnostics stay in RAM. See [failure reports](DIAGNOSTICS.md#f
 
 1. Shut down from Flip, then wait five seconds before moving the physical
    switch to OFF and removing the card.
-2. On the Mac, open **DATA** (or **FLIPDATA** on an existing card), not the boot volume. Copy a small file into Music
+2. On the Mac, open **DATA**, not the boot volume. Copy a small file into Music
    or ROMs, eject the card, and boot Flip again.
 3. Shut down, put the card back in the Mac, and verify your file is still
    there. The read-only Linux system partition may prompt macOS to initialize
    it; choose **Ignore**. You can also reach the same volume via **USB Tools → File Transfer** with an MTP client.
 
-Flip reserves 256 MiB of dedicated microSD swap on the card. **SWAP** (legacy **FLIPSWAP**) is
+Flip reserves 256 MiB of dedicated microSD swap on the card. **SWAP** is
 partition 3, immediately after SYSTEM. DATA is partition 4 and occupies
 the remaining space through the end of the card. Flip checks the partition table and the live device geometry
 before activating swap. Missing or invalid swap is logged without blocking
@@ -69,41 +70,9 @@ After the power cycle, check `/proc/swaps` over USB serial for
 can log “not enabled” before confirmation. Setup retries activation after
 initializing P3. A normal boot never repeats this initialization.
 
-## Full and older images
+## Full images
 
 Full images built with `FLIP_COMPACT=0` include 4 KiB of zeros after swap. Flashing the full
 image overwrites that span, including any old FAT32 backup boot sector at
 the proposed DATA start. Partition offsets and the installer check are
 unchanged. Back up the entire old card first: this is not an in-place update.
-
-Some older images (including dev24) end at swap. A normal flash only overwrites
-the image length, so they can leave stale DATA header bytes on reused cards.
-Flip refuses to format if those bytes are nonzero, shows **DATA NOT MOUNTED**
-on Home and records the refusal in `FLIPBOOT.TXT`.
-
-Use a fresh card, or **back up the entire old card first**. For a deliberate
-clean install to a backed-up card, append 4 KiB of zeros to a **copy of the
-uncompressed, unmodified Flip image** before flashing. This makes the flash
-overwrite those bytes too. This is not a migration or recovery procedure:
-it can destroy the old DATA volume's primary and backup boot sectors.
-Do not use it to recover missing files, or on an image of an installed card.
-
-In a terminal on Linux or macOS, with the original `.img` in the current
-directory (adjust the input name to match):
-
-```sh
-img=Flip-v90-dev.img
-out=Flip-v90-clean-install.img
-# Accept only the standard 128 MiB or 320 MiB SYSTEM image lengths.
-test ! -e "$out" && case "$(wc -c < "$img" | tr -d '[:space:]')" in
-    412090368|613416960)
-        (set -C; cat "$img" > "$out" && dd if=/dev/zero bs=4096 count=1 >> "$out")
-        ;;
-    *) echo "Unexpected image size; nothing written." >&2; false ;;
-esac
-```
-
-Flash the resulting file to the backed-up card, selecting the correct target.
-For the standard images, the added bytes start at LBA 804864 (128 MiB SYSTEM)
-or LBA 1198080 (320 MiB SYSTEM), with 512-byte sectors. Partition entries,
-including the start of DATA, do not move.

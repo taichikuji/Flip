@@ -8,13 +8,13 @@
 | U-Boot script and original image layout | [Buildroot board directory](https://github.com/MiyooCFW/buildroot/tree/fc489c06805c6e818c30a2e19664a2a6246d7f3e/board/miyoo) |
 | BusyBox static 1:1.37.0-6+b9, armel | [Debian source and packaging](https://sources.debian.org/src/busybox/1%3A1.37.0-6/) and [copyright notice](../licenses/BUSYBOX-COPYRIGHT.txt) |
 
-From dev3, boot binaries come from the musl `.img` inside the upstream release archive (dev0–dev2 used the uClibc variant). The boot binaries are extracted from the upstream release artifact, whose hash is recorded in `build.sh` and `scripts/build.py`. The source revisions are the release tag's gitlinks; byte-for-byte recompilation of those binaries has not been verified. See [MiyooCFW's upstream build guide](https://github.com/TriForceX/MiyooCFW/wiki/Build-Image-and-SDK) for the kernel/bootloader toolchain setup. For an upstream source build, check out the pinned release with submodules and pin the dependency commits explicitly instead of following the moving branch names in the old defconfigs. This is separate from Flip's tested image assembly process.
+Boot binaries come from the musl `.img` inside the upstream release archive. Its hash is recorded in `build.sh` and `scripts/build.py`. The source revisions are the release tag's gitlinks; byte-for-byte recompilation of those binaries has not been verified. See [MiyooCFW's upstream build guide](https://github.com/TriForceX/MiyooCFW/wiki/Build-Image-and-SDK) for the kernel/bootloader toolchain setup. For an upstream source build, check out the pinned release with submodules and pin the dependency commits explicitly instead of following the moving branch names in the old defconfigs. This is separate from Flip's tested image assembly process.
 
 Original components remain under their upstream licenses. The upstream releases and source links are provided alongside the image; no license change is implied.
 
-The dev2 power menu is compiled with the checksum-pinned [Zig 0.15.2 toolchain](https://ziglang.org/download/). Input mapping follows [the V90 keypad driver](https://github.com/MiyooCFW/kernel/blob/437e6d57f136f50678c2327cc9d6200b44df9a28/drivers/input/keyboard/miyoo_kbd.c).
+The power menu is compiled with the checksum-pinned [Zig 0.15.2 toolchain](https://ziglang.org/download/). Input mapping follows [the V90 keypad driver](https://github.com/MiyooCFW/kernel/blob/437e6d57f136f50678c2327cc9d6200b44df9a28/drivers/input/keyboard/miyoo_kbd.c).
 
-## Dev4 audio components
+## Audio components
 
 `aplay` (ALSA Utils 1.2.6), `libasound` and ALSA configuration (ALSA Lib
 1.2.6.1), and the musl loader/libc (1.2.2) are copied unchanged from the
@@ -31,7 +31,7 @@ Redistribution notices: [alsa-utils GPL-2.0](../licenses/alsa-utils-GPL-2.0.txt)
 [alsa-lib LGPL-2.1](../licenses/alsa-lib-LGPL-2.1.txt), and
 [musl copyright](../licenses/musl-COPYRIGHT.txt).
 
-## Dev7 USB file transfer
+## USB file transfer
 
 The uMTP Responder binary comes unchanged from the verified MiyooCFW Beta 2
 musl image. Its corresponding source is
@@ -40,7 +40,7 @@ pinned by [MiyooCFW’s Buildroot package](https://github.com/MiyooCFW/buildroot
 [GPL-3.0 license](../licenses/umtprd-GPL-3.0.txt). Flip supplies its own config
 that exports only the mounted DATA partition.
 
-## Dev8 data formatter
+## Data formatter
 
 The unmodified mkfs.fat binary comes from the same verified MiyooCFW Beta 2
 musl image.
@@ -118,7 +118,7 @@ source inputs and recipe, including any concrete missing variant recipe.
 
 The downloaded inputs can include files not needed by the actual V90 build;
 keep them local and package only the corresponding sources and relevant
-notices. In particular, the dev.28 PicoDrive and Snes9x 2002 variants still
+notices. In particular, the v1.0.0 PicoDrive and Snes9x 2002 variants still
 need their exact original build inputs or source rebuilds before their
 corresponding sources can be claimed complete. The selected core count and
 staged source files are not by themselves a legal clearance or proof of

@@ -20,8 +20,7 @@ Ambiguous formats such as ZIP or disc images need a system folder. See
 [the catalog and profiles guide](RETROARCH.md#catalog-and-per-game-profiles).
 Core demos that do not use a ROM are not listed in Games.
 
-Put user-supplied firmware in **DATA/BIOS**, beside ROMs. The old factory
-config path is rewritten on launch. Move any existing firmware yourself.
+Put user-supplied firmware in **DATA/BIOS**, beside ROMs.
 Gearboy retains its save paths. Other cores use
 `DATA/RetroArch/{saves,states}/.cores/<core>/<relative ROM path>/`.
 Enable hidden folders when inspecting the card. Config lives under

@@ -26,10 +26,7 @@ The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
 The first run seeds `DATA/RetroArch/retroarch.cfg` with aspect-preserving
 point scaling and no direct exit key. The audio defaults are ALSA, nearest
 resampling, 32,000 Hz output and 64 ms requested latency. Existing configs
-are preserved. For an older
-config, edit it while Flip is off: set `input_exit_emulator = "nul"`,
-`input_player1_r = "backspace"`, `video_dingux_ipu_keep_aspect = "true"`
-and `video_scale_integer = "false"`. Keep a copy of the old config.
+are preserved.
 SRAM and states mirror
 the full filename, e.g. for Gambatte and ROMs/GB/Test.gb look under
 `RetroArch/{saves,states}/.cores/gambatte/GB/Test.gb/`. Gearboy retains
@@ -124,8 +121,7 @@ single-pass horizontal Soft Aspect for GB/GBC instead.
 
 - PicoDrive now precedes Genesis Plus GX for Mega Drive if installed,
   consistent with the [MiyooCFW recommendation](https://github.com/TriForceX/MiyooCFW/wiki/RetroArch-Setup#recommended-cores-by-systems).
-  This updates core selection in lab builds only. An explicit core
-  preference wins. For an existing Genesis Plus GX save, select that core
+  An explicit core preference wins. For an existing Genesis Plus GX save, select that core
   again; save files are kept in separate folders by core.
 - Explicit shoulder bindings match Flip's V90 keypad: L1/R1 are
   Tab/Backspace and L2/R2 are Page Up/Page Down. The centre key opens
@@ -136,10 +132,7 @@ single-pass horizontal Soft Aspect for GB/GBC instead.
   change resolution. Keep aspect, or select Native Pixels for a small,
   correctly sized frame. Do not copy MHz or frameskip defaults from
   another firmware without game and audio measurements.
-- Validate a batch of consoles with the [local Tier 1 builder](TIER1-LOCAL.md) rather than
-  reflashing for each core. A passing VM launch is useful for that batch
-  but is not physical validation. The standard core list remains unchanged;
-  see [upstream core references](../licenses/Beta2.md).
+- See [upstream core references](../licenses/Beta2.md).
 
 ## Why this build
 
@@ -205,7 +198,7 @@ bash tests/terminal.sh "$root" "$work/tools/usr/include"
 ```
 
 [Music ARM procedure](KERNEL-REVIEW.md#reproduce-outside-the-checkout).
-The host suite covers metadata validation, the legacy save layout, isolated
+The host suite covers metadata validation, the v1.0.0 Gearboy save layout, isolated
 firmware/display overrides, and edit/save/reset of SD profiles. ALSA tests use tests/alsa-null.conf.
 
 **Direct QEMU** runs the restored ARM frontend and core four times with
@@ -397,26 +390,3 @@ installed by the normal build, and the 4 MiB candidate remains experimental
 until the consolidated physical session passes.
 
 For current main, use [the compact candidate](BUILD.md#compact-10-test-candidate).
-The historical three-core image can be assembled for the original test
-session without changing the standard build. `scripts/build-gba-candidate.py`
-accepts only the reviewed standard image (`ad10f1ea…`), 4 MiB core, Beta 2
-metadata and gpSP GPL text by their exact SHA-256. It creates a **new image
-file**, changes SYSTEM only, and never writes an input image or SD card:
-
-```sh
-python3 scripts/build-gba-candidate.py standard.img \
-  games-from-source/gpsp-4MiB_libretro.so gpsp_libretro.info \
-  games-gpsp-sources/gpSP/COPYING new-gba-candidate.img
-```
-
-The metadata is `gpsp_libretro.info` from libretro-core-info v1.16.0.3,
-SHA-256 `ec099aafce4e72b9fb41a92ff2d72c4fac2e107c0dd8521b1541c72e60b36307`.
-The candidate retains the stock frontend and adds only source-built gpSP,
-its metadata, GPL and experimental notice. It has no ROM or external BIOS.
-Two assemblies produced identical image SHA-256
-`8dd777cde5bf1d30a7d1539c686ba4d8c784fe2b8b8a23b79de77239d46e61af`.
-The image passed inode/permission checks and a 32 MiB guest ran its installed
-core without an override. The extracted root is created with an explicit
-umask so restrictive host defaults do not remove app read/execute access.
-Use a spare card for physical acceptance; this is neither an updater nor a
-supported GBA release.

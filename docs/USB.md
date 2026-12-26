@@ -21,16 +21,13 @@ gadget started on Flip, not that it connected to the Mac.
    or shutting down.
 4. Choose **USB Off** to close access. If either mode fails to appear on the
    Mac, choose **Save USB Log** while the cable is still connected and before
-   changing modes. After a clean shutdown, `FLIPUSB.TXT` is on **BOOT** (older cards: **FLIPBOOT**).
+   changing modes. After a clean shutdown, `FLIPUSB.TXT` is on **BOOT**.
    It records the MUSB role, UDC state and whether a gadget-side tty exists.
    A gadget-side tty is not proof of host enumeration.
 
 **Battery:** the System screen shows measured millivolts or `BAT UNKNOWN`.
 No estimated percentage or automatic shutdown is enabled. Note the reading
 while on battery and while plugged in; there is no need to run the battery flat.
-
-**Audio:** dev7 keeps the same tone and test controls, but enters at level 5
-after the report of loud speaker buzz at 7 and above. This is not a buzz fix.
 
 ## Original V90 checks for Mimitchi and Iván
 

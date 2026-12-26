@@ -172,10 +172,9 @@ SHA-256 `8dd777cde5bf1d30a7d1539c686ba4d8c784fe2b8b8a23b79de77239d46e61af`.
 It retains the standard frontend and all non-SYSTEM bytes, and adds only
 gpSP 4 MiB, pinned metadata and source/license notices. All 290 SYSTEM inodes
 passed ownership/mode checks. The first assembly experiment exposed umask-
-restricted executable modes; the builder now sets its extraction umask and
-the rebuilt images pass. The installed core passed the synthetic 32 MiB guest
-run without `--core-override`. The script rejects the unqualified 32 MiB core
-before creating output. See [the offline image recipe](RETROARCH.md#reproducible-cloud-gba-candidate).
+restricted executable modes; the experiment passed after setting an explicit
+extraction umask. The installed core passed the synthetic 32 MiB guest
+run without `--core-override`. See the [current three-core build](BUILD.md#compact-10-test-candidate).
 At this audit baseline the gpSP result was from a synthetic test. Later
 [physical checks](TESTING.md#physical-smoke-checks-already-confirmed)
 record Pokémon Emerald gameplay and saving on an original V90. PS1 remains

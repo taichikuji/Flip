@@ -29,16 +29,10 @@ The Snes9x base grants
 permit noncommercial distribution with notices. That does not grant rights
 to the hardware dump or supersede separate grants on linked code.
 
-## Dev25 download
+## Historical dev25 substitutions
 
-Dev25 is a **noncommercial experimental build**, not the unchanged Tier 1.
-It includes 11 cores, keeps 256 MiB swap and does not change SD geometry.
-For the binary, source sidecars and SHA-256 manifest use
-[the dev25 prerelease](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.25).
-The image was assembled on the `44fb93f` code base plus the substitutions
-below. No external BIOS or games are included. Each component retains its
-license; this release does not add commercial restrictions to independent
-components that already permit commercial use.
+The [archived source sidecars and checksums](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.25)
+document these noncommercial builds. Each component retains its own license.
 
 - SNES uses rebuilt **Snes9x 2002 Plain** with no embedded DSP‑1B or original
   SPC700 IPL. Its [replacement IPL](https://github.com/monteslu/romdev/tree/3b6ef085)
@@ -64,6 +58,3 @@ In the 32 MiB ARM926 guest, SNES plain-cart fixture, Cave Story MD,
 GBAtris and Celeste PS1 completed with no OOM. Sampled peak RSS was
 13.6, 12.7, 9.5 and 17.4 MiB respectively. The tests used SDL dummy and
 ALSA null and **do not** certify physical speed or audio on a V90.
-Use one spare card, test those four systems, and keep the only copy of
-your DATA/saves off that card. For PS1 check the in-game save and return
-through Centre → Close Content; dev25 leaves automatic states off for PS1.

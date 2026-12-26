@@ -18,13 +18,10 @@ From the Flip repository:
 
 ```sh
 tests/v90-vm/build-kernel.sh .vm-squashfs squashfs
-# Only needed to boot Btrfs releases such as dev1–dev3 and dev22:
-tests/v90-vm/build-kernel.sh .vm-btrfs btrfs
 ```
 
 This downloads the same SHA-256-pinned Miyoo Linux 5.15.141 source as Flip.
-The two builds are separate: Btrfs must not consume kernel RAM in the SquashFS
-baseline. For comparisons between hosts use the same generated `zImage`,
+For comparisons between hosts use the same generated `zImage`,
 `versatile-pb.dtb` and QEMU version. To match Flip's build compiler instead of
 the distro cross-compiler, use the GCC 14.2.0 tarball and SHA-256 pinned in
 `build.sh` and set `CROSS_COMPILE` to its absolute
@@ -45,8 +42,7 @@ Download an image from [Flip Releases](https://github.com/taichikuji/Flip/releas
 Give the script the original archive (no need to unpack it):
 
 ```sh
-python3 tests/v90-vm/boot.py ~/Downloads/Flip-v90-dev23.img.xz --kernel .vm-squashfs
-python3 tests/v90-vm/boot.py ~/Downloads/Flip-v90-dev3.zip --kernel .vm-btrfs
+python3 tests/v90-vm/boot.py ~/Downloads/Flip-v90-v1.0.0.img.xz --kernel .vm-squashfs
 ```
 
 The runner accepts `.img`, `.img.xz` or a ZIP containing one `.img`. It
@@ -55,7 +51,7 @@ and boots its SYSTEM partition as `/dev/mmcblk0p2`. BOOT and DATA remain
 visible through the guest SD controller. Card changes are discarded on exit;
 use `--save-card new-test-card.img` to retain the guest's modified copy for
 inspection. It will refuse to overwrite a file. It rejects a kernel/filesystem
-mismatch before booting rather than silently switching profiles.
+mismatch before booting. SYSTEM must use SquashFS.
 
 On Linux, install the QEMU graphical backend (Debian: `qemu-system-gui`)
 if you want a window. On first boot give the virtual card a few seconds to
@@ -68,31 +64,7 @@ can grab or release input; focus the display first. The terminal running the
 command is the simulated UART. `--shell` bypasses Flip init to open a console
 for diagnostics; a normal boot does not use this flag. In a headless environment
 use `--display none --qmp-stdio --serial-log boot.log` and QMP
-`screendump` / `input-send-event`. No socket or network service is exposed. For the early dev releases,
-BOOT's `FLIPBOOT.TXT` and `FLIPDMESG.TXT` are written to the **copy**
-when the release's init runs. None of these commands flash a physical card.
-
-## Dev23 in-place update rehearsal
-
-On 2026-12-17, QEMU 10.0.13 (ARM926, 32 MiB) booted the public dev23 image
-and the same card with a candidate SYSTEM containing the ARM
-`flip-helper` from `e2b18fa`. Only the SquashFS partition (p2, LBA 18432,
-320 MiB) was written. Hashes of the whole card before and after each write
-matched outside p2, including MBR, BOOT and DATA. Both normal boots rendered
-the same 320×240 launcher framebuffer.
-
-- The candidate booted twice; the helper checksum changed to the expected
-  candidate value. DATA mounted read-write, and six fixture files (profile,
-  SRAM, savestate, app, music and ROM) retained their exact bytes.
-- A truncated candidate with the wrong SHA-256 was rejected before any write.
-- A simulated interruption after writing 2 MiB was recovered by restoring
-  the original SYSTEM from the host. An intentional rollback also booted with
-  the original helper and preserved the fixtures.
-
-This was an offline VM experiment, not an installer. A partial write can leave
-SYSTEM unbootable until the host restores the backup. It does not validate
-on-device updates, automatic rollback, signatures, or a physical SD card.
-The lab kernel was unchanged and does not model the V90 bootloader.
+`screendump` / `input-send-event`. No socket or network service is exposed.
 
 ## 3. Run comparable memory, video and audio tests
 
@@ -116,7 +88,7 @@ and [Celeste Classic (PS1)](https://github.com/wildmonkeydan/ccleste-psx/release
 Keep the PS1 CUE and BIN together in their own fixture directory:
 
 ```sh
-python3 tests/v90-vm/bench.py --image ~/Downloads/Flip-v90-dev23.img.xz \
+python3 tests/v90-vm/bench.py --image ~/Downloads/Flip-v90-v1.0.0.img.xz \
   --kernel .vm-squashfs --trace .vm-trace.so --game-dir games/ps1 \
   --rom celeste.cue --core pcsx_rearmed --report out-celeste
 ```

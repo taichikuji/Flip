@@ -56,9 +56,7 @@ is needed.
 
 The graphical framebuffer menu has a recovery text path. Use the
 [user shutdown instructions](GETTING-STARTED.md#shut-down-and-remove-the-card)
-before removing the card. Dev2 first verified Restart and Shut down on the
-original V90; dev3 added the framebuffer menu. Older dev3–dev13 builds used
-a fixed prompt rather than the current completion signal.
+before removing the card.
 
 ## Tests and hardware checks
 

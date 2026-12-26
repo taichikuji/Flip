@@ -6,32 +6,6 @@ It adds no separate ROM/BIOS files; the [binary inventory](TIER1-REDISTRIBUTION.
 records embedded DSP‑1B data in the two stock Snes9x cores and post-boot
 RAM data in RACE.
 
-On x86-64 Linux, use the Flip checkout that contains this script. Install
-Python 3.11+, `btrfs-progs` and `squashfs-tools` (with LZ4), and put [Zig
-0.15.2](https://ziglang.org/download/) on PATH. The output folder must support
-sparse files and hard links and should have 2 GiB free. No sudo or mounts are
-needed.
-
-1. Save your existing private **Flip-v90-dev24-GBA-Mix.img.xz** as-is.
-2. Download the **MiyooCFW.2.0.0-beta-2-67298a0.zip** asset from the
-   [official Beta 2 release](https://github.com/TriForceX/MiyooCFW/releases/tag/2.0.0-beta-2)
-   without extracting it.
-3. Build a new image. The script checks both input hashes and all imported
-   core and metadata hashes before creating the final output.
-
-```sh
-python3 scripts/build-tier1-lab.py \
-  Flip-v90-dev24-GBA-Mix.img.xz \
-  MiyooCFW.2.0.0-beta-2-67298a0.zip \
-  Flip-v90-Tier1-local.img
-```
-
-Record the SHA-256 printed at the end. Nothing is written to either input or a
-physical device. Only SYSTEM in the new image changes; the partition table,
-BOOT and SWAP bytes are preserved. For a hardware test, use a spare backed-up
-microSD, never the existing DATA card. Copy only your own ROMs and any necessary
-user-supplied BIOS onto the new DATA partition after setup.
-
 Included cores: Gambatte, Gearboy, the existing 4 MiB gpSP, FCEUmm, QuickNES,
 Snes9x 2002/2005, PicoDrive, Beetle PCE Fast, PCSX ReARMed, RACE, Beetle
 WonderSwan, Handy, Stella 2014 and PokeMini. Inclusion means they are available

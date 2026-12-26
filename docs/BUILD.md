@@ -48,7 +48,6 @@ source. The comparison frontend and 32 MiB variant built by that recipe
 stay out of SYSTEM. No older Flip image is needed. The last command requires
 Git and stages the Games inputs only. For the VM command below, substitute
 `dist/Flip-v90-candidate.img.xz` and a fresh test directory.
-The older offline GBA assembler targets a different, fixed base image.
 
 ## Optional core inventory diagnostic
 
@@ -80,7 +79,7 @@ files under `dist/`. Use an empty destination or pass a new `.img` filename.
 The bundle fixes the compact 128 MiB SYSTEM layout and the normal panel
 configuration. It builds the kernel, Flip programs, BOOT and SYSTEM from
 the checkout and pinned inputs. The explicit [bundle selection](../scripts/bundle-cores.txt)
-contains 68 cores: 51 unchanged Beta 2 cores, three dev.28 variants and
+contains 68 cores: 51 unchanged Beta 2 cores, three v1.0.0 variants and
 fourteen rebuilt from their pinned sources. 2048 uses the existing MIT-licensed
 TIC-80 font. EightyOne, Cap32, RACE, Theodore and vecx keep their emulators
 and original firmware-dependent behavior, but require user-provided firmware
@@ -89,27 +88,27 @@ Seven additional cores are rebuilt to preserve functionality and handle missing
 or malformed inputs safely. See [core validation](CORE-VALIDATION.md).
 blueMSX is restored from its pinned source with user-supplied machine firmware and cartridge samples.
 Only XRick and REminiscence are not in the distributable bundle.
-The independent standard two-core/three-core test profiles and old releases
-are unchanged; the 70-core parity mode is a local comparison only.
+The two-core and three-core profiles are independent. The 70-core parity mode is for local comparison only.
 
 The builder downloads the [v1.0.0 archive](https://github.com/taichikuji/Flip/releases/tag/v1.0.0),
 checks its SHA-256 and extracts only gpSP, PicoDrive, Snes9x 2002 and the
 accompanying notices. Those binaries differ from stock. Each imported core
 is checked before packaging; the fourteen rebuilt cores are built locally from the pinned sources.
-This is the same 68-core selection validated on the original V90 in dev35. See [Testing](TESTING.md) for the scope of the physical checks.
+This is the same 68-core selection validated on the original V90 before release. See [Testing](TESTING.md) for the scope of the physical checks.
 
 ## Personal 70-core image
 
-If you have your original compact 70-core Flip image (for example dev31),
-restore its exact XRick and REminiscence binaries into a freshly built bundle:
+Use a compact [local parity image](BETA2.md) to supply XRick and
+REminiscence to a freshly built bundle. Use separate output paths.
 
 ```sh
+FLIP_PARITY=1 ./build.sh dist/parity.img
 python3 scripts/restore-local-cores.py dist/Flip-v90-dev.img \
-    /path/to/your-original-dev31.img.xz dist/Flip-v90-personal.img
+    dist/parity.img dist/Flip-v90-personal.img
 ```
 
-This works offline, verifies both imported binary and metadata hashes, leaves
-both input images intact and carries over every newer rebuild. The resulting
+The restore script runs offline, verifies both imported binary and metadata hashes,
+leaves both input images intact and carries over every newer rebuild. The resulting
 70-core image is for personal use, not redistribution. The two imported
 engines still require the original game data. XRick's author describes the
 license as being in the spirit of GPL; the pinned REminiscence engine revision
@@ -160,7 +159,7 @@ The default raw image is **137 MiB** (143,654,912 bytes), or 329 MiB with
 `FLIP_PARITY=1`. Omitting the empty swap area reduces the number of bytes to
 write. XZ already compresses zeros efficiently, so download sizes change little.
 
-For the previous full layout, run `FLIP_COMPACT=0 ./build.sh` with `mkswap`
+For the full layout, run `FLIP_COMPACT=0 ./build.sh` with `mkswap`
 available. This includes the swap header and padding through the first
 4 KiB of the future DATA partition (412,094,464 bytes total for standard).
 Both variants require a clean flash to a spare or backed-up card.
@@ -209,12 +208,14 @@ Device grants, VT restoration and sound on the speaker need a V90.
 
 ## Bundle core ARM load and content checks
 
-After extracting a bundle SYSTEM, use the Zig toolchain from its build and
+Build with `--bundle --keep-work` and set `work` to the retained directory.
+After extracting the bundle SYSTEM, use the Zig toolchain from its build and
 static `qemu-arm` to test all 68 selected cores against the actual target
 libc. This catches unresolved symbols that a successful host build misses.
 
 ```sh
 python3 tests/test_bundle_arm_load.py root
+python3 tests/test_games_arm.py root "$work/tools/usr/include" --bundle-manifest dist/Flip-v90-dev.img.binaries
 python3 tests/test_core_rejections.py root /path/to/libretro/headers
 ```
 

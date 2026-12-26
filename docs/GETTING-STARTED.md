@@ -7,7 +7,7 @@ Use an image for the **original Powkiddy V90**, not the V90S or Q90.
 1. Download the flashable asset from [GitHub Releases](https://github.com/taichikuji/Flip/releases).
    Verify its SHA-256 against the matching checksum if provided. Use the
    `.img.xz` in balenaEtcher, or extract it to `.img` if Etcher does not
-   recognize it. For older ZIP releases, extract the `.img` first.
+   recognize it.
 2. In [balenaEtcher](https://etcher.balena.io/), choose **Flash from file**.
    Confirm the microSD's name and capacity before clicking **Flash!**:
    this erases the whole selected card. Wait for verification.
@@ -21,8 +21,7 @@ On a compact image, press **A** at **Erase old DATA?** only after backing
 up the card. Flip initializes 256 MiB of swap and sets up DATA automatically. When the screen says it is safe, move the
 power switch **OFF**, then **ON**. Flip uses the card's free space for
 **DATA**, the volume you can open on your computer. Leave **BOOT**
-and **SYSTEM** alone. Existing cards keep their original names
-(**FLIPDATA**, **FLIPBOOT**, **FLIPROOT**). See [storage setup](STORAGE.md).
+and **SYSTEM** alone. See [storage setup](STORAGE.md).
 
 ## 2. Find your way
 
@@ -63,7 +62,7 @@ remove. Remove it only with the switch **OFF**.
 ## 3. Add music or an app
 
 Connect with [USB File Transfer](USB.md), or shut down and put the microSD
-in your computer. Open **DATA** (or **FLIPDATA** on an older card):
+in your computer. Open **DATA**:
 
 - Put MP3s in **Music**. On the V90, open **Apps → Music** to play them.
 - Put a trusted `.sh` shortcut or an entire folder with a `launch.sh` in **Apps**.

@@ -1,4 +1,4 @@
-# Flip launcher (development)
+# Flip launcher
 
 Flip ships two separate binaries: the home screen and the built-in tools.
 Boot goes to Home by default. [Auto-start last played game](GETTING-STARTED.md#start-with-your-last-game)
@@ -40,7 +40,7 @@ Open **Settings → Theme**. **Up/Down** previews a palette immediately,
 **Left/Right** jumps a page, **A** applies it and **B** cancels. Mono is
 the default. Choose **Flip Original** for the green palette.
 
-Flip saves the palette ID in `DATA/.flip-theme`. All 28 earlier IDs still work.
+Flip saves the palette ID in `DATA/.flip-theme`.
 Home, games lists, Apps, Music, Explorer and system menus use the same palette.
 The welcome screen uses Mono before DATA is available. Missing or unknown IDs
 also select Mono. Terminal and external apps draw their own screens.

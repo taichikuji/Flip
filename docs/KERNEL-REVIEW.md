@@ -78,7 +78,7 @@ and [MUSB](https://github.com/gregkh/linux/blob/a3c82e3f4eda6662daba4bc5b67b4078
 | Audio | SND_SUNIV_CODEC=y, PCM C0D0p for UID 1001, [miyoo_snd](../src/sound.c) ioctls 0x102/103 plus old steps | P builds sun4i-codec and sun4i-dma. A's codec node lacks reg, DMA channels, reset and clock names. Upstream expects codec IRQ 21 and audio routing. B retains patched sound/soc/suniv/miyoo.c and its direct DMA IRQ 18, disables competing DMA and codec drivers. Never bind both. A future ASoC conversion needs routing and volume ABI compatibility. | Start with wheel low. Test speaker, headphones, mute, 5% steps, resume, noise and underruns. |
 | Battery | BATTERY_MIYOO=y, [voltage_now](../src/battery.c) in mV | LRADC exists. B reuses the vendor voltage reader at 0x1c23400, omitting optional flash/rumble timers tied to vendor PWM. Standard power_supply reports µV. Preserve scaling for unchanged userspace. | Compare voltage to A and meter, under load and charging. Check low bars. |
 | USB serial / MTP | [flip-usb](../rootfs/etc/flip-usb) writes peripheral to a fixed musb-hdrc.1.auto/mode path, loads g_serial or g_ffs | MUSB_SUNXI, PHY_SUN4I_USB, dual role, USB_G_SERIAL=m and USB_FUNCTIONFS=m available. Enable PHY, OTG SRAM and controller. Verify sysfs path, VBUS and endpoint behavior before considering any glue patch. | USB off at boot, ttyGS0, DATA-only MTP, cable pull, reconnect, stop and reboot with matching file hashes. |
-| SD / FAT32 / Btrfs | MMC0 one-bit, broken-cd, 3.3 V. BOOT p1, SYSTEM p2, swap p3, DATA p4 | Upstream MMC0 and filesystems built in. Retain one-bit wiring and mmc0 alias. No filesystem patch identified. Verify root discovery, partition reread and mount options. | New and prepared cards, legacy labels, large copy, no reformat or filesystem errors. |
+| SD / FAT32 / Btrfs | MMC0 one-bit, broken-cd, 3.3 V. BOOT p1, SYSTEM p2, swap p3, DATA p4 | Upstream MMC0 and filesystems built in. Retain one-bit wiring and mmc0 alias. No filesystem patch identified. Verify root discovery, partition reread and mount options. | New and prepared cards, large copy, no reformat or filesystem errors. |
 | Shutdown | [flip-shutdown](../rootfs/etc/flip-shutdown) requests USB off, stops DATA, syncs and blanks backlight or shows status. Manual switch. | Generic halt and sync available. Depends on functional display, PWM, storage and gadget teardown. No automatic power-cut driver assumed. | Verify stop during playback and after MTP, wait for safe indication, confirm error path stays visible and check next boot. |
 
 ## Build results
@@ -141,8 +141,7 @@ accepted release against its own DTB, module paths and ABI.
   SYSTEM bytes matched between variants. On a sparse 2 GB fixture with FAT32
   DATA, switching A → B → A preserved the digest from SYSTEM through the end
   of the disk and a 5,243,007-byte file. No real card was written.
-* ARM926 user-mode QEMU. Menu, launcher, storage fixtures (2/16/64 GB and
-  legacy label), Music player harness as UID 1001 with null ALSA, and ARM
+* ARM926 user-mode QEMU. Menu, launcher, storage fixtures (2/16/64 GB), Music player harness as UID 1001 with null ALSA, and ARM
   uMTPrd over socket endpoints passed. Upload, responder restart and readback
   covered 5,243,007 bytes. These exercise the shared userspace on a host kernel.
   Neither ARM kernel was booted. Boot time, RAM, sustained stability, audible
@@ -181,7 +180,7 @@ release and DATA hashes. Never write a whole image over a prepared card.
 
 ## Reproduce outside the checkout
 
-Use Bash and [build prerequisites](BUILD.md), mtools, btrfs-progs, kmod,
+Use Bash and [build prerequisites](BUILD.md), mtools, squashfs-tools, kmod,
 GNU binutils, static qemu-arm, ffmpeg and extra scratch space. Use the reviewed
 checkout and an empty output path. Run the blocks in order in one shell.
 The first command supplies a fresh control for anyone without a retained build.
@@ -208,8 +207,7 @@ mcopy -i "$IMG@@1048576" ::zImage ::suniv-f1c100s-miyoo.dtb ::boot.scr .
 cmp zImage "$A/arch/arm/boot/zImage"
 "$A/scripts/dtc/dtc" -q -I dtb -O dts *.dtb >board
 dd if="$IMG" of=system.img bs=1M skip=9 status=none
-mkdir restore
-unshare -r btrfs restore -mS system.img restore
+unsquashfs -d restore system.img
 diff -qr restore/lib/modules "$work/kernel/installed/lib/modules"
 curl -fSLO https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.68.tar.xz
 echo '9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b  linux-6.18.68.tar.xz' | sha256sum -c -
@@ -353,69 +351,6 @@ sha256sum "$A"/{.config,arch/arm/boot/zImage} probe/{.config,zImage} \
     "$O"/{.config,arch/arm/boot/zImage} *.dtb
 for tree in restore/lib/modules/* "$O"/mod/lib/modules/*; do
     find "$tree" -name '*.ko' -printf '%s\n' | awk '{n+=$1} END{print NR,n}'
-done
-```
-
-### Offline comparison and rollback
-
-Use the isolated files only. The 137 MiB initial image ends before DATA.
-UUIDs and FAT timestamps can vary. Compare file contents on BOOT.
-
-```bash
-set -eu
-cp -a restore shared
-cp -a "$O/mod/lib/modules/6.18.68-flip-link" shared/lib/modules/
-unlink shared/lib/modules/6.18.68-flip-link/build
-truncate -s 128M both.btrfs
-unshare -r mkfs.btrfs -q -K -O ^block-group-tree --rootdir shared -L SYSTEM both.btrfs
-btrfs check --readonly both.btrfs
-mkdir checkroot
-unshare -r btrfs restore -mS both.btrfs checkroot
-diff -qr --no-dereference shared checkroot
-dd if="$IMG" of=A.img bs=1M count=9 status=none
-cat both.btrfs >>A.img
-mcopy -o -i A.img@@1048576 control/arch/arm/boot/zImage ::zImage
-cp A.img B.img
-dtb=suniv-f1c100s-miyoo.dtb
-mcopy -o -i B.img@@1048576 "$O/arch/arm/boot/zImage" ::zImage
-mcopy -o -i B.img@@1048576 link.dtb "::$dtb"
-cmp -n 1048576 "$IMG" B.img
-cmp -i 9437184 A.img B.img
-mkdir fatA fatB
-mcopy -i A.img@@1048576 '::*' fatA/
-mcopy -i B.img@@1048576 '::*' fatB/
-cmp fatA/zImage control/arch/arm/boot/zImage
-cmp fatB/zImage "$O/arch/arm/boot/zImage"
-cmp "fatA/$dtb" "$dtb"
-cmp "fatB/$dtb" link.dtb
-diff -qr --exclude=zImage --exclude="$dtb" fatA fatB
-cp B.img rollback.img
-mcopy -o -i rollback.img@@1048576 fatA/zImage "fatA/$dtb" ::
-mkdir restored
-mcopy -i rollback.img@@1048576 '::*' restored/
-diff -qr fatA restored
-cmp -i 9437184 A.img rollback.img
-echo 'Pair and rollback OK'
-python3 "$repo/tests/test_rootfs_image.py" B.img
-set -eu
-disk=rollback.img
-truncate -s 2000000000 "$disk"
-fixture() { qemu-arm -cpu arm926 checkroot/bin/flip-storage --fixture "$1" "$disk"; }
-fixture prepare
-truncate -s $((2000000000-143654912)) data.fat
-qemu-arm -cpu arm926 -L checkroot checkroot/sbin/mkfs.fat -I -F 32 -n DATA -h 280576 data.fat
-dd if=data.fat of="$disk" bs=1M seek=137 conv=sparse,notrunc status=none
-fixture finish
-head -c 5243007 /dev/urandom >payload
-mcopy -i "$disk@@143654912" payload ::keep.bin
-digest() { tail -c +9437185 "$disk" | sha256sum; }
-before=$(digest)
-for files in fatB fatA; do
-    mcopy -o -i "$disk@@1048576" "$files/zImage" "$files/suniv-f1c100s-miyoo.dtb" ::
-    fixture probe
-    mcopy -i "$disk@@143654912" ::keep.bin - | cmp payload -
-    test "$(digest)" = "$before"
-    echo "$files OK"
 done
 ```
 

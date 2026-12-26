@@ -8,7 +8,7 @@ Flip is an offline operating system for the **original Powkiddy V90**. It
 combines a launcher for games with a native MP3 player, file explorer and
 terminal. Bring your own games and, where required, BIOS files.
 
-Download the flashable image from [GitHub Releases](https://github.com/taichikuji/Flip/releases),
+Flip v1.0.0 is the first supported release. Download the flashable image from [GitHub Releases](https://github.com/taichikuji/Flip/releases),
 not the “Source code” archive. [Flash a microSD](docs/GETTING-STARTED.md#flash-the-microsd)
 and follow the [first-boot guide](docs/GETTING-STARTED.md#1-first-boot).
 Flashing erases the selected card.

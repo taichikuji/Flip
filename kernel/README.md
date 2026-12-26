@@ -6,8 +6,8 @@ Flip enables `CONFIG_MULTIUSER` so users and groups work, including dropping
 privileges before running user scripts or reading media. The image builder
 requires the matching `5.15.141-miyoo-flip` kernel and modules.
 
-The default build keeps the dev15 ST7789S driver. The Flip wordmark still
+The default build keeps the stock ST7789S driver. The Flip wordmark still
 comes from U-Boot. A brief blank frame is possible before the first UI.
 For panel diagnostics only, `FLIP_PANEL_SPLASH=1 ./build.sh panel.img`
-applies the dev16 patch without changing the boot bitmap or tty1 timing.
+applies the panel splash patch without changing the boot bitmap or tty1 timing.
 Use a clean kernel workspace for each build.
