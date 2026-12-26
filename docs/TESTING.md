@@ -140,6 +140,30 @@ python3 tests/v90-vm/serial.py /tmp/v1-cycles/3.img .vm-squashfs
   11,432 KiB peak RSS, 14,088 KiB minimum available, zero pages swapped
   and no OOM. One synthetic VM run cannot qualify real motion or audio.
 
+## v1.0.0 release validation
+
+On 2026-12-26 the maintainer tested dev35 (`57c3628`) on the original V90:
+
+- Observed a substantially faster launcher startup after the boot logo.
+- Played Pokémon Emerald with gpSP; saving, loading and persistence across
+  a complete power cycle worked, as did game auto-start.
+- USB Serial Console confirmed read-only SYSTEM, mounted DATA and active
+  256 MiB swap. At rest: 19,828 KiB available, no swap used. During gameplay
+  the sampled readings included 9,804 KiB available, RetroArch RSS of
+  13,872–14,032 KiB, 256 KiB swap used and no further page swapping or
+  logged OOM, I/O or FAT errors. Continuous serial sampling affected
+  perceived performance; gameplay improved when sampling stopped.
+- MTP on Linux: 64 KiB uploaded, downloaded byte-for-byte, and removed.
+
+The v1.0.0 image preserves the tested dev35 BOOT and SYSTEM payload
+except for `flip-storage`, compiled from `d6eb2a0` for the standard SWAP
+label. All 68 core files, remaining regular files, symlinks and modes
+match dev35. The repacked image passed the root filesystem and core hash
+checks, compact/full swap fixtures (including legacy FLIPSWAP), boot
+setup checks and XZ integrity. The final image itself has not been
+separately booted on a physical device; no fresh FPS, battery life or
+full hardware coverage is claimed.
+
 ## Physical V90 observations
 
 ### Physical smoke checks already confirmed

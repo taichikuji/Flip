@@ -104,8 +104,8 @@ if ((bundle)); then
             9825d9a4515a92d2251aab3228ddbb6258440b0f952b95fcaa94653a4b29c71a "$work/tools/$sdk"
     fi
     # Only three pinned cores and their notices come from the reference.
-    fetch 'https://github.com/taichikuji/Flip/releases/download/v0.0.1-dev.28/Flip-v90-dev28.img.xz' \
-        dfcc82f3deb15cacce1a8324c23827bc06c359b0a7966c44e4ee9118f85502f2 "$work/tools/cores.img.xz"
+    fetch 'https://github.com/taichikuji/Flip/releases/download/v1.0.0/Flip-v90-v1.0.0.img.xz' \
+        206f74e9362ab7d7087c2aa8c79b48bb2ca94f36e2e4ed6538d2a2e3a04620d1 "$work/tools/cores.img.xz"
 fi
 
 pool=https://deb.debian.org/debian/pool/main

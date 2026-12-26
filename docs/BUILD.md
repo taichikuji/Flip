@@ -1,6 +1,6 @@
 # Build Flip
 
-This creates a development SD image for the **original Powkiddy V90**. It does not flash a drive and it does not require the console.
+This creates an SD image for the **original Powkiddy V90**. It does not flash a drive and it does not require the console.
 
 ## One-command build
 
@@ -92,11 +92,11 @@ Only XRick and REminiscence are not in the distributable bundle.
 The independent standard two-core/three-core test profiles and old releases
 are unchanged; the 70-core parity mode is a local comparison only.
 
-The builder downloads the [dev.28 archive](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.28),
+The builder downloads the [v1.0.0 archive](https://github.com/taichikuji/Flip/releases/tag/v1.0.0),
 checks its SHA-256 and extracts only gpSP, PicoDrive, Snes9x 2002 and the
 accompanying notices. Those binaries differ from stock. Each imported core
 is checked before packaging; the fourteen rebuilt cores are built locally from the pinned sources.
-The new bundle is a test candidate, not an already validated V90 image.
+This is the same 68-core selection validated on the original V90 in dev35. See [Testing](TESTING.md) for the scope of the physical checks.
 
 ## Personal 70-core image
 

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/renders/readme/boot-banner.png" alt="Flip boot logo" width="640">
+</p>
+
 # Flip
 
 Flip is an offline operating system for the **original Powkiddy V90**. It
@@ -8,6 +12,18 @@ Download the flashable image from [GitHub Releases](https://github.com/taichikuj
 not the “Source code” archive. [Flash a microSD](docs/GETTING-STARTED.md#flash-the-microsd)
 and follow the [first-boot guide](docs/GETTING-STARTED.md#1-first-boot).
 Flashing erases the selected card.
+
+## Screenshots
+
+Native 320×240 frames from Flip's on-device UI renderer, using sample data.
+
+| Home | Game library |
+| :---: | :---: |
+| ![Home showing the available systems](docs/renders/readme/home.png) | ![Game library showing example Game Boy titles](docs/renders/readme/games-list.png) |
+| **Game options** | **Music player** |
+| ![Per-game options for core, BIOS and display](docs/renders/readme/games-options.png) | ![Music player with cassette artwork and playback controls](docs/renders/readme/music-playing.png) |
+| **File explorer** | **Settings** |
+| ![File explorer showing the DATA partition](docs/renders/readme/explorer.png) | ![Settings menu](docs/renders/readme/settings.png) |
 
 ## Documentation
 
