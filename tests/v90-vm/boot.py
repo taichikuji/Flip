@@ -48,18 +48,12 @@ def prepare_card(source, target, capacity):
                 if file.tell() < end:
                     raise ValueError("truncated SYSTEM partition")
                 file.seek(start * 512)
-                if file.read(4) == b"hsqs":
-                    fs = "squashfs"
-                else:
-                    file.seek(start * 512 + 65536 + 64)
-                    if file.read(8) != b"_BHRfS_M":
-                        raise ValueError("SYSTEM is neither SquashFS nor Btrfs")
-                    fs = "btrfs"
+                if file.read(4) != b"hsqs":
+                    raise ValueError("SYSTEM must be SquashFS")
                 file.truncate(capacity)
         except BaseException:
             target.unlink(missing_ok=True)
             raise
-        return fs
 
 
 def main(argv=None, run=sp.call):
@@ -78,7 +72,8 @@ def main(argv=None, run=sp.call):
     for required in ("zImage", "versatile-pb.dtb", "filesystem"):
         if not (a.kernel / required).is_file():
             parser.error(f"missing VM kernel file: {a.kernel / required}")
-    profile = (a.kernel / "filesystem").read_text().strip()
+    if (a.kernel / "filesystem").read_text().strip() != "squashfs":
+        parser.error("use the SquashFS VM kernel")
     if a.save_card and (a.save_card.exists() or a.save_card.is_symlink()):
         parser.error("--save-card must not already exist")
     if a.qmp_stdio and not a.serial_log:
@@ -89,20 +84,16 @@ def main(argv=None, run=sp.call):
     with tempfile.TemporaryDirectory(prefix="flip-card-") as work:
         card = a.save_card if a.save_card else Path(work) / "card.img"
         try:
-            fs = prepare_card(a.image, card, a.size_mib * 1024 * 1024)
+            prepare_card(a.image, card, a.size_mib * 1024 * 1024)
         except (ValueError, OSError, zipfile.BadZipFile, lzma.LZMAError) as err:
             parser.error(str(err))
-        if profile != fs:
-            # The exclusive copy has not booted. Do not retain it after a bad match.
-            card.unlink()
-            parser.error(f"image uses {fs}; build/load the {fs} VM kernel instead")
         cmd = [a.qemu, "-M", "versatilepb", "-cpu", "arm926", "-m", "32M",
                "-accel", "tcg", "-nic", "none", "-serial",
                f"file:{a.serial_log}" if a.serial_log else "stdio", "-monitor", "none",
                "-kernel", str(a.kernel / "zImage"), "-dtb", str(a.kernel / "versatile-pb.dtb"),
                "-audiodev", "none,id=audio0", "-global", "pl041.audiodev=audio0",
                "-drive", f"if=sd,format=raw,cache=writethrough,file={str(card).replace(',', ',,')}"]
-        args = f"console=tty0 console=ttyAMA0,115200 root=/dev/mmcblk0p2 rootfstype={fs} ro rootwait loglevel=7"
+        args = "console=tty0 console=ttyAMA0,115200 root=/dev/mmcblk0p2 rootfstype=squashfs ro rootwait loglevel=7"
         if a.shell:
             args += " init=/bin/sh"
         cmd += ["-append", args]

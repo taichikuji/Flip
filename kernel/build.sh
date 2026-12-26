@@ -9,7 +9,7 @@ mkdir -p "$work/obj" "$work/toolchain"
 tar -xf "$archive" -C "$work"
 tar -xf "$toolchain" -C "$work/toolchain"
 src="$work/kernel-437e6d57f136f50678c2327cc9d6200b44df9a28"
-# Keep the dev15 panel initialization by default. Allow an isolated
+# Keep the stock panel initialization by default. Allow an isolated
 # splash comparison on hardware without changing tty1 or the boot BMP.
 if [[ ${FLIP_PANEL_SPLASH:-0} == 1 ]]; then
     patch -d "$src" -p1 < "$kit/kernel/flip-boot-splash.patch"

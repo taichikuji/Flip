@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Build the QEMU kernel only. Never flash this on a V90.
 set -euo pipefail
-[[ $# == 2 && ( $2 == squashfs || $2 == btrfs ) ]] || {
-    echo "Usage: $0 NEW_OUTPUT {squashfs|btrfs}" >&2; exit 2;
+[[ $# == 2 && $2 == squashfs ]] || {
+    echo "Usage: $0 NEW_OUTPUT squashfs" >&2; exit 2;
 }
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-profile=$2
 mkdir -- "$1"
 out=$(cd -- "$1" && pwd)
 mkdir "$out/linux" "$out/obj"
@@ -26,12 +25,9 @@ command -v "${CROSS_COMPILE}gcc" >/dev/null || {
 export KBUILD_BUILD_TIMESTAMP='2025-11-30 00:00:00 UTC'
 export KBUILD_BUILD_USER=flip KBUILD_BUILD_HOST=vm KBUILD_BUILD_VERSION=1
 make -C "$src" O="$obj" miyoo_defconfig
-case $profile in
-    squashfs) fs=(--disable BTRFS_FS --enable SQUASHFS --enable SQUASHFS_LZ4 --disable SQUASHFS_ZLIB); check=SQUASHFS_LZ4;;
-    btrfs) fs=(--enable BTRFS_FS --disable SQUASHFS); check=BTRFS_FS;;
-esac
 "$src/scripts/config" --file "$obj/.config" --enable MULTIUSER --enable SWAP --set-str LOCALVERSION '-flip-vm' \
-    "${fs[@]}" --set-val LOG_BUF_SHIFT 14 \
+    --disable BTRFS_FS --enable SQUASHFS --enable SQUASHFS_LZ4 --disable SQUASHFS_ZLIB \
+    --set-val LOG_BUF_SHIFT 14 \
     --disable KEYBOARD_MIYOO --disable BATTERY_MIYOO \
     --enable ARCH_VERSATILE --enable SERIAL_AMBA_PL011 --enable SERIAL_AMBA_PL011_CONSOLE \
     --enable MMC_ARMMMCI --enable FB_ARMCLCD --enable SERIO --enable SERIO_AMBAKMI \
@@ -39,10 +35,10 @@ esac
     --enable PCI --enable PCI_VERSATILE --enable VIRTIO_MENU --enable VIRTIO_BLK --enable VIRTIO_PCI
 make -C "$src" O="$obj" olddefconfig
 for flag in ARCH_VERSATILE CPU_ARM926T SERIAL_AMBA_PL011_CONSOLE MMC_ARMMMCI FB_ARMCLCD \
-            KEYBOARD_ATKBD SERIO_AMBAKMI VIRTIO_BLK VIRTIO_PCI PCI_VERSATILE VFAT_FS SWAP "$check"; do
+            KEYBOARD_ATKBD SERIO_AMBAKMI VIRTIO_BLK VIRTIO_PCI PCI_VERSATILE VFAT_FS SWAP SQUASHFS_LZ4; do
     grep -qx "CONFIG_${flag}=y" "$obj/.config" || { echo "Missing CONFIG_$flag" >&2; exit 1; }
 done
 make -C "$src" O="$obj" -j"${JOBS:-8}" zImage versatile-pb.dtb
 cp "$obj/arch/arm/boot/zImage" "$obj/arch/arm/boot/dts/versatile-pb.dtb" "$out/"
 cp "$obj/.config" "$out/config"
-printf '%s\n' "$profile" > "$out/filesystem"
+echo squashfs > "$out/filesystem"

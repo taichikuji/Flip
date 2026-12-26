@@ -49,20 +49,16 @@ with tempfile.TemporaryDirectory() as work:
             raise AssertionError('missing license accepted')
 print('PASS: bundle source pins match, checked archive and notice, rejected bad input')
 
-# Exercise the source index using the previously recorded real image layout.
+# Exercise the source index using the official v1.0.0 manifest.
 spec = importlib.util.spec_from_file_location('index', scripts / 'index-bundle-sources.py')
 index = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(index)
 selected = {row[0]: row[6] for row in sources.selected_cores(True, bundle=True)}
-manifest = scripts.parent / 'docs/release-audit/dev31/Flip-v90-dev31-full.img.binaries'
-entries = []
+manifest = scripts.parent / 'docs/release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries'
+assert hashlib.sha256(manifest.read_bytes()).hexdigest() == 'e4f51a098b4c1e94f68ccf279cc5e284b6c1945fa5550b80ac60c6ba14f08cb2'
 for line in manifest.read_text().splitlines():
     _, path = line.split('  ', 1)
-    if path.startswith('SYSTEM/usr/lib/libretro/') and Path(path).name.removesuffix('_libretro.so') not in selected:
-        continue
     assert all(index.references(path, selected)), path
-    entries.append(path)
-assert len(entries) == 127
 try:
     index.references('SYSTEM/bin/unknown', selected)
 except ValueError:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a 70-core personal image from a new bundle and the user's legacy image.
+"""Create a 70-core personal image from a new bundle and a local parity image.
 
 No network access or changes to the input images. Never publish the output.
 """
@@ -37,12 +37,12 @@ def split_image(path, boot, system):
     return mbr, gap, sectors * 512
 
 
-def main(base, legacy, output):
+def main(base, parity, output):
     manifest = output.with_suffix('.img.binaries')
     if output.suffix != '.img' or output.exists() or output.is_symlink() or manifest.exists() or manifest.is_symlink():
         raise ValueError('output must be a new .img filename')
-    if base.resolve() == legacy.resolve():
-        raise ValueError('base and legacy must be different source images')
+    if base.resolve() == parity.resolve():
+        raise ValueError('base and parity must be different source images')
     selected = {row[0] for row in selected_cores(True, bundle=True)}
     rows = {row[0]: row for row in selected_cores(True)}
     if set(rows) - selected != LOCAL:
@@ -51,13 +51,13 @@ def main(base, legacy, output):
         work = Path(tmp)
         boot, system = work / 'boot', work / 'system'
         mbr, gap, size = split_image(base, boot, system)
-        old = work / 'legacy-system'
-        split_image(legacy, work / 'legacy-boot', old)
-        root, old_files = work / 'root', work / 'legacy'
+        donor = work / 'parity-system'
+        split_image(parity, work / 'parity-boot', donor)
+        root, imports = work / 'root', work / 'parity'
         sp.run(['unsquashfs', '-no-progress', '-d', root, system], check=True)
         paths = [f'usr/{folder}/{key}_libretro.{ext}' for key in sorted(LOCAL)
                  for folder, ext in (('lib/libretro', 'so'), ('share/libretro', 'info'))]
-        sp.run(['unsquashfs', '-no-progress', '-d', old_files, old, *paths], check=True)
+        sp.run(['unsquashfs', '-no-progress', '-d', imports, donor, *paths], check=True)
         cores = root / 'usr/lib/libretro'
         meta = root / 'usr/share/libretro'
         if {p.name.removesuffix('_libretro.so') for p in cores.glob('*_libretro.so')} != selected:
@@ -71,9 +71,9 @@ def main(base, legacy, output):
             row = rows[key]
             for path, digest in ((f'usr/lib/libretro/{key}_libretro.so', row[3]),
                                  (f'usr/share/libretro/{key}_libretro.info', row[5])):
-                src = old_files / path
+                src = imports / path
                 if not src.is_file() or src.is_symlink():
-                    raise ValueError(f'not a regular legacy file: {path}')
+                    raise ValueError(f'not a regular parity file: {path}')
                 check_hash(src, digest)
                 shutil.copyfile(src, root / path)
                 (root / path).chmod(0o644)
@@ -83,7 +83,7 @@ def main(base, legacy, output):
         notices = root / 'usr/share/licenses/retroarch'
         # Preserve source references for the two components copied from the user's image.
         (notices / 'beta2-sources.tsv').write_text((SCRIPTS.parent / 'licenses/beta2-sources.tsv').read_text())
-        (notices / 'LOCAL-CORES.txt').write_text('Personal image; XRick and REminiscence copied from the supplied legacy image. Do not redistribute.\n')
+        (notices / 'LOCAL-CORES.txt').write_text('Personal image; XRick and REminiscence copied from the supplied parity image. Do not redistribute.\n')
         packed = work / 'packed'
         sp.run(['mksquashfs', root, packed, '-comp', 'lz4', '-b', '65536',
                 '-all-root', '-noappend', '-no-progress', '-processors', '4'], check=True)
@@ -109,7 +109,7 @@ def main(base, legacy, output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('base', type=Path)
-    parser.add_argument('legacy', type=Path)
+    parser.add_argument('parity', type=Path)
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
-    main(args.base, args.legacy, args.output)
+    main(args.base, args.parity, args.output)

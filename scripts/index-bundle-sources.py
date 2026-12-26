@@ -54,7 +54,7 @@ def references(path, cores):
         if key == 'gpsp':
             return location, 'scripts/build-games-from-source.sh (4 MiB variant)'
         if key in ('picodrive', 'snes9x2002'):
-            return location, 'dev28 variant: exact recipe still required'
+            return location, 'v1.0.0 variant: exact recipe still required'
         return location, 'runtime-inputs/buildroot/package/libretro-' + cores[key]
     if filename in PACKAGES:
         package = PACKAGES[filename]

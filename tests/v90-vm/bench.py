@@ -46,7 +46,7 @@ def system_partition(image, output):
             raise ValueError("unexpected Flip SYSTEM geometry")
         disk.seek(start * 512)
         if disk.read(4) != b"hsqs":
-            raise ValueError("SYSTEM must be SquashFS (dev23 or later)")
+            raise ValueError("SYSTEM must be SquashFS")
         target = stack.enter_context(output.open("wb"))
         target.write(b"hsqs")
         remaining = blocks * 512 - 4
@@ -159,7 +159,7 @@ def metrics(report, wall, frames_requested):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kernel", required=True, type=Path, help="directory with zImage and versatile-pb.dtb")
-    parser.add_argument("--image", required=True, type=Path, help="Flip dev23+ .img, .img.xz, or .zip")
+    parser.add_argument("--image", required=True, type=Path, help="Flip .img, .img.xz, or .zip")
     parser.add_argument("--trace", required=True, type=Path, help="ARMv5 SDL interposer compiled from trace.c")
     parser.add_argument("--game-dir", required=True, type=Path)
     parser.add_argument("--rom", required=True, type=Path)
