@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as work:
             header = image.read(SWAP_PAGE)
             assert header[-10:] == b"SWAPSPACE2"
             assert struct.unpack_from("<III", header, 1024) == (1, 65535, 0)
-            assert header[1052:1068].rstrip(b"\0") == b"FLIPSWAP"
+            assert header[1052:1068] == b"SWAP" + bytes(12)
         image.seek(2048 * 512 + 43)
         assert image.read(11) == b"BOOT       "
         image.seek(2048 * 512)

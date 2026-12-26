@@ -2,8 +2,8 @@
 
 **For a fresh flash to a spare or backed-up card. Flashing erases the selected
 card.** On the first boot, Flip uses the free tail of that card for a separate
-FAT32 volume named **DATA**. New images use **BOOT**, **SYSTEM**, **DATA** and **FLIPSWAP**.
-Older cards keep their existing **FLIPBOOT**, **FLIPROOT** and **FLIPDATA**
+FAT32 volume named **DATA**. New images use **BOOT**, **SYSTEM**, **SWAP** and **DATA**.
+Older cards keep their existing **FLIPBOOT**, **FLIPROOT**, **FLIPSWAP** and **FLIPDATA**
 labels; Flip does not rename or reformat them.
 Keep the V90 on until Flip says **Safe to switch off now**. Then move the
 physical power switch to **OFF**, then **ON**. Flip does not restart itself.
@@ -30,7 +30,7 @@ screens. Routine diagnostics stay in RAM. See [failure reports](DIAGNOSTICS.md#f
    there. The read-only Linux system partition may prompt macOS to initialize
    it; choose **Ignore**. You can also reach the same volume via **USB Tools → File Transfer** with an MTP client.
 
-Flip reserves 256 MiB of dedicated microSD swap on the card. **FLIPSWAP** is
+Flip reserves 256 MiB of dedicated microSD swap on the card. **SWAP** (legacy **FLIPSWAP**) is
 partition 3, immediately after SYSTEM. DATA is partition 4 and occupies
 the remaining space through the end of the card. Flip checks the partition table and the live device geometry
 before activating swap. Missing or invalid swap is logged without blocking

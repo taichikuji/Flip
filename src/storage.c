@@ -67,14 +67,15 @@ static bool save_sector(int fd, const unsigned char *s, off_t off)
 
 static bool flip_swap(const unsigned char *header)
 {
-    static const char label[16] = "FLIPSWAP";
+    static const char label[16] = "SWAP", legacy[16] = "FLIPSWAP";
     // Match the page produced by mkswap --pagesize 4096 --uuid clear.
     return !memcmp(header + HEADER - 10, "SWAPSPACE2", 10) &&
            get32(header + 1024) == 1 &&
            get32(header + 1028) == SWAP_LEN * SECTOR / HEADER - 1 &&
            get32(header + 1032) == 0 &&
            !memcmp(header + 1036, blank, 16) &&
-           !memcmp(header + 1052, label, sizeof label);
+           (!memcmp(header + 1052, label, sizeof label) ||
+            !memcmp(header + 1052, legacy, sizeof legacy));
 }
 
 static bool read_data_header(int fd, const char *path, bool fixture,
@@ -163,7 +164,7 @@ static bool run(const char *action, const char *path, bool fixture)
             memset(header, 0, HEADER);
             put32(header + 1024, 1);
             put32(header + 1028, SWAP_LEN * SECTOR / HEADER - 1);
-            memcpy(header + 1052, "FLIPSWAP", 8);
+            memcpy(header + 1052, "SWAP", 4);
             memcpy(header + HEADER - 10, "SWAPSPACE2", 10);
             if (pwrite(fd, header, HEADER, (off_t)SWAP_START * SECTOR) != HEADER ||
                 pwrite(fd, blank, HEADER, (off_t)DATA_START * SECTOR) != HEADER ||

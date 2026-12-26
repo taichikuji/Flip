@@ -456,7 +456,7 @@ def write_disk(out, mbr, gap, boot, system, system_size, work):
         with swap.open("xb") as stream:
             stream.truncate(SWAP_SECTORS * SECTOR)
         swap.chmod(0o600)
-        run("mkswap", "--pagesize", str(SWAP_PAGE), "--label", "FLIPSWAP",
+        run("mkswap", "--pagesize", str(SWAP_PAGE), "--label", "SWAP",
             "--uuid", "clear", swap)
     with out.open("xb") as disk, boot.open("rb") as p1, system.open("rb") as p2:
         disk.write(new_mbr)

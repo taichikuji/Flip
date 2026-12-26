@@ -27,8 +27,10 @@ with tempfile.TemporaryDirectory() as work:
 
     swap = bytearray(page)
     struct.pack_into("<III", swap, 1024, 1, 65535, 0)
-    swap[1052:1060] = b"FLIPSWAP"
+    swap[1052:1056] = b"SWAP"
     swap[-10:] = b"SWAPSPACE2"
+    legacy_swap = bytearray(swap)
+    legacy_swap[1052:1060] = b"FLIPSWAP"
     fat = bytearray(sector)
     fat[12], fat[71:82], fat[82:90], fat[510:] = 2, b"DATA       ", b"FAT32   ", b"\x55\xaa"
     struct.pack_into("<I", fat, 32, (size // sector - data_start) & ~1)
@@ -54,6 +56,11 @@ with tempfile.TemporaryDirectory() as work:
             assert file.read(page) == data
 
     pristine = bytes(page)
+    seed(mbr, pristine, legacy_swap)
+    assert run("swap", True) == f"{swap_start} 524288\n"
+    with image.open("rb") as file:
+        file.seek(swap_start * sector)
+        assert file.read(page) == legacy_swap
     seed(mbr, pristine)
     assert run("probe", True) == "new\n"
     assert run("swap", True) == f"{swap_start} 524288\n"
@@ -81,7 +88,7 @@ with tempfile.TemporaryDirectory() as work:
                 run(action, False)
             unchanged(pending, data)
 
-    for offset in (1024, 1028, 1032, 1036, 1052, 1060, page - 1):
+    for offset in (1024, 1028, 1032, 1036, 1052, 1056, 1060, page - 1):
         unrelated = bytearray(swap)
         unrelated[offset] ^= 0x40
         seed(mbr, pristine, unrelated)

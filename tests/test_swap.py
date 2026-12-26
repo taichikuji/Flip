@@ -35,6 +35,7 @@ with tempfile.TemporaryDirectory() as work:
             fd.seek(start * SECTOR)
             header = fd.read(SWAP_PAGE)
             assert header[-10:] == b"SWAPSPACE2"
+            assert header[1052:1068] == b"SWAP" + bytes(12)
             assert struct.unpack_from("<III", header, 1024) == (1, SWAP_SECTORS // 8 - 1, 0)
             data_start = (start + SWAP_SECTORS) * SECTOR
             fd.seek(data_start)

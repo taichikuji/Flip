@@ -80,8 +80,8 @@ def extract_mix(path, work):
             raise ValueError("expected fresh dev24 Mix MBR with no DATA")
         src.seek(FIRST_SWAP)
         swap = src.read(SWAP_PAGE)
-        if swap[-10:] != b"SWAPSPACE2" or swap[1052:1068].rstrip(b"\0") != b"FLIPSWAP":
-            raise ValueError("expected FLIPSWAP header")
+        if swap[-10:] != b"SWAPSPACE2" or swap[1052:1068].rstrip(b"\0") not in (b"SWAP", b"FLIPSWAP"):
+            raise ValueError("expected SWAP header")
         src.seek(FIRST_SYSTEM)
         partition = work / "base.squashfs"
         with partition.open("xb") as dst:
