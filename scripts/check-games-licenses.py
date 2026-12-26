@@ -9,7 +9,7 @@ import subprocess
 import tarfile
 import tempfile
 
-from build import DEV_CORES, selected_cores, source_built_cores
+from build import REFERENCE_CORES, selected_cores, source_built_cores
 
 kit = Path(__file__).resolve().parents[1]
 licenses = kit / "licenses"
@@ -128,7 +128,7 @@ def public_core_preflight(root, catalog, report, bundle_manifest=None):
         # Locally rebuilt core bytes are pinned by the exact build manifest.
         if expected is not None and key in source_built_cores():
             continue
-        if digest != catalog[key][3] and digest != DEV_CORES.get(key, (None,))[0]:
+        if digest != catalog[key][3] and digest != REFERENCE_CORES.get(key, (None,))[0]:
             blocked.append(f"{key}: binary differs from the recorded build")
     for item in blocked:
         print(item)

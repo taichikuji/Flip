@@ -101,8 +101,8 @@ def configure_backlight(dtc, dtb):
                    input=updated, text=True, check=True)
 
 
-# These three dev.28 binaries differ from the stock Beta 2 cores.
-DEV_CORES = {
+# These three v1.0.0 binaries differ from the stock Beta 2 cores.
+REFERENCE_CORES = {
     "gpsp": ("b0235cc22d23420d7cdd496f2bda5a3d4a18bc0bca5aec0d12a04a25c0069f7d", None),
     "picodrive": ("35e0ce6c960410356eed6138e5b8f887c9f3f8d715a329e65b17a8730938d16c",
                   "Sega - PicoDrive (Cyclone + CZ80)"),
@@ -111,18 +111,19 @@ DEV_CORES = {
 }
 
 
-def extract_dev_cores(archive, work, root):
-    # Extract an allowlist into scratch space. Never use the old filesystem as a base.
+def extract_reference_cores(archive, work, root):
+    # Extract an allowlist into scratch space. Never use the reference filesystem as a base.
     system = work / "reference.squashfs"
     with lzma.open(archive) as src, system.open("xb") as dst:
         src.seek(ROOT_LBA * SECTOR)
         copy_bytes(src, dst, 128 * 1024**2)
     notices = Path("usr/share/licenses/retroarch")
     names = ("gpSP-COPYING.txt", "GBA-CANDIDATE.txt")
+    # Literal notice directory in the pinned v1.0.0 archive.
     licenses = notices.parent / "dev25"
     reference = work / "reference"
     run("unsquashfs", "-no-progress", "-d", reference, system,
-        *(f"usr/lib/libretro/{key}_libretro.so" for key in DEV_CORES),
+        *(f"usr/lib/libretro/{key}_libretro.so" for key in REFERENCE_CORES),
         licenses, *(notices / name for name in names))
     system.unlink()
     shutil.copytree(reference / licenses, root / licenses)
@@ -195,8 +196,8 @@ def install_games(main, root, work, parity, overrides=None, candidate=False, reb
                 raise ValueError(f"missing rebuilt {key}")
         else:
             check_hash(core, digest)
-        if overrides and key in DEV_CORES:
-            digest, label = DEV_CORES[key]
+        if overrides and key in REFERENCE_CORES:
+            digest, label = REFERENCE_CORES[key]
             title = label or title
             core.unlink()
             core = overrides / core.name
@@ -210,13 +211,11 @@ def install_games(main, root, work, parity, overrides=None, candidate=False, reb
         raise ValueError("Beta 2 core set changed")
     (metadata / "systems").write_text("".join(catalog))
     shutil.copyfile(SCRIPTS / "consoles.tsv", metadata / "consoles")
-    shutil.copyfile(SCRIPTS / "legacy-save-core.txt", metadata / "legacy-save-core")
-
 
 
 def write_manifest(output, root, boot, gap, count):
     if len(list((root / "usr/lib/libretro").glob("*_libretro.so"))) != count:
-        raise ValueError("unexpected dev core count")
+        raise ValueError("unexpected core count")
     with output.open("x") as manifest:
         print(f"{hashlib.sha256(gap).hexdigest()}  pre-BOOT/gap.bin", file=manifest)
         for name in ("zImage", "suniv-f1c100s-miyoo.dtb", "boot.scr"):
@@ -339,7 +338,7 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
     documents = ["RetroArch-GPL-3.0.txt", "alsa-lib-LGPL-2.1.txt",
                  "RetroArch.md", "RetroArch-components.txt"]
     documents += ["libretro-core-info-MIT.txt", "Gambatte-COPYING.txt"]
-    overrides = extract_dev_cores(archive, work, root) if archive.is_file() else None
+    overrides = extract_reference_cores(archive, work, root) if archive.is_file() else None
     candidate = os.environ.get("FLIP_CANDIDATE") == "1"
     if candidate:
         if parity:

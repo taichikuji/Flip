@@ -63,8 +63,7 @@ with tempfile.TemporaryDirectory() as work:
     else:
         assert swap_header[-10:] == b"SWAPSPACE2"
     initialized = mbr[:440] + b"FLPA" + mbr[444:]
-    for size, label in ((2_000_000_000, "DATA"), (16_000_000_000, "DATA"),
-                        (64_000_000_000, "DATA"), (2_000_000_000, "FLIPDATA")):
+    for size in (2_000_000_000, 16_000_000_000, 64_000_000_000):
         disk = tmp / "test.img"
         fat = tmp / "fat.img"
         n = (size // sector - data_start) & ~1
@@ -115,7 +114,7 @@ with tempfile.TemporaryDirectory() as work:
             f.truncate(n * sector)
         subprocess.run(
             [qemu, "-L", root, "-cpu", "arm926", root / "sbin/mkfs.fat",
-             "-I", "-F", "32", "-n", label, "-h", str(data_start), fat], check=True,
+             "-I", "-F", "32", "-n", "DATA", "-h", str(data_start), fat], check=True,
         )
         sparse_copy(fat, disk, data_offset)
         fs = f"{disk}@@{data_offset}"
@@ -124,7 +123,7 @@ with tempfile.TemporaryDirectory() as work:
         with disk.open("rb") as f:
             f.seek(data_offset)
             before = f.read(512)
-            assert before[71:82] == label.encode().ljust(11)
+            assert before[71:82] == b"DATA       "
         cmd(disk, "probe", f"formatted {data_start} {n}")
         cmd(disk, "finish", f"ready {data_start} {n}")
         cmd(disk, "activate", rc=1)
@@ -140,7 +139,7 @@ with tempfile.TemporaryDirectory() as work:
             f.seek(data_offset)
             assert f.read(512) == before
         assert [i for i in range(512) if final[i] != staged[i]] == [498]
-        print(f"PASS: {size // 1_000_000_000} GB, {label} FAT32, label and 5243007 bytes preserved")
+        print(f"PASS: {size // 1_000_000_000} GB, DATA FAT32, label and 5243007 bytes preserved")
         disk.unlink()
         fat.unlink()
 
@@ -149,7 +148,6 @@ with tempfile.TemporaryDirectory() as work:
         ("wrong boot extent", slice(454, 458), struct.pack("<I", 4096)),
         ("foreign swap partition", slice(482, 483), b"\x0c"),
         ("foreign DATA partition", slice(498, 499), b"\x83"),
-        ("previous swap layout", slice(440, 444), b"FLP9"),
     ):
         disk = tmp / "reject.img"
         changed = bytearray(mbr)

@@ -8,6 +8,9 @@ import tempfile
 
 root, headers = (Path(arg).resolve() for arg in sys.argv[1:3])
 tests = Path(__file__).resolve().parent
+sys.path.insert(0, str(tests.parent / "scripts"))
+from build import REFERENCE_CORES, source_built_cores
+
 frontend = root / "bin/retroarch"
 core = root / "usr/lib/libretro/gearboy_libretro.so"
 notices = root / "usr/share/licenses/retroarch"
@@ -16,7 +19,13 @@ required = ["RetroArch.md", "RetroArch-components.txt", "RetroArch-GPL-3.0.txt",
             "libretro-core-info-MIT.txt", "Gambatte-COPYING.txt"]
 records = (tests.parent / "scripts/beta2.tsv").read_text().splitlines()
 candidate = (notices / "gpSP-BUILD-INFO.txt").is_file()
-if len(list(core.parent.iterdir())) == len(records):
+bundle = len(sys.argv) == 5 and sys.argv[3] == "--bundle-manifest"
+if bundle:
+    required += ["Beta2.md"]
+    selected = set((tests.parent / "scripts/bundle-cores.txt").read_text().split())
+    subprocess.run([sys.executable, tests.parent / "scripts/check-games-licenses.py",
+                    "--public-core-preflight", root, "--bundle-manifest", sys.argv[4]], check=True)
+elif len(list(core.parent.iterdir())) == len(records):
     required += ["Beta2.md"]
     selected = None
 else:
@@ -30,21 +39,17 @@ for name in required:
     assert (notices / name).read_bytes() == (tests.parent / "licenses" / name).read_bytes(), name
 overrides = {}
 if candidate:
-    sys.path.insert(0, str(tests.parent / "scripts"))
-    from build import DEV_CORES
     assert selected == {"gambatte", "gearboy", "gpsp"}
     assert {row.split("\t")[0] for row in (notices / "beta2-sources.tsv").read_text().splitlines()} == selected
     assert hashlib.sha256((notices / "gpSP-COPYING.txt").read_bytes()).hexdigest() == (
         "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643")
-    overrides["gpsp"] = DEV_CORES["gpsp"]
-elif (notices / "GBA-CANDIDATE.txt").is_file():
-    sys.path.insert(0, str(tests.parent / "scripts"))
-    from build import DEV_CORES
-    assert selected is None and len(records) == 70
+    overrides["gpsp"] = REFERENCE_CORES["gpsp"]
+elif bundle:
     assert all((notices / name).is_file() for name in ("gpSP-COPYING.txt", "beta2-sources.tsv"))
     for folder in ("gpsp", "picodrive", "snes9x2002"):
         assert any((notices.parent / "dev25" / folder).iterdir())
-    overrides = DEV_CORES
+    overrides = REFERENCE_CORES
+rebuilt = set(source_built_cores()) if bundle else set()
 catalog = []
 for line in records:
     key, title, formats, digest, _, info_digest, *_ = line.split("\t")
@@ -54,11 +59,11 @@ for line in records:
         digest, label = overrides[key]
         title = label or title
     catalog.append("\t".join((key, title, formats)))
-    for folder, suffix, expected in ((core.parent, "so", digest), (meta, "info", info_digest)):
-        assert hashlib.sha256((folder / f"{key}_libretro.{suffix}").read_bytes()).hexdigest() == expected
+    if key not in rebuilt:  # Preflight checked rebuilt cores against this build’s manifest.
+        assert hashlib.sha256((core.parent / f"{key}_libretro.so").read_bytes()).hexdigest() == digest
+    assert hashlib.sha256((meta / f"{key}_libretro.info").read_bytes()).hexdigest() == info_digest
 assert (meta / "systems").read_text().splitlines() == catalog
 assert (meta / "consoles").read_bytes() == (tests.parent / "scripts/consoles.tsv").read_bytes()
-assert (meta / "legacy-save-core").read_bytes() == (tests.parent / "scripts/legacy-save-core.txt").read_bytes()
 assert hashlib.sha256(frontend.read_bytes()).hexdigest() == "f85e067ea06738159f8e81827ca34c8326dd13c09422a2e2a91bf31a6a7efdb1"
 assert hashlib.sha256(core.read_bytes()).hexdigest() == "42a0c1f4af3c7bcf149c31fac0ffececd3f08df500914816d29c4afd3f2c3679"
 with tempfile.TemporaryDirectory() as work:
@@ -77,9 +82,9 @@ with tempfile.TemporaryDirectory() as work:
     defaults = (root / "etc/retroarch.cfg").read_text().replace("/run/flip-data", str(data))
     cfg.write_text(defaults + 'audio_device = "null"\n')
     # Optional A/B test. The installed frontend above must still match stock.
-    if len(sys.argv) == 5:
-        frontend = Path(sys.argv[3]).resolve()
-    version = sys.argv[4] if len(sys.argv) == 5 else "1.16.0"
+    version = "1.16.0"
+    if not bundle and len(sys.argv) == 5:
+        frontend, version = Path(sys.argv[3]).resolve(), sys.argv[4]
     for launch in range(4):
         if launch == 3:
             game = game.with_suffix(".gbc")

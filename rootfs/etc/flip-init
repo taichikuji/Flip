@@ -13,7 +13,7 @@ hostname flip
 # Loads the controls only. It never sets a clock at boot.
 modprobe flip-cpu-clock 2>/dev/null || true
 
-# Let fbcon register in KD_TEXT as in dev15. screen_open takes over
+# Let fbcon register in KD_TEXT. screen_open takes over
 # only after the first UI has validated and mapped /dev/fb0.
 modprobe st7789sfb lowcurrent=1
 panel_status=$?

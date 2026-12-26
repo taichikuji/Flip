@@ -22,7 +22,6 @@
 #define CACHE DATA "/.flip-games-v1"
 #define CONFIG DATA "/Config"
 #define PROFILES CONFIG "/Games.ini"
-#define OLD_PROFILES DATA "/.flip-game-profiles-v1"
 #define DIR_FLAGS (O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
 enum { ROM_LIMIT = 4096, PACK_LIMIT = 24, DEPTH = 12 };
 
@@ -569,19 +568,6 @@ bool games_update(struct games *g, unsigned *home)
 
 static const struct profile inherited = {.aspect = -1};
 
-static bool parse_profile(const char *line, struct profile *out)
-{
-    char core[32], bios[NAME_SIZE], extra;
-    int a;
-    if (sscanf(line, "%31[a-z0-9_-]\t%255[^\t\n]\t%d %c", core, bios, &a, &extra) != 3 ||
-        (strcmp(bios, "-") && strcmp(bios, "@") && !component(bios, strlen(bios))) ||
-        a < -1 || a > DISPLAY_SOFT) return false;
-    *out = (struct profile){.aspect = a};
-    if (strcmp(core, "-")) strcpy(out->core, core);
-    if (strcmp(bios, "-")) strcpy(out->bios, bios);
-    return true;
-}
-
 static bool in_section(const char *line)
 {
     size_t n = strlen(line);
@@ -598,19 +584,11 @@ static struct profile get_profile(const char *key)
 {
     struct profile result = inherited;
     FILE *f = read_file(PROFILES);
-    bool old = !f && errno == ENOENT;
-    if (old) f = read_file(OLD_PROFILES);
     if (!f) return result;
     char line[PATH_CAP + 320];
     bool section = false;
     while (fgets(line, sizeof line, f)) {
         char *p = config_trim(line);
-        if (old) {
-            char *value = strchr(p, '\t');
-            if (value && (size_t)(value - p) == strlen(key) &&
-                !strncasecmp(p, key, strlen(key)) && parse_profile(value + 1, &result)) break;
-            continue;
-        }
         if (in_section(p)) {
             section = section_matches(p, key);
             continue;
@@ -674,31 +652,16 @@ static bool write_profile(FILE *out, void *ctx)
 {
     const struct save_profile *save = ctx;
     FILE *f = read_file(PROFILES);
-    bool old = !f && errno == ENOENT;
-    if (old) f = read_file(OLD_PROFILES);
     if (!f && errno != ENOENT) return false;
-    if (old && fputs("# [system ID] or [ROM path relative to DATA/ROMs]\n", out) == EOF) {
-        if (f) fclose(f);
-        return false;
-    }
     if (f) {
         char line[PATH_CAP + 320], scanline[sizeof line];
         bool skip = false, ok = true;
         while (fgets(line, sizeof line, f)) {
             strcpy(scanline, line);
             char *p = config_trim(scanline);
-            if (old) {
-                char *value = strchr(p, '\t');
-                if (!value) continue;
-                *value++ = 0;
-                struct profile prior;
-                if (relative(p) && strcasecmp(p, save->key) && parse_profile(value, &prior) &&
-                    !emit_profile(out, p, prior)) { ok = false; break; }
-            } else {
-                if (in_section(p)) skip = section_matches(p, save->key) ||
-                    (save->core_section[0] && section_matches(p, save->core_section));
-                if (!skip && fputs(line, out) == EOF) { ok = false; break; }
-            }
+            if (in_section(p)) skip = section_matches(p, save->key) ||
+                (save->core_section[0] && section_matches(p, save->core_section));
+            if (!skip && fputs(line, out) == EOF) { ok = false; break; }
         }
         if (ferror(f)) ok = false;
         fclose(f);

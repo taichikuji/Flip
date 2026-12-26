@@ -20,7 +20,7 @@ enum { SECTOR = 512, HEADER = 4096, TABLE = 446, BOOT_LEN = 16384, ROOT_START = 
        ROOT_LEN = FLIP_SYSTEM_MIB * 2048, SWAP_START = ROOT_START + ROOT_LEN,
        SWAP_LEN = 256 * 2048, DATA_START = SWAP_START + SWAP_LEN,
        MIN_DATA = 131072, PENDING = 0xda, FAT32_LBA = 0x0c };
-// Coupled to build.py’s MBR signature; a previous Flip release is not a blank installer.
+// Coupled to build.py’s MBR signature; only FLPC authorizes initialization.
 static const char marker[] = "FLPA", compact_marker[] = "FLPC";
 static const unsigned char blank[HEADER];
 
@@ -55,8 +55,7 @@ static bool flip_fat(const unsigned char *s, uint32_t length)
     return recognizable(s) && s[11] == 0 && s[12] == 2 &&
            s[17] == 0 && s[18] == 0 && s[22] == 0 && s[23] == 0 &&
            usable >= MIN_DATA - 2048 && usable <= length && length - usable < 2048 &&
-           (!memcmp(s + 71, "DATA       ", 11) ||
-            !memcmp(s + 71, "FLIPDATA   ", 11)) &&
+           !memcmp(s + 71, "DATA       ", 11) &&
            !memcmp(s + 82, "FAT32   ", 8);
 }
 
@@ -67,15 +66,14 @@ static bool save_sector(int fd, const unsigned char *s, off_t off)
 
 static bool flip_swap(const unsigned char *header)
 {
-    static const char label[16] = "SWAP", legacy[16] = "FLIPSWAP";
+    static const char label[16] = "SWAP";
     // Match the page produced by mkswap --pagesize 4096 --uuid clear.
     return !memcmp(header + HEADER - 10, "SWAPSPACE2", 10) &&
            get32(header + 1024) == 1 &&
            get32(header + 1028) == SWAP_LEN * SECTOR / HEADER - 1 &&
            get32(header + 1032) == 0 &&
            !memcmp(header + 1036, blank, 16) &&
-           (!memcmp(header + 1052, label, sizeof label) ||
-            !memcmp(header + 1052, legacy, sizeof legacy));
+           !memcmp(header + 1052, label, sizeof label);
 }
 
 static bool read_data_header(int fd, const char *path, bool fixture,

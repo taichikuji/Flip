@@ -382,17 +382,7 @@ int main(int argc, char **argv)
                 display = false;
                 draw(selected, confirm, proceed, autostart);
             } else if (max > 0 && (event.code == KEY_LEFT || event.code == KEY_RIGHT)) {
-                int scaled = level * BRIGHTNESS_STEPS;
-                int step = event.code == KEY_RIGHT ? scaled / max + 1
-                    : (scaled + max - 1) / max - 1;
-                if (step < 1 || step > BRIGHTNESS_STEPS) {
-                    held_brightness = 0;
-                    continue;
-                }
-                int next = (max * step + BRIGHTNESS_STEPS / 2) / BRIGHTNESS_STEPS;
-                // Older DTBs expose only ten levels. Skip duplicate steps on those.
-                if (next == level)
-                    next += event.code == KEY_RIGHT ? 1 : -1;
+                int next = level + (event.code == KEY_RIGHT ? 1 : -1);
                 if (next < 1 || next > max || (!preview && !screen_set_light(next))) {
                     held_brightness = 0;
                     continue;

@@ -45,10 +45,6 @@ int main(int argc, char **argv)
     assert(sound_level() == SOUND_DEFAULT);
     assert(sound_apply(sound_read_at(dir)) && hardware_gain == 30);
     assert(!sound_apply(-1) && !sound_apply(101) && !sound_apply(51) && hardware_gain == 30);
-    int fd = openat(dir, ".flip-volume", O_WRONLY | O_CREAT | O_EXCL, 0644);
-    assert(fd >= 0 && write(fd, "6\n", 2) == 2 && close(fd) == 0);
-    assert(sound_read_at(dir) == 60);
-    assert(sound_apply(sound_read_at(dir)) && hardware_gain == 36);
     assert(sound_write_at(dir, 65) && sound_read_at(dir) == 65);
     assert(sound_apply(sound_read_at(dir)) && hardware_gain == 39);
     assert(sound_write_at(dir, 100) && sound_read_at(dir) == 100);
@@ -56,10 +52,8 @@ int main(int argc, char **argv)
     assert(!sound_write_at(dir, 101) && sound_read_at(dir) == 100);
     assert(sound_write_at(dir, 0) && sound_read_at(dir) == 0);
     assert(sound_apply(sound_read_at(dir)) && hardware_gain == 0);
-    fd = openat(dir, ".flip-volume-percent", O_WRONLY | O_TRUNC);
+    int fd = openat(dir, ".flip-volume-percent", O_WRONLY | O_TRUNC);
     assert(fd >= 0 && write(fd, "10\n9\n", 5) == 5 && close(fd) == 0);
-    assert(sound_read_at(dir) == 60); // The legacy value survives a new-format failure.
-    assert(unlinkat(dir, ".flip-volume", 0) == 0);
     assert(sound_read_at(dir) == SOUND_DEFAULT);
     assert(unlinkat(dir, ".flip-volume-percent", 0) == 0);
     assert(symlinkat("/does-not-exist", dir, ".flip-volume-percent") == 0);
@@ -70,5 +64,5 @@ int main(int argc, char **argv)
     mixer_present = false;
     assert(sound_level() == -1 && !sound_apply(65));
     close(dir);
-    puts("PASS: legacy gain retained, real half-steps, persisted mute/max and failed readback");
+    puts("PASS: percentage steps, persisted mute/max and failed readback");
 }

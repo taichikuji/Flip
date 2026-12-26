@@ -27,11 +27,9 @@ with tempfile.TemporaryDirectory() as work:
     rom = games / name
     rom.parent.mkdir(parents=True)
     rom.write_bytes(bytes(32768))
-    legacy = root / "oldcore_libretro.so"
-    modern = root / "newcore_libretro.so"
-    (root / "systems").write_text("oldcore\tOld\tgb|gbc\nnewcore\tNew\tgb|gbc\nnescore\tNES\tnes\n")
-    (root / "legacy-save-core").write_text("oldcore\n")
-    core = legacy
+    core = root / "gearboy_libretro.so"
+    gambatte = root / "gambatte_libretro.so"
+    (root / "systems").write_text("gearboy\tGearboy\tgb|gbc\ngambatte\tGambatte\tgb|gbc\nnescore\tNES\tnes\n")
     runner = root / "runner"
     frontend = root / "retroarch"
     frontend.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
@@ -44,33 +42,34 @@ with tempfile.TemporaryDirectory() as work:
                       .replace("/etc/flip-retroarch", str(etc / "flip-retroarch")))
     env = dict(os.environ, HOME=str(home))
 
-    def run(path, rc=0, core_id="oldcore", bios="@", aspect="0"):
+    def run(path, rc=0, core_id="gearboy", bios="@", aspect="0"):
         result = subprocess.run(["sh", runner, path, core_id, bios, aspect],
                                 env=env, text=True, capture_output=True)
         assert result.returncode == rc, result
         return result.stderr if rc else result.stdout.splitlines()
 
     assert "core missing" in run(name, 1)
-    legacy.write_bytes(bytes(32768))
-    modern.write_bytes(bytes(32768))
+    core.write_bytes(bytes(32768))
+    gambatte.write_bytes(bytes(32768))
     for bad in ("../escape.gb", "/a.gb", "nested/../a.gb", "bad#name.gb", "file.zip", "gone.gb"):
         assert run(bad, 1)
     cfg = home / "retroarch.cfg"
     assert run(name) == ["--config", str(cfg), "-L", str(core), "-s", f"{home}/saves/{name}/",
                          "-S", f"{home}/states/{name}/", str(rom)]
     assert cfg.read_bytes() == (etc / "retroarch.cfg").read_bytes()
-    cfg.write_text('fps_show = "true"\n')
+    custom = f'system_directory = "{data}/RetroArch/system"\nfps_show = "true"\n'
+    cfg.write_text(custom)
     for folder in ("saves", "states"):
         (home / folder / name / "keep").write_text("saved")
     other = "Title $(false).gb"
     (games / other).write_bytes(bytes(32768))
     run(other)
-    run(name, core_id="newcore")
+    run(name, core_id="gambatte")
     for folder in ("saves", "states"):
         assert (home / folder / other).is_dir()
-        assert (home / folder / ".cores/newcore" / name).is_dir()
+        assert (home / folder / ".cores/gambatte" / name).is_dir()
         assert (home / folder / name / "keep").read_text() == "saved"
-    assert cfg.read_text() == 'fps_show = "true"\n'
+    assert cfg.read_text() == custom
 
     workdir = root / "session"
     workdir.mkdir()
@@ -100,9 +99,9 @@ with tempfile.TemporaryDirectory() as work:
     assert not list(workdir.glob("*.opt"))
     for core_id, bios, aspect, reason in [
         ("nescore", "@", "0", "incompatible"),
-        ("oldcore", "../escape", "0", "Invalid BIOS"),
-        ("oldcore", "Missing", "0", "BIOS pack not found"),
-        ("oldcore", "@", "9", "Invalid display"),
+        ("gearboy", "../escape", "0", "Invalid BIOS"),
+        ("gearboy", "Missing", "0", "BIOS pack not found"),
+        ("gearboy", "@", "9", "Invalid display"),
     ]:
         assert reason in run(name, 1, core_id, bios, aspect)
         assert reason in (workdir / "game-error").read_text()
@@ -131,4 +130,4 @@ with tempfile.TemporaryDirectory() as work:
     (flashback / "demo_uk.aba").write_bytes(b"fixture")
     assert run("Flashback/level1.map", core_id="reminiscence")[-1] == str(flashback / "level1.map")
     print("PASS: legacy Flashback missing startup data rejected; full PC/demo layouts allowed")
-    print("PASS: metadata-driven saves, isolated display and firmware, per-core auto-state defaults")
+    print("PASS: v1.0.0 save paths, isolated display and firmware, per-core auto-state defaults")

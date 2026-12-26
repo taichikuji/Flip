@@ -49,9 +49,9 @@ with tempfile.TemporaryDirectory() as workdir:
         directory.mkdir()
         (directory / (key + '_libretro.so')).write_bytes(('rebuilt ' + key).encode())
         rebuilt[key] = directory
-    overrides = work / 'dev28'
+    overrides = work / 'reference'
     overrides.mkdir()
-    for key in build.DEV_CORES:
+    for key in build.REFERENCE_CORES:
         (overrides / (key + '_libretro.so')).write_bytes(b'override')
 
     def restore(*args):

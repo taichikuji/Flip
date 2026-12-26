@@ -11,8 +11,7 @@ fail() {
 case "/$1/" in
     *//*|*/.*|*'#'*) fail "Invalid ROM path. Avoid hidden names and #." ;;
 esac
-metadata=/usr/share/libretro
-catalog=$metadata/systems
+catalog=/usr/share/libretro/systems
 id=$2
 pack=$3
 aspect=$4
@@ -64,9 +63,8 @@ fi
 
 # Keep the extension and the relative path so duplicate titles cannot share saves.
 slot=$1
-legacy=
-if [ -r "$metadata/legacy-save-core" ]; then read -r legacy < "$metadata/legacy-save-core" || true; fi
-[ "$id" = "$legacy" ] || slot=.cores/$id/$1
+# Gearboy saves in v1.0.0 live directly under saves/ and states/.
+[ "$id" = gearboy ] || slot=.cores/$id/$1
 saves=$HOME/saves/$slot
 states=$HOME/states/$slot
 firmware=/run/flip-data/BIOS
@@ -82,10 +80,6 @@ if [ ! -e "$cfg" ]; then
 fi
 [ -s "$cfg" ] || fail "Check DATA/RetroArch/retroarch.cfg."
 
-# Update only the previous factory path, keeping the rest of the user's config.
-if /bin/busybox grep -q '^system_directory = "/run/flip-data/RetroArch/system"$' "$cfg"; then
-    /bin/busybox sed -i 's|^system_directory = "/run/flip-data/RetroArch/system"$|system_directory = "/run/flip-data/BIOS"|' "$cfg"
-fi
 # Optional read-only factory presets; DATA can still use native RetroArch overrides.
 preset=/etc/flip-retroarch/cores/$id.cfg
 launch() {

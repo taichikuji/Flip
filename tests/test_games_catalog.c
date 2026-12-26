@@ -87,7 +87,8 @@ int main(int argc, char **argv)
          "nes\tNES / Famicom\tfceumm\tnes\tauto\n"
          "ps1\tPlayStation\tpcsx_rearmed\t-\tauto\n"
          "megadrive\tMega Drive\tpicodrive\tmd\tauto\n");
-    file(OLD_PROFILES, "gb\tgearboy\t-\t-1\n");
+    assert(!mkdir(CONFIG, 0755));
+    file(PROFILES, "[gb]\ncore=gearboy\n");
     file("./systems", "gearboy\tGearboy\tgb|gbc\ngambatte\tGambatte\tgb|gbc\n"
          "gpsp\tgpSP\tgba|bin\nmgba\tmGBA\tgba|gb|gbc\n"
          "fceumm\tFCEUmm\tnes\npcsx_rearmed\tPS1\tbin|cue\n");
@@ -134,7 +135,7 @@ int main(int argc, char **argv)
     press(g, KEY_RIGHT); // mGBA
     assert(games_home_focus(g) == 1 && !games_key(g, KEY_ENTER));
     assert(!strcmp(get_profile("gba").core, "mgba"));
-    assert(!strcmp(get_profile("gb").core, "gearboy")); // migrated without changing the prior choice
+    assert(!strcmp(get_profile("gb").core, "gearboy"));
     assert(games_home_enter(g, 1));
     games_show(g);
     assert(seen.count == 2 && !strcmp(seen.rows[1].name, "pokemon emerald"));

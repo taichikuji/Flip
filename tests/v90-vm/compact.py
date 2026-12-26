@@ -85,6 +85,8 @@ def setup():
     time.sleep(4)
     snap("ready")
     assert read_at(440, 4) == b"FLPA" and read_at(498, 1) == b"\x0c"
+    assert read_at(swap + 1052, 16) == b"SWAP" + bytes(12)
+    assert read_at(data + 71, 11) == b"DATA       "
     assert read_at(swap + 4086, 10) == b"SWAPSPACE2"
     assert read_at(data + 82, 8) == b"FAT32   "
 

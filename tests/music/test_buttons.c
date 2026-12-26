@@ -41,7 +41,6 @@ int main(int argc, char **argv)
     assert(music_press_event(&p, r2, 1, 4500) == MUSIC_NONE);
     assert(music_press_event(&p, r2, 0, 5000) == MUSIC_NONE);
 
-    // A map already saved by dev13 may still use the old L2 tap.
     map.action[MUSIC_L2][MUSIC_TAP] = MUSIC_NEXT_ALBUM;
     map.action[MUSIC_L1][MUSIC_HOLD] = MUSIC_SHUFFLE;
     map.action[MUSIC_R2][MUSIC_HOLD] = MUSIC_NEXT_ALBUM;

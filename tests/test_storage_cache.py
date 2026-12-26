@@ -41,21 +41,19 @@ with tempfile.TemporaryDirectory() as work:
             file.seek(start * 512)
             assert file.read(512) == fat
 
-    for label in (b"DATA       ", b"FLIPDATA   "):
-        seed(0xda, label)
-        for action, state in (("probe", "formatted"), ("finish", "ready")):
-            result = subprocess.check_output([allocator, action], env=env, text=True)
-            assert result.strip() == f"{state} {start} {length}", (label, action, result)
-        verify_unchanged(0x0c)
-        for action in ("probe", "prepare", "finish"):
-            result = subprocess.check_output([allocator, action], env=env, text=True)
-            assert result.strip() == f"ready {start} {length}", (label, action, result)
-        verify_unchanged(0x0c)
-
+    seed(0xda, b"DATA       ")
+    for action, state in (("probe", "formatted"), ("finish", "ready")):
+        result = subprocess.check_output([allocator, action], env=env, text=True)
+        assert result.strip() == f"{state} {start} {length}", (action, result)
+    verify_unchanged(0x0c)
+    for action in ("probe", "prepare", "finish"):
+        result = subprocess.check_output([allocator, action], env=env, text=True)
+        assert result.strip() == f"ready {start} {length}", (action, result)
+    verify_unchanged(0x0c)
     for partition_type in (0xDA, 0x0C):
         seed(partition_type, b"MYDATA     ")
         for action in ("probe", "prepare", "finish"):
             result = subprocess.run([allocator, action], env=env, capture_output=True)
             assert result.returncode == 1, (partition_type, action, result)
         verify_unchanged(partition_type)
-    print("PASS: DATA and legacy FLIPDATA survive finalization; other labels are untouched")
+    print("PASS: DATA survives finalization; other labels are untouched")

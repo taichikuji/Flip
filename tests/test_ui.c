@@ -171,7 +171,7 @@ int main(int argc, char **argv)
         {"B", "Back"}, {"A", "Play"}, {"Start", "Options"}}, 3);
     expect_hints(195, (const char *const[][2]){{"< >", "Change album"}}, 1);
 
-    // The same palette must reach Home and native tools, including legacy IDs.
+    // The same palette must reach Home and native tools.
     screen_set_theme(theme_find("flip"));
     prepare_colors();
     preview_home(0, 4, false, false);

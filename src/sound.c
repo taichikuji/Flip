@@ -10,7 +10,6 @@
 #define DATA_DIR "/run/flip-data"
 #define DATA_MARKER "/run/flip-data.mounted"
 #define SOUND_FILE ".flip-volume-percent"
-#define LEGACY_SOUND_FILE ".flip-volume"
 
 /* Flip adds 20 steps to the pinned driver without changing its old 10-step ABI. */
 #define FLIP_SND_SET_VOLUME _IOWR(0x102, 0, unsigned long)
@@ -57,35 +56,25 @@ static int data_directory(void)
         ? open(DATA_DIR, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW) : -1;
 }
 
-static int read_saved_level(int dir, const char *path)
+int sound_read_at(int dir)
 {
-    int fd = openat(dir, path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
+    int fd = openat(dir, SOUND_FILE, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0)
-        return -1;
+        return SOUND_DEFAULT;
     struct stat st;
     char value[5];
     ssize_t n = fstat(fd, &st) == 0 && S_ISREG(st.st_mode)
         ? read(fd, value, sizeof(value)) : -1;
     close(fd);
     if (n < 2 || n > 4 || value[n - 1] != '\n' || (n > 2 && value[0] == '0'))
-        return -1;
+        return SOUND_DEFAULT;
     int level = 0;
     for (ssize_t i = 0; i < n - 1; ++i) {
         if (value[i] < '0' || value[i] > '9')
-            return -1;
+            return SOUND_DEFAULT;
         level = level * 10 + value[i] - '0';
     }
-    return level;
-}
-
-int sound_read_at(int dir)
-{
-    int level = read_saved_level(dir, SOUND_FILE);
-    if (valid_level(level))
-        return level;
-    // Leave the old file readable by dev19 if the user rolls back.
-    level = read_saved_level(dir, LEGACY_SOUND_FILE);
-    return level >= 0 && level <= 10 ? level * 10 : SOUND_DEFAULT;
+    return valid_level(level) ? level : SOUND_DEFAULT;
 }
 
 int sound_saved(void)

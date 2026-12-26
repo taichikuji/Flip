@@ -26,7 +26,6 @@ with tempfile.TemporaryDirectory() as work:
     sp.run([sys.executable, tests / "gb_probe.py", rom], check=True)
     (tmp / "systems").write_text("gearboy\tGearboy\tgb|gbc\ngambatte\tGambatte\tgb|gbc\n")
     (tmp / "consoles").write_text("gb\tGame Boy\tgambatte|gearboy\tgb\tauto\n")
-    (tmp / "legacy-save-core").write_text("gearboy\n")
     (data / "Config").mkdir()
     factory_apps = tmp / "factory-apps"
     user_apps = data / "Config/Apps"

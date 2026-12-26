@@ -138,7 +138,7 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     assert result.returncode == 99
     assert events[-5:] == ["unmount", "screen busy", "unmount", "screen ready",
                            "waiting-for-switch"], events
-    print("PASS: never asks to cut power while FLIPDATA is still mounted")
+    print("PASS: never asks to cut power while DATA is still mounted")
 
     for mode, expected in {
         "blank": ["screen format", "mkfs", "mount", "finish"],
@@ -157,12 +157,15 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     data = root / "data"
     assert not (data / "Books").exists()
     profile = data / "Config/Apps/terminal.conf"
-    assert profile.is_file() and (data / "Config/Games.ini").is_file()
+    games = data / "Config/Games.ini"
+    assert profile.is_file() and games.is_file()
+    games.write_text("[gb]\ncore=gearboy\n")
     profile.write_text("title=My terminal\n")
     (data / "Apps").rmdir()
     result, events = run("ready")
     assert result.returncode == 0 and events == ["mount"] and (data / "Apps").is_dir()
     assert profile.read_text() == "title=My terminal\n"
+    assert games.read_text() == "[gb]\ncore=gearboy\n"
     assert not (data / "Books").exists()
     (data / "Books").mkdir()
     book = data / "Books" / "keep.txt"
