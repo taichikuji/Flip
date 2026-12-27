@@ -14,9 +14,16 @@ for published builds.
 
 ## Games
 
-- [ ] Record any remaining on-device auto-start edge cases: no launcher flash,
-  a new last-played target, return to Home, a deleted ROM, and temporary
-  mount or emulator failure. Native apps must not change the target.
+- [ ] [Issue #3](https://github.com/taichikuji/Flip/issues/3) on the original V90,
+  with a backed-up spare card and stock clock
+  - [ ] Alternate cold boots to Home and the same game on two cards. Record
+    logo-to-frame time, audio, input and any failure log before rebooting.
+  - [ ] Hold B once, release at Home, then reboot without B. Check a slow core,
+    a missing ROM and a manual retry. Check the last-game target after an app.
+  - [ ] Confirm saves, states, custom settings and clock restoration on exit.
+    Verify MTP transfer, rescan, clean shutdown and a subsequent cold boot.
+- [ ] Resolve the [source and notice gaps](docs/UPSTREAM.md#availability-for-the-68-core-image)
+  and verify a matching source package before distributing another image.
 - [ ] Compare PS1 performance and saving with real content. It remains experimental.
 - [ ] Evaluate standalone emulators individually if they offer a clear benefit.
 - [ ] Make long selected ROM and Explorer filenames easier to read without

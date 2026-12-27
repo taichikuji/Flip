@@ -46,11 +46,15 @@ the choice alone. The game starts normally with its usual core and BIOS.
 Automatic state loading is disabled for this launch only. In-game saves
 remain available.
 
-Use the centre button and **Close Content** to return to Flip. Press **B**
-to reach Home and open **Settings** to turn the option off. You can also
-delete the hidden file `DATA/.flip-autostart` on a computer with Flip off.
-Deleting the last ROM turns the option off on the next boot. If the card
-cannot be read or the emulator fails, Flip keeps the setting for next time.
+**Hold B while powering on** until Home appears to skip the game once.
+To disable it permanently, switch **Settings → Auto-start** off.
+If the last ROM is missing, Flip leaves the option on and never substitutes
+a different game. Restore the file or play and exit another game to change
+the target.
+
+Use the centre button and **Close Content** to return to Flip, then press
+**B** for Home. If automatic startup fails, Flip returns directly to Home.
+Check the [boot log](DIAGNOSTICS.md#boot-to-game) before powering off.
 
 ## Shut down and remove the card
 

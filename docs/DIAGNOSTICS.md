@@ -1,5 +1,29 @@
 # Flip boot diagnostics
 
+## Boot to Game
+
+After an unexpected return to Home, read `cat /run/flip-boot.log` in Terminal
+during the same boot. Look for `AUTOSTART:` and the preceding `FLIPDATA:`
+messages. The extra entry stays in RAM. Record it before restarting.
+
+| What you see | Check |
+| --- | --- |
+| DATA, history or ROM | Check the mount and the first line of `DATA/.flip-recent-v1`. Restore the exact path or play another game manually. |
+| launch | Check the selected core, BIOS pack and helper. |
+| helper | Check the reported device, configuration, exit code or signal. A signal alone cannot identify memory exhaustion. |
+| DID NOT OPEN DISPLAY | The supervisor saw no framebuffer descriptor at timeout. |
+| DID NOT PRESENT VIDEO | The framebuffer was open but SDL had not confirmed two successful flips. |
+
+Only automatic launches load [the SDL probe](../src/boot-video.c). It records
+a single marker in the session tmpfs after two successful `SDL_Flip` calls
+to allow for an initial clear. The supervisor polls at 100 ms intervals for
+about 12 seconds from script handoff, then waits without a gameplay deadline
+once confirmed. A slow core, a different video backend or a stalled SD can
+exceed this budget. A successful flip cannot confirm LCD output, playable
+content or subsequent progress. A blocked kernel I/O request can delay cleanup.
+[Hold B at power-on](GETTING-STARTED.md#start-with-your-last-game) to skip
+the attempt and try the same title manually.
+
 ## First-boot checkpoints
 
 Read the current boot log in RAM at `/run/flip-boot.log` and use `dmesg` for

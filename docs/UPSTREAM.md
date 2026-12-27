@@ -124,3 +124,26 @@ corresponding sources can be claimed complete. The selected core count and
 staged source files are not by themselves a legal clearance or proof of
 matching a prebuilt ELF. Preserve the final source archive with the image
 and its hashes, rather than replacing or removing it on subsequent releases.
+
+### Availability for the 68-core image
+
+The [v1.0.0 release](https://github.com/taichikuji/Flip/releases/tag/v1.0.0)
+lists an image, checksum and binary manifest. GitHub's automatic source
+snapshot contains Flip's repository. Obtaining the upstream inputs also
+requires the [source pins and notices](../licenses/Beta2.md), submodules,
+dependencies and build recipes. The [core matrix](CORE-MATRIX.md) covers
+runtime limits. The historical 70-core inventory includes two unselected
+cores and describes upstream binaries before Flip's rebuilds.
+
+| Selected inputs | Evidence and remaining work |
+| --- | --- |
+| 51 imported Beta 2 cores | Retain the matching Buildroot configurations, patches, dependency trees and notices. |
+| [14 rebuilt cores](../scripts/source-built-cores.txt) | Supply the exact modified sources and preparation scripts, including external firmware changes. |
+| gpSP, PicoDrive and Snes9x 2002 | gpSP has a 4 MiB recipe. Resolve the two outstanding variant recipes above before claiming complete correspondence. |
+
+Check each grant before redistribution. For example, Cannonball, Genesis Plus
+GX, PicoDrive, Snes9x and classic MAME have use or distribution restrictions.
+Preserve GPL source and LGPL relinking rights where applicable. Review the
+Cyclone and libpicofe pins separately. Their evidence fields are still marked
+`?`. A libretro header notice alone cannot establish terms for an entire
+submodule. See [the verification record](TESTING.md#boot-to-game-on-arm926).

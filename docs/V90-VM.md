@@ -66,6 +66,33 @@ for diagnostics; a normal boot does not use this flag. In a headless environment
 use `--display none --qmp-stdio --serial-log boot.log` and QMP
 `screendump` / `input-send-event`. No socket or network service is exposed.
 
+### Reproduce Boot to Game
+
+Use a fresh compact bundle, a new output directory and Linux with mtools.
+Run from the repository root. Allow space for three 512 MiB card copies and
+one disposable test card.
+
+```sh
+set -e
+python3 tests/v90-vm/compact.py Flip.img .vm-squashfs cards
+python3 tests/v90-vm/serial.py cards/3.img .vm-squashfs
+for mode in normal long no-display stall bypass missing damaged no-audio; do
+    python3 tests/v90-vm/autostart.py cards/3.img .vm-squashfs "$mode"
+done
+```
+
+`compact.py` runs normal init. Each game test boots a separate copy through
+the lab shell, runs init, swap and DATA scripts and launches `flip-home` on
+tty1. Use only a card generated above. The guest seeds a synthetic GB ROM,
+Gearboy profile, journal and save sentinels. The wrapper binds over the
+frontend path only in the VM. It opens the virtual fbdev, supplies dummy
+SDL and null ALSA, and runs the packaged RetroArch for 120 or 900 frames.
+The two stall tests sleep before and after the fbdev open. The bypass test
+holds B through the virtual keyboard. The other cases remove a prerequisite
+or substitute a directory for the config. Check the UART output for
+`LAB start`, `LAB finish`, the returning launcher arguments and checksums.
+See [measured results](TESTING.md#boot-to-game-on-arm926).
+
 ## 3. Run comparable memory, video and audio tests
 
 `bench.py` runs the real RetroArch/core from SquashFS but bypasses the

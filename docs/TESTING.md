@@ -19,6 +19,58 @@ results.
 Historical inventories cover [dev31](release-audit/dev31/README.md)
 and [dev30](release-audit/dev30-full/README.md).
 
+## Boot to Game on ARM926
+
+Compared `5bf0d00` and `1e7caa6` using [the VM procedure](V90-VM.md#reproduce-boot-to-game).
+Repacked compact images reused the same BOOT, kernel and pinned runtime
+inputs. Recompiled the changed ARM programs with the image build flags.
+The baseline ELF manifest matched the previous build. All 68 core hashes
+matched v1.0.0. The final launcher and helper grew by 592 and 644 bytes,
+and the boot-only SDL library is 2,368 bytes. SquashFS grew by one 4 KiB
+block. The card image remains 137 MiB.
+
+| QEMU 10.0.13, ARM926, 32 MiB | Baseline | Updated |
+| --- | ---: | ---: |
+| Cold Home, median host seconds (range) | 4.565 (3.921–4.839) | 4.076 (3.821–5.418) |
+| Auto-start, 120 frames and return, median guest seconds | 6.86 | 6.10 |
+| RetroArch sampled peak RSS, median KiB (range) | 7,052 (7,012–7,584) | 7,424 (7,124–7,572) |
+| No display, guest seconds to launcher | 14.10 to Games | 14.15 to Home |
+| Display held open without video | Still blocked at 23.62 s | Home at 13.86 s |
+| Missing ROM | Preference deleted | Home, preference kept |
+
+Three alternating runs per build for each median. Cold Home measures from
+the QMP greeting to a screendump matching the prepared Home frame, polled
+every 100 ms. Game tests measure guest uptime from `flip-home` to the
+returning launcher command line, sampling `VmHWM` about every 250 ms.
+Individual fault runs include setup and cleanup. The initial blocked run
+was stopped at the observation limit. Timing and memory ranges overlap.
+No speed or memory improvement can be inferred for hardware.
+
+The [issue #3](https://github.com/taichikuji/Flip/issues/3) reproduction
+injected a stalled child. Once the old supervisor found an open framebuffer,
+it blocked in `waitpid` without checking video progress. This explains the
+unbounded wait in the test. The original hardware trigger remains unknown.
+The empty config fixed in `5bf0d00` and the VM's absent mixer are separate.
+
+- Both images passed clean setup, two further boots, Explorer input, file
+  persistence and clean halt. The final UART probe checked DATA and swap.
+- Gearboy ran a synthetic GB program, wrote SRAM and a state, and completed
+  a 900-frame session past the startup deadline. No swap traffic was seen
+  in the game runs. The tests used dummy SDL and null ALSA. Holding B,
+  absent playback nodes, invalid config paths and both stalls recovered.
+  The empty config matched factory bytes after repair.
+- Host and ARM handoff tests checked manual launch, crash, missing core,
+  unreadable settings, delayed DATA availability and clock rollback.
+  ROM, profile, history, toggle, config, SRAM and state bytes survived the
+  failed launches. Host tests exercised PCM, USB and failed shutdown steps.
+  ARM user mode verified a 5,243,007-byte MTP round trip and responder restart.
+- All 68 cores loaded and reported libretro API 1 in ARM user mode. Verified
+  68 selected archive digests and evidence files with
+  `scripts/check-games-licenses.py --fetch` and retrieved all 18 selected gitlink revisions. Three lack an
+  identified evidence file. See [source availability](UPSTREAM.md#availability-for-the-68-core-image)
+  and the [physical checks](../checklist.md#games). Loading alone cannot
+  establish game compatibility or redistribution rights.
+
 ## v1.0.0 compatibility after cleanup
 
 Compared the [official manifest](release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries)
