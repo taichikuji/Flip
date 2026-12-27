@@ -89,6 +89,20 @@ static void check_config(void)
     assert(!unlink(CONFIG_WRITTEN) && save_game_config()); // No-op needs no proof.
     const char *with_include = "audio_volume = \"5\"\nzz_custom = \"keep\"\n#include local.cfg\n";
     const char *complete = "audio_volume = \"8\"\nzz_custom = \"keep\"\n#include \"local.cfg\"\n";
+    put(original, "#reference \"base.cfg\"\naudio_volume = \"5\"\n");
+    put(session, "#reference \"other.cfg\"\naudio_volume = \"8\"\n");
+    stamp(session);
+    assert(!save_game_config());
+    unchanged(original, "#reference \"base.cfg\"\naudio_volume = \"5\"\n");
+    const char *ordered = "Mixed = \"y\"\n#include one.cfg\n#include \"two.cfg\"\n";
+    put(original, ordered);
+    put(session, "audio = \"x\"\nMixed = \"y\"\n#include \"two.cfg\"\n#include \"one.cfg\"\n");
+    stamp(session);
+    assert(!save_game_config());
+    unchanged(original, ordered);
+    put(session, "audio = \"x\"\nMixed = \"y\"\n#include \"one.cfg\"\n#include \"two.cfg\"\n");
+    stamp(session);
+    assert(save_game_config());
     put(original, with_include);
     put(session, "audio_volume = \"8\"\nzz_custom = \"keep\"\n#include \"other.cfg\"\n");
     stamp(session);

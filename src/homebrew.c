@@ -136,88 +136,43 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, enum la
     return 1;
 }
 
-// The pinned writer emits canonical quoted assignments, references and
-// includes. Reject malformed output even if the close itself succeeded.
-static bool valid_config_dump(FILE *f)
-{
-    char line[4096];
-    bool setting = false;
-    if (fseek(f, 0, SEEK_SET)) return false;
-    while (fgets(line, sizeof line, f)) {
-        char *value;
-        if (!strncmp(line, "#include \"", 10)) value = line + 10;
-        else if (!strncmp(line, "#reference \"", 12)) value = line + 12;
-        else {
-            char *end = line + strcspn(line, " \t\r\n#=");
-            if (end == line || strncmp(end, " = \"", 4)) return false;
-            for (char *key = line; key < end; ++key)
-                if (iscntrl((unsigned char)*key)) return false;
-            value = end + 4;
-            setting = true;
-        }
-        while (*value && *value != '"' && !iscntrl((unsigned char)*value)) ++value;
-        if (strcmp(value, "\"\n")) return false;
-    }
-    return setting && !ferror(f);
-}
-
 static int compare_keys(const void *a, const void *b)
 {
     return strcmp(*(const char *const *)a, *(const char *const *)b);
 }
 
-// Even a successful frontend dump must retain the user's existing keys.
-// This check runs after RetroArch exits; cap the indexed key data at 256 KiB.
-static bool keeps_config_keys(FILE *old, FILE *next)
+// The pinned writer emits canonical quoted assignments, references and includes.
+static bool valid_record(char *line)
 {
-    char line[4096], **keys = NULL;
-    size_t count = 0, capacity = 0, bytes = 0;
-    bool ok = !fseek(old, 0, SEEK_SET) && !fseek(next, 0, SEEK_SET);
-    while (ok && fgets(line, sizeof line, next)) {
-        if (*line == '#') continue;
-        line[strcspn(line, " ")] = 0; // Canonical output checked above.
-        bytes += strlen(line) + 1 + sizeof *keys;
-        if (bytes > 256 * 1024) { ok = false; break; }
-        if (count == capacity) {
-            size_t grown = capacity ? capacity * 2 : 128;
-            char **more = realloc(keys, grown * sizeof *keys);
-            if (!more) { ok = false; break; }
-            keys = more;
-            capacity = grown;
-        }
-        if (!(keys[count] = strdup(line))) { ok = false; break; }
-        ++count;
+    char *value;
+    if (!strncmp(line, "#include \"", 10)) value = line + 10;
+    else if (!strncmp(line, "#reference \"", 12)) value = line + 12;
+    else {
+        char *end = line + strcspn(line, " \t\r\n#=");
+        if (end == line || strncmp(end, " = \"", 4)) return false;
+        for (char *key = line; key < end; ++key)
+            if (iscntrl((unsigned char)*key)) return false;
+        *end = 0;
+        value = end + 4;
     }
-    if (ferror(next) || !count) ok = false;
-    if (ok) qsort(keys, count, sizeof *keys, compare_keys);
-    while (ok && fgets(line, sizeof line, old)) {
-        char *key = line;
-        while (isspace((unsigned char)*key)) ++key;
-        if (!*key || *key == '#') continue;
-        key[strcspn(key, " \t\r\n=")] = 0;
-        if (!bsearch(&key, keys, count, sizeof *keys, compare_keys)) ok = false;
-    }
-    if (ferror(old)) ok = false;
-    for (size_t i = 0; i < count; ++i) free(keys[i]);
-    free(keys);
-    return ok;
+    while (*value && *value != '"' && !iscntrl((unsigned char)*value)) ++value;
+    return !strcmp(value, "\"\n");
 }
 
-// RetroArch writes includes last, in their original order. Normalize the
-// quoted/unquoted spelling without treating a different path as equivalent.
-static int next_include(FILE *f, char line[4096])
+// The frontend groups references first and includes last. Preserve each list in order.
+static int next_path(FILE *f, char line[4096], const char *prefix)
 {
+    size_t len = strlen(prefix);
     while (fgets(line, 4096, f)) {
-        if (!strchr(line, '\n') && !feof(f)) return -1;
-        if (strncmp(line, "#include ", 9)) continue;
-        char *path = line + 9;
+        if (strncmp(line, prefix, len)) continue;
+        char *path = line + len;
         while (isspace((unsigned char)*path)) ++path;
         char *end;
         if (*path == '"') {
             end = strchr(++path, '"');
             if (!end) return -1;
         } else end = path + strcspn(path, " \t\r\n");
-        if (end == path) continue;
+        if (end == path) return -1;
         *end = 0;
         memmove(line, path, strlen(path) + 1);
         return 1;
@@ -225,16 +180,49 @@ static int next_include(FILE *f, char line[4096])
     return ferror(f) ? -1 : 0;
 }
 
-static bool same_includes(FILE *old, FILE *next)
+static bool same_paths(FILE *old, FILE *next, const char *prefix)
 {
     char a[4096], b[4096];
     if (fseek(old, 0, SEEK_SET) || fseek(next, 0, SEEK_SET)) return false;
     for (;;) {
-        int before = next_include(old, a), after = next_include(next, b);
+        int before = next_path(old, a, prefix), after = next_path(next, b, prefix);
         if (before != after || before < 0) return false;
         if (!before) return true;
         if (strcmp(a, b)) return false;
     }
+}
+
+// The pointer table grows up and the names grow down in one bounded allocation.
+static bool valid_config_dump(FILE *old, FILE *next, char **keys, size_t space)
+{
+    char line[4096];
+    size_t count = 0;
+    bool sorted = true, directives = false;
+    if (fseek(old, 0, SEEK_SET) || fseek(next, 0, SEEK_SET)) return false;
+    while (fgets(line, sizeof line, next)) {
+        if (!valid_record(line)) return false;
+        if (*line == '#') { directives = true; continue; }
+        size_t len = strlen(line) + 1;
+        if ((count + 1) * sizeof *keys + len > space) return false;
+        space -= len;
+        keys[count] = memcpy((char *)keys + space, line, len);
+        if (count && strcmp(keys[count - 1], line) > 0) sorted = false;
+        ++count;
+    }
+    if (ferror(next) || !count) return false;
+    // RetroArch sorts case-insensitively. Mixed-case custom keys may need sorting.
+    if (!sorted) qsort(keys, count, sizeof *keys, compare_keys);
+    while (fgets(line, sizeof line, old)) {
+        if (!strchr(line, '\n') && !feof(old)) return false;
+        char *key = line;
+        while (isspace((unsigned char)*key)) ++key;
+        if (!*key) continue;
+        if (*key == '#') { directives = true; continue; }
+        key[strcspn(key, " \t\r\n=")] = 0;
+        if (!bsearch(&key, keys, count, sizeof *keys, compare_keys)) return false;
+    }
+    return !ferror(old) && (!directives ||
+        (same_paths(old, next, "#include ") && same_paths(old, next, "#reference ")));
 }
 
 // Only unadjusted sessions request a commit. The child has exited, its
@@ -253,8 +241,12 @@ static bool save_game_config(void)
         ok = mark && fread(&written, sizeof written, 1, mark) == 1 &&
              fgetc(mark) == EOF && !ferror(mark) && same_proof(written, after);
         if (mark && fclose(mark)) ok = false;
-        ok = ok && valid_config_dump(next) && keeps_config_keys(old, next) &&
-             same_includes(old, next) && !fsync(fileno(next));
+        // On ARM the separator, quotes and newline cover each pointer and NUL.
+        uint64_t bound = after.bytes * (sizeof(char *) > 4 ? 2 : 1);
+        size_t space = bound < 256 * 1024 ? bound : 256 * 1024;
+        char **keys = ok ? malloc(space) : NULL;
+        ok = keys && valid_config_dump(old, next, keys, space);
+        free(keys);
     }
     if (old && fclose(old)) ok = false;
     if (next && fclose(next)) ok = false;

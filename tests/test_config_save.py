@@ -25,11 +25,13 @@ with tempfile.TemporaryDirectory() as work:
 int main(int argc, char **argv) {
     if (argc != 3) return 2;
     signal(SIGXFSZ, SIG_IGN);
-    FILE *f = fopen(argv[1], "wb");
+    FILE *f = fopen(argv[1], !strcmp(argv[2], "reopen") ? "r+" : "wb");
     if (!f) return 3;
+    if (!strcmp(argv[2], "reopen")) return fclose(f);
     if (!strcmp(argv[2], "unbuffered")) setvbuf(f, NULL, _IONBF, 0);
     for (int i = 0; i < 32; ++i) fprintf(f, "key%d = \"value\"\n", i);
     if (!strcmp(argv[2], "interrupt")) _exit(0);
+    if (!strcmp(argv[2], "truncate") && (fflush(f) || ftruncate(fileno(f), 15))) return 4;
     int bad = ferror(f);
     return fclose(f) || bad;
 }
@@ -51,6 +53,9 @@ int main(int argc, char **argv) {
     assert run() == 0 and marker.stat().st_size == 16
     full = config.read_bytes()
     assert run(limited=True) != 0 and not marker.exists() and 0 < config.stat().st_size < len(full)
+    assert run("reopen") == 0 and not marker.exists()  # A new handle cannot certify the failed write.
+    assert run() == 0 and marker.exists()
+    assert run("truncate") != 0 and not marker.exists()
     assert run() == 0 and marker.exists()
     assert run("unbuffered", limited=True) != 0 and not marker.exists()
     assert run() == 0 and marker.exists()

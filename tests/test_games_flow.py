@@ -141,12 +141,10 @@ fi
 printf '%s\n' "$PPID" > "{tmp}/helper-pid"
 head -n 1 "{clock}" > "{tmp}/clock-in-game"
 exec 8</dev/zero
-if [ -e "{tmp}/partial" ]; then
-    # Simulate RetroArch ignoring a failed fclose, even at a line boundary.
-    head -n 2 "{tmp}/defaults" > "$2"
-    cat "{tmp}/partial" >> "$2"
-    sleep 0.4
-    exit 0
+if [ -e "{tmp}/limit" ]; then
+    # Linux SIGXFSZ. Let the real frontend see a short write on its 100 KiB dump.
+    trap '' XFSZ
+    ulimit -f 64
 fi
 if [ -e "{tmp}/crash" ]; then : > "$2"; kill -SEGV $$; fi
 export SDL_VIDEODRIVER=dummy ALSA_CONFIG_PATH="{tests}/alsa-null.conf"
@@ -194,8 +192,19 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     assert "gambatte_libretro.so" in (tmp / "log").read_text()
     assert (home / "states/.cores/gambatte" / name / "Probe (1).state.auto").stat().st_size
     config = home / "retroarch.cfg"
-    config.write_bytes(b"")
     profiles.write_text(f"[{name}]\ncore=gearboy\naspect=default\n[core:gearboy]\ncpu_mhz=720\n")
+    previous = {p: p.read_bytes() for d in ("saves", "states") for p in (home / d).rglob("*") if p.is_file()}
+    initial = config.read_bytes() + b'zz_custom = "keep"\n'
+    config.write_bytes(initial)
+    (tmp / "limit").touch()
+    launch("RETROARCH CONFIG NOT SAVED")
+    (tmp / "limit").unlink()
+    assert "Content ran for" in (tmp / "log").read_text()
+    assert (home / ".flip-session.cfg").stat().st_size in (32768, 65536)
+    assert not (tmp / "flip-app/config-written").exists()
+    assert config.read_bytes() == initial
+    assert previous and all(p.read_bytes() == saved for p, saved in previous.items())
+    config.write_bytes(b"")
     launch("Game Boy: Probe (1) (-)")
     assert (tmp / "clock-in-game").read_text().strip() == "720"
     before = config.read_bytes()
@@ -203,23 +212,14 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     # Real pinned frontend must retain a user key sorted after xmb_font and
     # the exact relative include, not just survive synthetic fault writes.
     (home / "local.cfg").write_text('flip_include_probe = "keep"\n')
+    before = before.replace(b'input_player1_up = "up"\n', b'')
     config.write_bytes(before + b'zz_flip_custom = "keep"\n#include "local.cfg"\n')
     launch("Game Boy: Probe (1) (-)")
     before = config.read_bytes()
+    assert b'input_player1_up = "up"' in before and (tmp / "flip-app/config-written").exists()
     assert b'zz_flip_custom = "keep"' in before and b'#include "local.cfg"' in before
     saved = [home / "saves" / name / "Probe (1).srm", home / "states" / name / "Probe (1).state.auto"]
     snapshot = [path.read_bytes() for path in saved]
-    (tmp / "partial").touch()
-    launch("RETROARCH CONFIG NOT SAVED")
-    assert config.read_bytes() == before
-    # Relative includes follow even the final built-in key in a sorted dump.
-    with_include = before + b'#include "second.cfg"\n'
-    config.write_bytes(with_include)
-    (tmp / "partial").write_bytes(b'xmb_font = ""\n')
-    launch("RETROARCH CONFIG NOT SAVED")
-    assert config.read_bytes() == with_include
-    (tmp / "partial").unlink()
-    config.write_bytes(before)
     (tmp / "crash").touch()
     launch("RETROARCH STOPPED: SIGNAL 11")
     (tmp / "crash").unlink()

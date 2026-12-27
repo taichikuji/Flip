@@ -34,15 +34,17 @@ Keep the saves and states folders. A file cut between complete settings can
 look like a valid custom config.
 
 For sessions that save global settings, RetroArch writes to a working copy
-in the same directory. A small preload checks the actual configuration
-writer's close result (including buffered write errors) and fingerprints the
-completed copy. On clean exit Flip verifies that proof, syntax, existing
-keys and ordered includes before flushing and renaming the file and flushing
-the directory. An unchanged copy needs no proof. Treat `.flip-session.cfg`
-as scratch. The proof detects reported I/O errors and accidental changes
-after close; it is not a guarantee against undetected hardware corruption.
-If saving fails, check free space and the SD card before retrying. VFAT cannot
-guarantee recovery from power loss during a directory update.
+in the same directory. The preload flushes and syncs the writer, reads back
+the same stream, checks its length and records a fingerprint only after a
+successful close. Flip checks changed copies against that fingerprint, the
+dump syntax, existing keys and the ordered paths of includes and references.
+An unchanged copy needs no proof. Treat `.flip-session.cfg` as scratch.
+
+Failures before rename leave the original in place. Flip syncs the directory
+after rename. If that sync fails the new file may already be visible, and
+VFAT cannot guarantee which changes survive a power cut. Check free space
+and the card before retrying. This check cannot detect every hardware error
+or distinguish a valid setting change from an unintended one.
 
 SRAM and states mirror
 the full filename, e.g. for Gambatte and ROMs/GB/Test.gb look under
@@ -232,10 +234,11 @@ binaries under QEMU. It verifies the PID survives the exec round-trip,
 the USB lock is held during play, the selected ROM appears again
 after exit/error, and the per-game display config does not overwrite the
 global config. It also checks SRAM, savestate reload, core failure, zero-byte
-recovery and interrupted config writes. The save proof requires the pinned
-frontend's `fopen`/`fclose` writer; reverify that contract when updating it.
-Host regressions force buffered and unbuffered short writes and reject changed
-includes, missing keys and corruption after close.
+recovery and a short write forced on the real frontend with a file size limit.
+When updating RetroArch, verify that it still opens the session with `wb`,
+writes sequentially and closes on the same thread. The preload uses `w+b`
+for that stream so the readback cannot switch files. Host and ARM writer
+tests cover buffered and unbuffered failures, reopening and truncation.
 Physical screen, input, audio and power behavior still need a V90.
 
 ## Build experimental RetroArch and gpSP binaries from source

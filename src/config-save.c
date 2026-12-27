@@ -6,7 +6,6 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
 static int workdir(void)
@@ -20,53 +19,52 @@ static bool clear_proof(int dir)
     return dir >= 0 && (!unlinkat(dir, CONFIG_WRITTEN, 0) || errno == ENOENT);
 }
 
+// The pinned writer opens, dumps and closes synchronously on the same thread.
+static _Thread_local FILE *writer;
+
 FILE *fopen(const char *path, const char *mode)
 {
     FILE *(*real_open)(const char *, const char *) = dlsym(RTLD_NEXT, "fopen");
     if (!real_open) { errno = EIO; return NULL; }
     const char *config = getenv("FLIP_GAME_CONFIG");
-    if (config && !strcmp(config, path) && (mode[0] != 'r' || strchr(mode, '+'))) {
-        int dir = workdir();
-        bool ok = clear_proof(dir);
-        if (dir >= 0) close(dir);
-        if (!ok) { errno = EIO; return NULL; }
-    }
-    return real_open(path, mode);
+    if (!config || strcmp(path, config) || (mode[0] == 'r' && !strchr(mode, '+')))
+        return real_open(path, mode);
+
+    int dir = workdir();
+    bool ok = clear_proof(dir);
+    if (dir >= 0) close(dir);
+    if (!ok) { errno = EIO; return NULL; }
+    writer = NULL;
+    if (strcmp(mode, "wb")) return real_open(path, mode);
+    // Read back the same open file, never a replacement at this pathname.
+    writer = real_open(path, "w+b");
+    return writer;
 }
 
 int fclose(FILE *stream)
 {
     int (*real_close)(FILE *) = dlsym(RTLD_NEXT, "fclose");
     if (!real_close) { errno = EIO; return EOF; }
-    const char *config = getenv("FLIP_GAME_CONFIG");
-    int fd = fileno(stream), flags = fd < 0 ? -1 : fcntl(fd, F_GETFL);
-    struct stat stream_stat, path_stat;
-    bool target = config && flags >= 0 && (flags & O_ACCMODE) != O_RDONLY &&
-                  !fstat(fd, &stream_stat) && !lstat(config, &path_stat) &&
-                  S_ISREG(path_stat.st_mode) && stream_stat.st_dev == path_stat.st_dev &&
-                  stream_stat.st_ino == path_stat.st_ino;
-    if (!target) return real_close(stream);
+    if (stream != writer) return real_close(stream);
+    writer = NULL;
 
-    bool clean = !ferror(stream);
+    // Check writeback on the original descriptor before losing its error state.
+    struct config_proof proof;
+    off_t size;
+    bool ok = !ferror(stream) && !fflush(stream) && (size = ftello(stream)) > 0 &&
+              !fsync(fileno(stream)) && !fseek(stream, 0, SEEK_SET) &&
+              config_proof(stream, &proof) && proof.bytes == (uint64_t)size;
+    int result = real_close(stream);
+    if (result || !ok) return EOF;
+
     int dir = workdir();
-    bool cleared = clear_proof(dir);
-    int result = real_close(stream), saved_errno = errno;
-    if (!result && clean && cleared) {
-        int input = open(config, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
-        FILE *f = input < 0 ? NULL : fdopen(input, "r");
-        struct config_proof proof;
-        bool ok = f && config_proof(f, &proof);
-        if (f) { if (real_close(f)) ok = false; }
-        else if (input >= 0) close(input);
-        if (ok) {
-            int mark = openat(dir, CONFIG_WRITTEN, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-            if (mark >= 0) {
-                bool written = write(mark, &proof, sizeof proof) == sizeof proof;
-                if (close(mark) || !written) unlinkat(dir, CONFIG_WRITTEN, 0);
-            }
+    if (dir >= 0) {
+        int mark = openat(dir, CONFIG_WRITTEN, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+        if (mark >= 0) {
+            bool written = write(mark, &proof, sizeof proof) == sizeof proof;
+            if (close(mark) || !written) unlinkat(dir, CONFIG_WRITTEN, 0);
         }
+        close(dir);
     }
-    if (dir >= 0) close(dir);
-    errno = saved_errno;
     return result;
 }
