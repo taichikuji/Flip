@@ -7,8 +7,8 @@ for published builds.
 ## Apps and everyday use
 
 - [ ] Add opt-in persistent settings, playlists and reading positions for imported apps.
-- [ ] Finish editable launch profiles for trusted shortcuts and app folders.
-  Keep shipped executable paths and privileges fixed; test reset and migration.
+- [x] Verify [editable profiles](docs/LAUNCHER.md) for trusted shortcuts and folders,
+  including reset, migration and fixed built-in paths and privileges.
 - [ ] Try a legacy SDL game on the original V90 and check that Flip recovers
   its screen, controls and audio after a failed launch.
 

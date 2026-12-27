@@ -50,7 +50,7 @@ python3 tests/test_homebrew.py "$work/homebrew"
 python3 tests/test_config_save.py
 compile apps -D_GNU_SOURCE tests/test_apps.c src/{apps,battery,app-profile}.c
 python3 tests/test_apps.py "$work/apps"
-compile app-profile tests/test_app_profile.c
+compile app-profile -D_GNU_SOURCE tests/test_app_profile.c src/apps.c
 mkdir "$work/profiles"
 "$work/app-profile" "$work/profiles"
 compile menu.o -Dmain=menu_main -c src/menu.c

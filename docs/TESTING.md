@@ -19,6 +19,22 @@ results.
 Historical inventories cover [dev31](release-audit/dev31/README.md)
 and [dev30](release-audit/dev30-full/README.md).
 
+## Catalog and app profiles
+
+Compared with `4fbfdcd`, stripped static ARM926 builds (Zig 0.15.2,
+`-target arm-linux-musleabi -mcpu=arm926ej_s -Os -static -s`) grew from
+146,076 to 146,804 bytes for Launcher and 105,172 to 105,772 for Explorer.
+The selected label uses a bounded stack buffer with no animation timer.
+
+The host suite passed. A separate host scan of 4,097 synthetic GB files
+indexed 4,096 and preserved all 4,097 contents. Run the UI, games-catalog
+and app-profile targets from `tests/host.sh` with the ARM flags above
+in the [32 MiB VM](V90-VM.md) as root, using separate empty writable
+directories for the last two. All three passed on ARM926 Linux 5.15.141,
+including selected suffix pixels, cache sizes 4,095–4,097 and real
+unprivileged shell launches with literal arguments. The VM used synthetic
+files and a memory framebuffer. Physical readability remains untested.
+
 ## Core source inputs
 
 Against the v1.0.0 binary manifest, bundle preflight matched all 68 core

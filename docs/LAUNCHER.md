@@ -117,6 +117,22 @@ overrides. Press Y to reload names in Apps. Invalid profiles fall back to
 defaults, and DATA stays `noexec`. No profile can choose a privileged target,
 set a loader environment or change who an app runs as.
 
+For a folder named `DATA/Apps/My Reader`, put overrides in
+`DATA/Config/Apps/SD/My Reader.conf`. Keep the original `launch.sh` and
+its header comments in place.
+
+```ini
+title=Books
+cwd=base
+arg=two words
+```
+
+This passes one argument to the script. Use up to eight, one per line.
+With `base`, folders start in their own directory and standalone scripts
+start in Apps. Removing the profile and pressing **Y** restores the
+original labels and launch defaults. A profile follows the exact entry
+name, so rename its file too if you rename the app.
+
 ### MiyooCFW homebrew
 
 Copy the original [GMU musl m1](https://github.com/Apaczer/gmu/releases/download/v0.10.2-rc1-m1/gmu-miyoo-m1_musl.ipk)
@@ -129,6 +145,12 @@ GMU, dismiss the initial help with **A**. Press the center button to leave
 either app.
 Settings, playlists and reading positions in the temporary workspace disappear
 on exit. Only run packages you trust. Apps can read files on the card.
+
+The workspace includes extracted executables. Restoring it wholesale
+could replace package files, and granting the app write access to the
+shared FAT volume would expose unrelated data. Opt-in persistence needs
+verified per-app data paths, size limits and atomic saves coordinated
+with USB. No app state is copied back today.
 
 Flip supports a subset of MiyooCFW Beta 2 packages. An ar IPK 2.0 must
 contain a gzip tar payload under `mnt/` with explicit directories, regular

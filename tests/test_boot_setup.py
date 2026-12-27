@@ -166,6 +166,8 @@ sleep() {
     games = data / "Config/Games.ini"
     assert profile.is_file() and games.is_file()
     games.write_text("[gb]\ncore=gearboy\n")
+    folder = profile.parent / "SD/My Reader.conf"
+    folder.write_text("arg=two words\n")
     profile.write_text("title=My terminal\n")
     (root / "disk").rename(root / "late")
     result, events = run("ready")
@@ -183,6 +185,7 @@ sleep() {
     (data / "Apps").rmdir()
     result, events = run("ready")
     assert result.returncode == 0 and events == ["mount"] and (data / "Apps").is_dir()
+    assert folder.read_text() == "arg=two words\n"
     assert profile.read_text() == "title=My terminal\n"
     assert games.read_text() == "[gb]\ncore=gearboy\n"
     assert not (data / "Books").exists()
