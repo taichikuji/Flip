@@ -145,7 +145,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     -E LD_PRELOAD={tmp}/keys.so "{root}/bin/retroarch" -v "$@" >"{tmp}/log" 2>&1
 ''')
 
-    def launch(expected, *, fault="", clock_after="0", boot=False):
+    def launch(expected, *, fault="", clock_after="0", boot=False, recovery=False):
         (tmp / "opens").unlink(missing_ok=True)
         (tmp / "helper-pid").unlink(missing_ok=True)
         # Resume without a needless scan: then actually launch the cached game.
@@ -154,6 +154,11 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
                        cwd=tmp, env=dict(os.environ, FIRST_KEYS="A", RETURN_KEYS="BBL", CLOCK_FAULT=fault),
                        text=True, stdout=sp.PIPE, stderr=sp.PIPE)
         stdout, stderr = run.communicate(timeout=40)
+        if recovery:
+            assert run.returncode == 1 and stdout.startswith("home:"), (stdout, stderr)
+            assert expected in (tmp / "flip-boot.log").read_text()
+            assert not lock.exists() and clock.read_text().strip() == "0"
+            return
         assert run.returncode == 1 and stdout.endswith("home: Game Boy\nhome: Recently Played\n"), (stdout, stderr)
         game_frames = [line for line in stdout.splitlines() if line.startswith("Game Boy: Probe (1)")]
         if boot:
@@ -213,6 +218,6 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     assert (tmp / "clock-in-game").read_text().strip() == "720"
     (tmp / "crash").unlink()
     (tmp / "gearboy_libretro.so").unlink()
-    launch("gearboy core missing", boot=True)
+    launch("gearboy core missing", boot=True, recovery=True)
     assert flag.exists() and recent.read_text() == name + "\n"
     print("PASS: real exec/return PID, MTP lock, ARM926 RetroArch/SRAM/savestate/override, error and signal recovery")

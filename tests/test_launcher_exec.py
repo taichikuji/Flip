@@ -122,7 +122,7 @@ esac
         assert run.returncode == 1, run
         assert (w / 'attempts').read_text().splitlines() == ([expected] if expected else []), run
         if not manual:
-            assert run.stdout.startswith('Game Boy:' if expected else 'home:'), run
+            assert run.stdout.startswith('Game Boy:' if expected and result == 'display' else 'home:'), run
         assert not (w / 'flip-usb.lock').exists()
         return run.stdout
 
@@ -146,6 +146,7 @@ esac
     attempt(['--resume-game', other, '0'], other)
     assert journal.read_text().splitlines() == [other, name]
     attempt(boot, other, 'fail')
+    assert 'helper: RETROARCH EXIT CODE 7' in (w / 'flip-boot.log').read_text()
     assert toggle.exists() and journal.read_text().splitlines() == [other, name]
     attempt(boot, other)
     toggle.unlink()
@@ -171,5 +172,12 @@ esac
     assert toggle.exists()
     (w / 'flip-data.mounted').touch()
     attempt(boot)
-    assert not toggle.exists()  # don't launch the second entry
+    assert 'AUTOSTART: ROM:' in (w / 'flip-boot.log').read_text()
+    assert toggle.exists()  # don't launch the second entry or disable the preference
+    (data / 'ROMs' / other).symlink_to(name)
+    attempt(boot)  # never follow links
+    (data / 'ROMs' / other).unlink()
+    (data / 'ROMs' / other).write_bytes(b'ready')
+    (data / '.flip-games-v1').write_text(f'gb\t{name}\ngb\t{other}\n')
+    attempt(boot, other)
     print('PASS: one direct game, clean-exit history, missing ROM vs temporary failure')

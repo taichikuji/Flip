@@ -979,7 +979,11 @@ static bool launch(struct games *g, int sys, const char *path, bool boot)
 
 static void games_autostart(struct games *g)
 {
-    if (!autostart_enabled() || !lock_data()) return;
+    if (!autostart_enabled()) return;
+    if (!lock_data()) {
+        boot_failure("DATA", "busy or unavailable");
+        return;
+    }
     // The visible list filters missing games. Never silently boot its runner-up.
     FILE *f = read_file(RECENT);
     char path[PATH_CAP];
@@ -990,20 +994,26 @@ static void games_autostart(struct games *g)
         path[strcspn(path, "\n")] = 0;
         if (relative(path)) sys = identify(g, path);
     }
-    if (sys >= 0) {
+    if (sys < 0) {
+        boot_failure("history", "missing, invalid or unsupported entry");
+    } else {
         char full[sizeof DATA + 6 + PATH_CAP];
         snprintf(full, sizeof full, DATA "/ROMs/%s", path);
         FILE *rom = read_file(full);
         if (!rom) {
-            if (errno == ENOENT) unlink(AUTOSTART);
+            boot_failure("ROM", strerror(errno));
             sys = -1;
         } else {
             if (fgetc(rom) == EOF || ferror(rom)) sys = -1;
             if (fclose(rom)) sys = -1;
+            if (sys < 0) boot_failure("ROM", "empty or unreadable");
         }
     }
     rmdir(USB_LOCK);
-    if (sys >= 0) launch(g, sys, path, true);
+    if (sys >= 0) {
+        launch(g, sys, path, true);
+        boot_failure("launch", g->notice ? g->notice : "display unavailable");
+    }
 }
 
 bool games_key(struct games *g, int key)

@@ -24,6 +24,14 @@ static inline bool autostart_enabled(void)
     return !access(MOUNTED, F_OK) && !lstat(AUTOSTART, &st) && S_ISREG(st.st_mode);
 }
 
+static inline void boot_failure(const char *phase, const char *reason)
+{
+    FILE *log = fopen(FLIP_RUN "/flip-boot.log", "a");
+    if (!log) return;
+    fprintf(log, "AUTOSTART: %s: %s\n", phase, reason);
+    fclose(log);
+}
+
 static inline FILE *read_file(const char *path)
 {
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
@@ -32,7 +40,7 @@ static inline FILE *read_file(const char *path)
     FILE *f = NULL;
     if (!fstat(fd, &st)) {
         if (S_ISREG(st.st_mode)) f = fdopen(fd, "r");
-        else errno = EINVAL; // Only a missing path may disable auto-start.
+        else errno = EINVAL;
     }
     if (!f) close(fd);
     return f;

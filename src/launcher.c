@@ -13,6 +13,7 @@
 #include <poll.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -289,7 +290,11 @@ int main(int argc, char **argv)
     if (max <= 0 || level <= 0 || level > max)
         max = -1;
     bool blank = false, opened = resumed;
-    struct games *games = preview ? NULL : games_open(boot);
+    // B may already be down before evdev opens. Never wait for a new press.
+    unsigned char keys[KEY_LEFTCTRL / 8 + 1] = {0};
+    bool bypass = boot && ioctl(fd, EVIOCGKEY(sizeof keys), keys) >= 0 &&
+                  (keys[KEY_LEFTCTRL / 8] & (1u << (KEY_LEFTCTRL % 8)));
+    struct games *games = preview ? NULL : games_open(boot && !bypass);
     unsigned home_index = 0;
     if (resumed) {
         games_resume(games, argv[2], argv[3]);

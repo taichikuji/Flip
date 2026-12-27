@@ -268,6 +268,7 @@ static int devices(struct app_profile *console_app, char *const game[], unsigned
         if (stat(nodes[i], &st) || !S_ISCHR(st.st_mode)) {
             if (i == COUNT - 1) continue; // Optional ALSA timer.
             fprintf(stderr, "Missing device %s\n", nodes[i]);
+            if (message) snprintf(message, cap, "MISSING DEVICE %s", nodes[i]);
             goto done;
         }
         saved[i] = st;
@@ -383,6 +384,10 @@ int main(int argc, char **argv)
         return 1;
     }
     char *args[] = {FLIP_BIN "/flip-launcher", "--resume-game", argv[2], message, NULL};
+    if (boot && strcmp(message, "0")) {
+        boot_failure("helper", message);
+        args[1] = NULL; // Plain Home. Neither retry --boot nor reopen Games.
+    }
     execv(args[0], args);
     perror("Cannot reopen Flip Launcher");
     return 1;
