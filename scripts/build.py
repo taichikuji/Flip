@@ -381,6 +381,9 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
         shutil.copyfile(KIT / "licenses" / name, notices / name)
 
     run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
+        "-shared", "-fPIC", "-s", "-Wall", "-Wextra", "-Werror", "-I", tools / "usr/include",
+        KIT / "src/boot-video.c", "-o", compat / "boot-video.so")
+    run(zig, "cc", "-target", "arm-linux-musleabi", "-mcpu=arm926ej_s", "-Os",
         "-dynamic", "-s", "-Wall", "-Wextra", "-Werror", "-I", tools / "usr/include",
         KIT / "src/homebrew.c", KIT / "src/app-profile.c", KIT / "src/ipk.c", KIT / "src/keypad.c", compat / "libz.so.1",
         "-o", root / "bin/flip-helper")

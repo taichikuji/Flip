@@ -121,6 +121,9 @@ launch() {
                 ;;
         esac
     } > "$work/game.cfg" || fail "Cannot write game settings."
+    if [ -n "${FLIP_AUTOSTART:-}" ]; then
+        export LD_PRELOAD=/usr/lib/flip-miyoo/boot-video.so
+    fi
     exec /bin/retroarch --config "$work/global.cfg" --appendconfig "$work/game.cfg" \
         -L "$core" -s "$saves/" -S "$states/" "$@"
 }

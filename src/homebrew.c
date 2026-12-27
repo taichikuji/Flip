@@ -90,19 +90,23 @@ static void reap(void)
     }
 }
 
-static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, bool game)
+static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, bool boot)
 {
     int status = 0, ticks = 0;
+    const char *failure = boot ? "RETROARCH DID NOT PRESENT VIDEO" : "RETROARCH DID NOT OPEN DISPLAY";
     bool started = false, exited = false;
     while (!interrupted) {
         pid_t result = waitpid(pid, &status, started ? 0 : WNOHANG);
+        // The last presentation and a clean exit may share a polling interval.
+        if (boot && !started) started = !access(WORK "/game-ready", F_OK);
         if (result == pid) { exited = true; break; }
         if (result < 0 && errno != EINTR) break;
-        if (has_display(pid, display)) {
+        if (started || (!boot && has_display(pid, display))) {
             started = true;
         } else if (++ticks > 120) {
-            fprintf(stderr, "No /dev/fb0 within 12s. Apps cannot use /dev/mem.\n");
-            if (message) snprintf(message, cap, "RETROARCH DID NOT OPEN DISPLAY");
+            if (boot && !has_display(pid, display)) failure = "RETROARCH DID NOT OPEN DISPLAY";
+            if (message) snprintf(message, cap, "%s", failure);
+            else fprintf(stderr, "No /dev/fb0 within 12s. Apps cannot use /dev/mem.\n");
             break;
         } else usleep(100000);
     }
@@ -111,8 +115,8 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, bool ga
     if (!exited) return 1;
     if (WIFEXITED(status)) {
         int code = WEXITSTATUS(status);
-        if (game && !code && !started) {
-            snprintf(message, cap, "RETROARCH DID NOT OPEN DISPLAY");
+        if (message && !code && !started) {
+            snprintf(message, cap, "%s", failure);
             return 1;
         }
         if (code && message) snprintf(message, cap, "RETROARCH EXIT CODE %d", code);
@@ -130,6 +134,7 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, bool ga
 static int supervise(dev_t display, struct app_profile *console_app, char *const game[],
                      char *message, size_t cap)
 {
+    bool boot = game && game[5];
     int ready[2];
     if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) || pipe2(ready, O_CLOEXEC)) {
         perror("App supervision");
@@ -154,7 +159,7 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
             char *env[] = {"PATH=/bin:/usr/bin", "HOME=" FLIP_RUN "/flip-data/RetroArch", "FLIP_GAME_WORK=" WORK,
                            "SDL_VIDEODRIVER=fbcon", "SDL_FBDEV=/dev/fb0", "SDL_NOMOUSE=1",
                            "LD_LIBRARY_PATH=/usr/lib/flip-miyoo",
-                           game[5] ? "FLIP_AUTOSTART=1" : NULL, NULL};
+                           boot ? "FLIP_AUTOSTART=1" : NULL, NULL};
             execve(args[0], args, env);
             perror("Games");
             _exit(1);
@@ -185,7 +190,7 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
     char byte;
     while (!interrupted && read(ready[0], &byte, 1) < 0 && errno == EINTR) {}
     close(ready[0]);
-    return wait_app(pid, display, message, cap, game != NULL);
+    return wait_app(pid, display, message, cap, boot);
 }
 
 static bool set_cpu_clock(unsigned int mhz)

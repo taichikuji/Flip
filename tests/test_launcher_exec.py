@@ -71,7 +71,9 @@ case "$(cat '{w}/result')" in
   fail) exit 7;;
   display-fail) exec 8</dev/zero; sleep 0.4; exit 7;;
   display-signal) exec 8</dev/zero; sleep 0.4; kill -SEGV $$;;
-  display) exec 8</dev/zero; sleep 0.4;;
+  stall) exec 8</dev/zero; exec sleep 18;;
+  no-display) exec sleep 18;;
+  display) exec 8</dev/zero; : > "$FLIP_GAME_WORK/game-ready"; sleep 0.4;;
   *) exit 0;;
 esac
 ''')
@@ -114,6 +116,7 @@ esac
 
     def attempt(args, expected=None, result='display', **env):
         (w / 'opens').unlink(missing_ok=True)
+        (w / 'flip-app/game-ready').unlink(missing_ok=True)
         (w / 'attempts').write_text('')
         (w / 'result').write_text(result)
         manual = '--resume-game' in args
@@ -130,6 +133,9 @@ esac
     attempt(boot)  # disabled by default
     toggle.touch()
     attempt(boot, name)
+    for result, reason in [('stall', 'PRESENT VIDEO'), ('no-display', 'OPEN DISPLAY')]:
+        attempt(boot, name, result)
+        assert reason in (w / 'flip-boot.log').read_text().splitlines()[-1]
     attempt([])  # ordinary launcher restart, same boot
     for result in ('fail', 'signal', 'ok'):  # even exit 0 without opening the display
         attempt(['--resume-game', other, '0'], other, result)

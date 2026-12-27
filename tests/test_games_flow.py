@@ -125,6 +125,8 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     runner = (etc / "flip-game").read_text().replace("/run/flip-data", str(data))
     runner = runner.replace("/usr/lib/libretro/", work+"/").replace("/usr/share/libretro", work)
     runner = runner.replace("/bin/busybox ", "").replace("/etc/retroarch.cfg", work+"/defaults")
+    # Pass ARM preloads to the guest loader, not to the host shell.
+    runner = runner.replace("export LD_PRELOAD=", "export GAME_PRELOAD=")
     script(tmp / "runner", runner.replace("/bin/retroarch", work+"/frontend"))
     cfg = (etc / "retroarch.cfg").read_text().replace("/run/flip-data", str(data))
     (tmp / "defaults").write_text(cfg + 'audio_device = "null"\n')
@@ -142,7 +144,7 @@ if [ -e "{tmp}/crash" ]; then kill -SEGV $$; fi
 exec 8</dev/zero
 export SDL_VIDEODRIVER=dummy ALSA_CONFIG_PATH="{tests}/alsa-null.conf"
 exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miyoo:{root}/usr/lib \\
-    -E LD_PRELOAD={tmp}/keys.so "{root}/bin/retroarch" -v "$@" >"{tmp}/log" 2>&1
+    -E LD_PRELOAD={tmp}/keys.so${{GAME_PRELOAD:+:{root}$GAME_PRELOAD}} "{root}/bin/retroarch" -v "$@" >"{tmp}/log" 2>&1
 ''')
 
     def launch(expected, *, fault="", clock_after="0", boot=False, recovery=False):
