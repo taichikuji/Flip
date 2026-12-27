@@ -90,8 +90,11 @@ static void reap(void)
     }
 }
 
-static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, bool boot)
+enum launch_mode { NORMAL_APP, MANUAL_GAME, BOOT_GAME };
+
+static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, enum launch_mode mode)
 {
+    bool boot = mode == BOOT_GAME;
     int status = 0, ticks = 0;
     const char *failure = boot ? "RETROARCH DID NOT PRESENT VIDEO" : "RETROARCH DID NOT OPEN DISPLAY";
     bool started = false, exited = false;
@@ -115,8 +118,8 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, bool bo
     if (!exited) return 1;
     if (WIFEXITED(status)) {
         int code = WEXITSTATUS(status);
-        if (message && !code && !started) {
-            snprintf(message, cap, "%s", failure);
+        if (mode != NORMAL_APP && !code && !started) {
+            if (message) snprintf(message, cap, "%s", failure);
             return 1;
         }
         if (code && message) snprintf(message, cap, "RETROARCH EXIT CODE %d", code);
@@ -179,7 +182,7 @@ static bool save_game_config(void)
 static int supervise(dev_t display, struct app_profile *console_app, char *const game[],
                      char *message, size_t cap)
 {
-    bool boot = game && game[5];
+    enum launch_mode mode = !game ? NORMAL_APP : game[5] ? BOOT_GAME : MANUAL_GAME;
     int ready[2];
     if (prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) || pipe2(ready, O_CLOEXEC)) {
         perror("App supervision");
@@ -204,7 +207,7 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
             char *env[] = {"PATH=/bin:/usr/bin", "HOME=" FLIP_RUN "/flip-data/RetroArch", "FLIP_GAME_WORK=" WORK,
                            "SDL_VIDEODRIVER=fbcon", "SDL_FBDEV=/dev/fb0", "SDL_NOMOUSE=1",
                            "LD_LIBRARY_PATH=/usr/lib/flip-miyoo",
-                           boot ? "FLIP_AUTOSTART=1" : NULL, NULL};
+                           mode == BOOT_GAME ? "FLIP_AUTOSTART=1" : NULL, NULL};
             execve(args[0], args, env);
             perror("Games");
             _exit(1);
@@ -235,7 +238,7 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
     char byte;
     while (!interrupted && read(ready[0], &byte, 1) < 0 && errno == EINTR) {}
     close(ready[0]);
-    return wait_app(pid, display, message, cap, boot);
+    return wait_app(pid, display, message, cap, mode);
 }
 
 static bool set_cpu_clock(unsigned int mhz)

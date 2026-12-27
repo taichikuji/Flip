@@ -42,7 +42,8 @@ def package(extra=None, link=b"exec=/mnt/apps/demo/app", damage=False):
 
 
 binary = Path(sys.argv[1]).resolve()
-subprocess.run([binary], check=True, timeout=5)
+with tempfile.TemporaryDirectory() as work:
+    subprocess.run([binary], cwd=work, check=True, timeout=5)
 for ipk, reason in [
     (b"bad", "Expected ar"),
     (package(), "ARM EABI5"),
