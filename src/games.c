@@ -805,6 +805,12 @@ static void add_row(struct file_view *v, const char *s)
     snprintf(v->rows[v->count++].name, NAME_SIZE, "%s", s);
 }
 
+static const char *catalog_notice(const struct games *g)
+{
+    if (g->notice) return g->notice;
+    return !g->editing && !g->scanner && g->nroms == ROM_LIMIT ? "4096 ROM limit reached" : NULL;
+}
+
 void games_show(struct games *g)
 {
     if (!g) {
@@ -821,7 +827,7 @@ void games_show(struct games *g)
     unsigned n = visible(g, rows), first = 0;
     struct file_view v = {.games = true, .options = g->editing,
                           .charge = g->charge, .charging = g->charging,
-                          .notice = g->notice ? g->notice : g->scanner ? "SCANNING DATA/ROMS..." : NULL};
+                          .notice = g->scanner && !g->notice ? "SCANNING DATA/ROMS..." : catalog_notice(g)};
     if (g->editing) {
         int sys = option_sys(g, rows, n);
         if (sys < 0) return;
@@ -1135,7 +1141,7 @@ void games_home_show(struct games *g, unsigned index, int charge, bool charging,
     struct file_view v = {.games = true, .home = true,
         .selected = index - start, .charge = charge, .charging = charging,
         .console = home_console(g, index, count),
-        .notice = refused ? "DATA unavailable" : g ? g->notice : NULL};
+        .notice = refused ? "DATA unavailable" : g ? catalog_notice(g) : NULL};
     if (g) g->notice = NULL;
     for (unsigned i = start; i < count && v.count < FILE_ROWS; ++i)
         add_row(&v, titles[i]);

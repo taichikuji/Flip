@@ -378,6 +378,21 @@ int main(int argc, char **argv)
     assert(!strcmp(seen.rows[2].name, "Beta"));
     games_close(g);
 
+    for (unsigned count = ROM_LIMIT - 1; count <= ROM_LIMIT + 1; ++count) {
+        FILE *cache = fopen(CACHE, "w");
+        assert(cache);
+        for (unsigned i = 0; i < count; ++i) fprintf(cache, "gb\t%u.gb\n", i);
+        assert(!fclose(cache));
+        g = games_open(false);
+        assert(g->nroms == (count < ROM_LIMIT ? count : ROM_LIMIT));
+        games_home_show(g, 0, 4, false, false);
+        assert(count < ROM_LIMIT ? !seen.notice : seen.notice && strstr(seen.notice, "4096"));
+        assert(games_home_enter(g, 0));
+        games_show(g);
+        assert(count < ROM_LIMIT ? !seen.notice : seen.notice && strstr(seen.notice, "4096"));
+        games_close(g);
+    }
+
     // Absent DATA must not create fallback history outside the mounted volume.
     struct stat journal;
     assert(!stat(RECENT, &journal) && !unlink(MOUNTED));

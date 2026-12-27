@@ -73,6 +73,8 @@ startup, after switching out of MTP, and with Y. The cache and profile
 files are separate. A scan does not block navigation; wait for it to finish
 before launching or editing a profile. The scanner is bounded to 4,096
 recognized entries, 12 levels of subfolders and 767-byte relative paths.
+At the limit, Home and the game list show `4096 ROM limit reached`.
+Further games can be absent from the list. The scan leaves the files intact.
 
 By default, BIOS files use their normal core filenames in `DATA/BIOS`.
 To choose an alternative, put the same filenames in a named subfolder

@@ -29,7 +29,7 @@ for published builds.
 - [ ] Evaluate standalone emulators individually if they offer a clear benefit.
 - [x] Make long selected ROM and Explorer filenames easier to read without
   shrinking the list or animating every row ([MiyooCFW #579](https://github.com/TriForceX/MiyooCFW/issues/579)).
-- [ ] Tell users when the 4,096-ROM catalog limit is reached; keep the bound
+- [x] Tell users when the 4,096-ROM catalog limit is reached; keep the bound
   and leave all files untouched ([#672](https://github.com/TriForceX/MiyooCFW/issues/672)).
 - [ ] Compare existing lightweight scaling options on the V90; expose a
   smoother option only if it preserves playable frame timing ([#546](https://github.com/TriForceX/MiyooCFW/issues/546)).
