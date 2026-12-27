@@ -67,6 +67,11 @@ with tempfile.TemporaryDirectory() as work:
     assert not cfg.with_suffix(".cfg.new").exists()
     for folder in ("saves", "states"):
         assert (home / folder / name / "keep").read_text() == "saved"
+    cfg.unlink()
+    cfg.mkdir()
+    assert "Check DATA/RetroArch/retroarch.cfg" in run(name, 1)
+    assert not list(cfg.iterdir())
+    cfg.rmdir()
     custom = f'system_directory = "{data}/RetroArch/system"\nfps_show = "true"\n'
     cfg.write_text(custom)
     other = "Title $(false).gb"

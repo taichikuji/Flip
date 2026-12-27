@@ -35,8 +35,8 @@ case "|$formats|" in
 esac
 rom=/run/flip-data/ROMs/$1
 core=/usr/lib/libretro/${id}_libretro.so
-{ [ -f "$rom" ] && [ -s "$rom" ]; } || fail "Game missing or empty. Check DATA/ROMs."
-[ -s "$core" ] || fail "$id core missing. Reflash Flip SYSTEM."
+{ [ -f "$rom" ] && [ -s "$rom" ] && [ -r "$rom" ]; } || fail "Game missing or empty. Check DATA/ROMs."
+[ -s "$core" ] && [ -r "$core" ] || fail "$id core missing. Reflash Flip SYSTEM."
 [ -x /bin/retroarch ] || fail "RetroArch missing. Reflash Flip SYSTEM."
 
 # The legacy Flashback engine dereferences missing startup resources.
@@ -79,7 +79,7 @@ if [ ! -e "$cfg" ] || { [ -f "$cfg" ] && [ ! -s "$cfg" ]; }; then
     cat /etc/retroarch.cfg > "$cfg.new" && /bin/busybox mv "$cfg.new" "$cfg" ||
         fail "Cannot save RetroArch settings on DATA."
 fi
-[ -s "$cfg" ] || fail "Check DATA/RetroArch/retroarch.cfg."
+[ -f "$cfg" ] && [ -s "$cfg" ] && [ -r "$cfg" ] || fail "Check DATA/RetroArch/retroarch.cfg."
 
 # Optional read-only factory presets; DATA can still use native RetroArch overrides.
 preset=/etc/flip-retroarch/cores/$id.cfg
