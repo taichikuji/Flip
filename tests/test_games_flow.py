@@ -215,11 +215,20 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     assert "Auto-loading save state" not in (tmp / "log").read_text()
     assert "gearboy_libretro.so" in (tmp / "log").read_text()
     print("PASS: direct boot after Terminal, same profile, no state load or config change")
+    protected = (rom, profiles, flag, recent, config, home / "saves" / name / "Probe (1).srm",
+                 home / "states" / name / "Probe (1).state.auto")
+    original = [path.read_bytes() for path in protected]
     (tmp / "crash").touch()
     launch("RETROARCH STOPPED: SIGNAL 11")
+    launch("RETROARCH STOPPED: SIGNAL 11", boot=True, recovery=True)
     assert (tmp / "clock-in-game").read_text().strip() == "720"
     (tmp / "crash").unlink()
+    if os.getuid():  # Privileged test runners can read even mode 000.
+        config.chmod(0)
+        launch("Check DATA/RetroArch/retroarch.cfg", boot=True, recovery=True)
+        assert not config.stat().st_mode & 0o777
+        config.chmod(0o600)
     (tmp / "gearboy_libretro.so").unlink()
     launch("gearboy core missing", boot=True, recovery=True)
-    assert flag.exists() and recent.read_text() == name + "\n"
+    assert [path.read_bytes() for path in protected] == original
     print("PASS: real exec/return PID, MTP lock, ARM926 RetroArch/SRAM/savestate/override, error and signal recovery")
