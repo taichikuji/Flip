@@ -1,6 +1,7 @@
 """Generic RetroArch adapter: argv, stable saves, and isolated launch options."""
 import os
 from pathlib import Path
+import resource
 import subprocess
 import tempfile
 
@@ -40,11 +41,13 @@ with tempfile.TemporaryDirectory() as work:
                       .replace("/bin/retroarch", str(frontend)).replace("/bin/busybox ", "")
                       .replace("/etc/retroarch.cfg", str(etc / "retroarch.cfg"))
                       .replace("/etc/flip-retroarch", str(etc / "flip-retroarch")))
-    env = dict(os.environ, HOME=str(home))
+    workdir = root / "session"
+    workdir.mkdir()
+    env = dict(os.environ, HOME=str(home), FLIP_GAME_WORK=str(workdir))
 
     def run(path, rc=0, core_id="gearboy", bios="@", aspect="0"):
         result = subprocess.run(["sh", runner, path, core_id, bios, aspect],
-                                env=env, text=True, capture_output=True)
+                                env=env, text=True, capture_output=True, timeout=5)
         assert result.returncode == rc, result
         return result.stderr if rc else result.stdout.splitlines()
 
@@ -54,7 +57,8 @@ with tempfile.TemporaryDirectory() as work:
     for bad in ("../escape.gb", "/a.gb", "nested/../a.gb", "bad#name.gb", "file.zip", "gone.gb"):
         assert run(bad, 1)
     cfg = home / "retroarch.cfg"
-    assert run(name) == ["--config", str(cfg), "-L", str(core), "-s", f"{home}/saves/{name}/",
+    session = home / ".flip-session.cfg"
+    assert run(name) == ["--config", str(session), "-L", str(core), "-s", f"{home}/saves/{name}/",
                          "-S", f"{home}/states/{name}/", str(rom)]
     assert cfg.read_bytes() == (etc / "retroarch.cfg").read_bytes()
     # Interrupted first launch can leave an empty configuration on DATA.
@@ -62,16 +66,67 @@ with tempfile.TemporaryDirectory() as work:
         (home / folder / name / "keep").write_text("saved")
     cfg.write_bytes(b"")
     cfg.with_suffix(".cfg.new").write_text("incomplete")
-    assert run(name)[0:3] == ["--config", str(cfg), "-L"]
+    assert run(name)[0:3] == ["--config", str(session), "-L"]
     assert cfg.read_bytes() == (etc / "retroarch.cfg").read_bytes()
     assert not cfg.with_suffix(".cfg.new").exists()
     for folder in ("saves", "states"):
         assert (home / folder / name / "keep").read_text() == "saved"
+    # No guessing at user intent for nonempty files, even after a valid prefix.
+    for bad in (b'garbage', b'\0' * 16, b'video_driver = "sdl\0rs90"', b'fps_show = "true"\nvideo_driver = "sd',
+                b'fps_show = "true"\n\0\0', b'fps_show = "true"\naud'):
+        cfg.write_bytes(bad)
+        assert "retroarch.cfg" in run(name, 1)
+        assert cfg.read_bytes() == bad
     cfg.unlink()
+    for target in (home / "missing", rom):
+        cfg.symlink_to(target)
+        assert "retroarch.cfg" in run(name, 1) and cfg.is_symlink()
+        cfg.unlink()
     cfg.mkdir()
     assert "Check DATA/RetroArch/retroarch.cfg" in run(name, 1)
     assert not list(cfg.iterdir())
     cfg.rmdir()
+    os.mkfifo(cfg)
+    assert "retroarch.cfg" in run(name, 1)
+    cfg.unlink()
+    cfg.touch()
+    stale = home / "retroarch.cfg.new"
+    stale.symlink_to(rom)
+    run(name)
+    assert rom.read_bytes() == bytes(32768)
+    assert cfg.read_bytes() == (etc / "retroarch.cfg").read_bytes()
+    cfg.write_bytes(b"")
+    # Force a real short write even on hosts with plenty of free disk.
+    limit = resource.getrlimit(resource.RLIMIT_FSIZE)
+    try:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (128, limit[1]))
+        assert "settings" in run(name, 1)
+    finally:
+        resource.setrlimit(resource.RLIMIT_FSIZE, limit)
+    assert not stale.exists() and not cfg.stat().st_size
+    if os.geteuid():
+        home.chmod(0o555)
+        assert "settings" in run(name, 1)
+        home.chmod(0o755)
+        cfg.write_bytes(b'fps_show = "true"')
+        cfg.chmod(0)
+        assert "retroarch.cfg" in run(name, 1)
+        cfg.chmod(0o444)
+        assert "settings" in run(name, 1)
+        cfg.chmod(0o644)
+    for valid in (b'fps_show = true', b'#include "personal.cfg"\r\n',
+                  b' # personal\r\nvideo_filter = "a # b" # note\r\nfps_show = "true"'):
+        cfg.write_bytes(valid)
+        before = cfg.stat()
+        run(name)
+        assert session.read_bytes() == valid == cfg.read_bytes()
+        assert cfg.stat().st_ino == before.st_ino and cfg.stat().st_mtime_ns == before.st_mtime_ns
+    session.unlink()
+    session.symlink_to(rom)
+    assert "settings" in run(name, 1)
+    assert rom.read_bytes() == bytes(32768)
+    session.unlink()
+    print("PASS: config recovery, invalid files, interrupted writes and unchanged user settings")
     custom = f'system_directory = "{data}/RetroArch/system"\nfps_show = "true"\n'
     cfg.write_text(custom)
     other = "Title $(false).gb"
@@ -84,10 +139,7 @@ with tempfile.TemporaryDirectory() as work:
         assert (home / folder / name / "keep").read_text() == "saved"
     assert cfg.read_text() == custom
 
-    workdir = root / "session"
-    workdir.mkdir()
     (data / "BIOS/Personal").mkdir()
-    env["FLIP_GAME_WORK"] = str(workdir)
     original = cfg.read_text()
     result = run(name, bios="Personal", aspect="2")
     assert result == [
@@ -125,7 +177,7 @@ with tempfile.TemporaryDirectory() as work:
     assert run("Disc.cue", core_id="pcsx_rearmed")[:4] == result[:4]
     assert 'savestate_auto_save = "false"' in (workdir / "game.cfg").read_text()
     assert cfg.read_text() == 'savestate_auto_save = "true"\n'
-    assert run(name)[0:3] == ["--config", str(cfg), "-L"]
+    assert run(name)[0:3] == ["--config", str(session), "-L"]
     (root / "systems").open("a").write("reminiscence\tFlashback\tmap\n")
     (root / "reminiscence_libretro.so").write_bytes(b"core")
     flashback = games / "Flashback"

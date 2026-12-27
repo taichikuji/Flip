@@ -25,8 +25,20 @@ The [kernel decision](KERNEL-REVIEW.md) keeps 5.15.141-miyoo-flip.
 
 The first run seeds `DATA/RetroArch/retroarch.cfg` with aspect-preserving
 point scaling and no direct exit key. The audio defaults are ALSA, nearest
-resampling, 32,000 Hz output and 64 ms requested latency. Existing configs
-are preserved.
+resampling, 32,000 Hz output and 64 ms requested latency.
+
+Flip restores defaults only for a missing or zero-byte file. If Games reports
+**Check DATA/RetroArch/retroarch.cfg**, back up the file and check permissions
+and incomplete lines. To start fresh, rename just that file and launch again.
+Keep the saves and states folders. A file cut between complete settings can
+look like a valid custom config.
+
+For sessions that save global settings, RetroArch writes to a working copy
+in the same directory. Flip checks changes on clean exit, flushes the file,
+renames it and flushes the directory. Treat `.flip-session.cfg` as scratch.
+If saving fails, check free space and the SD card before retrying. VFAT cannot
+guarantee recovery from power loss during a directory update.
+
 SRAM and states mirror
 the full filename, e.g. for Gambatte and ROMs/GB/Test.gb look under
 `RetroArch/{saves,states}/.cores/gambatte/GB/Test.gb/`. Gearboy retains
@@ -213,7 +225,10 @@ RetroArch. The optional ARM launcher mode also runs both UI/helper
 binaries under QEMU. It verifies the PID survives the exec round-trip,
 the USB lock is held during play, the selected ROM appears again
 after exit/error, and the per-game display config does not overwrite the
-global config. It also checks SRAM, savestate reload and core failure.
+global config. It also checks SRAM, savestate reload, core failure, zero-byte
+recovery and interrupted config writes. When changing the pinned frontend,
+verify its sorted config output still emits `xmb_font` before trailing includes.
+The supervisor uses this as a check for short writes at line boundaries.
 Physical screen, input, audio and power behavior still need a V90.
 
 ## Build experimental RetroArch and gpSP binaries from source

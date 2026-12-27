@@ -131,6 +131,51 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, bool bo
     return 1;
 }
 
+// Only unadjusted sessions request a commit. The child has exited, its
+// descendants are reaped and the USB lock still excludes other DATA writers.
+static bool save_game_config(void)
+{
+    if (access(WORK "/save-config", F_OK)) return errno == ENOENT;
+    const char *path = DATA "/RetroArch/retroarch.cfg";
+    const char *session = DATA "/RetroArch/.flip-session.cfg";
+    FILE *old = read_file(path), *next = read_file(session);
+    if (!old || !next) {
+        if (old) fclose(old);
+        if (next) fclose(next);
+        return false;
+    }
+
+    // The pinned frontend ignores fclose errors. Even a newline-aligned
+    // short write can lose settings. Its sorted global dump ends with
+    // xmb_font, followed by any later user keys and #include directives.
+    char line[4096], prior[4096];
+    bool same = true, complete = false, valid = true;
+    int includes = 0;
+    for (;;) {
+        char *a = fgets(prior, sizeof prior, old);
+        char *b = fgets(line, sizeof line, next);
+        if (!a && !b) break;
+        if (!a || !b || strcmp(a, b)) same = false;
+        if (a && !strncmp(a, "#include ", 9)) ++includes;
+        if (!b) continue;
+        if (!strncmp(b, "#include ", 9)) --includes;
+        size_t n = strlen(b);
+        if (n < 2 || b[n - 2] != '"' || b[n - 1] != '\n') valid = false;
+        if (!strncmp(b, "xmb_font = \"", 12)) complete = true;
+    }
+    bool ok = !ferror(old) && !ferror(next) &&
+              (same || (valid && complete && !includes && !fsync(fileno(next))));
+    if (fclose(old)) ok = false;
+    if (fclose(next)) ok = false;
+    if (!ok || same) return ok;
+
+    int dir = open(DATA "/RetroArch", O_DIRECTORY | O_RDONLY | O_CLOEXEC);
+    if (dir < 0) return false;
+    ok = !rename(session, path) && !fsync(dir);
+    close(dir);
+    return ok;
+}
+
 static int supervise(dev_t display, struct app_profile *console_app, char *const game[],
                      char *message, size_t cap)
 {
@@ -297,6 +342,10 @@ static int devices(struct app_profile *console_app, char *const game[], unsigned
             clock_error = "CPU SPEED COULD NOT BE SET";
         } else {
             result = supervise(saved[0].st_rdev, console_app, game, message, cap);
+            if (game && !result && !interrupted && !save_game_config()) {
+                snprintf(message, cap, "RETROARCH CONFIG NOT SAVED");
+                result = 1;
+            }
         }
         // A failed sysfs write can have changed the PLL before returning an error.
         if (mhz && has_clock && !restore_cpu_clock()) {

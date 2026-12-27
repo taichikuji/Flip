@@ -74,18 +74,50 @@ if [ "$pack" != @ ]; then
 fi
 mkdir -p "$saves" "$states" "$firmware" || fail "Cannot create RetroArch folders on DATA."
 cfg=$HOME/retroarch.cfg
-# A power loss can leave a zero-byte config even after the rename.
-if [ ! -e "$cfg" ] || { [ -f "$cfg" ] && [ ! -s "$cfg" ]; }; then
-    cat /etc/retroarch.cfg > "$cfg.new" && /bin/busybox mv "$cfg.new" "$cfg" ||
-        fail "Cannot save RetroArch settings on DATA."
+invalid="Check DATA/RetroArch/retroarch.cfg."
+storage="Cannot save RetroArch settings on DATA."
+[ ! -L "$cfg" ] || fail "$invalid"
+if [ -e "$cfg" ]; then
+    [ -f "$cfg" ] && [ -r "$cfg" ] || fail "$invalid"
 fi
-[ -f "$cfg" ] && [ -s "$cfg" ] && [ -r "$cfg" ] || fail "Check DATA/RetroArch/retroarch.cfg."
+if [ ! -s "$cfg" ]; then
+    # The supervisor holds the DATA lock. Discard interrupted staging files,
+    # never follow them, and flush both the contents and the VFAT rename.
+    [ ! -e "$cfg" ] || [ -w "$cfg" ] || fail "$storage"
+    tmp=$cfg.new
+    rm -f "$tmp" || fail "$storage"
+    trap 'rm -f "$tmp"' EXIT
+    [ -s /etc/retroarch.cfg ] && cat /etc/retroarch.cfg > "$tmp" &&
+        /bin/busybox cmp -s /etc/retroarch.cfg "$tmp" && sync "$tmp" &&
+        /bin/busybox mv -T "$tmp" "$cfg" && sync "$HOME" || fail "$storage"
+    trap - EXIT
+fi
+[ -f "$cfg" ] && [ -s "$cfg" ] && [ -r "$cfg" ] || fail "$invalid"
+# Reject obvious damage without requiring any particular settings. Comments,
+# directives, unquoted values and a final line without a newline are valid.
+space='[[:space:]]*'
+key='[^[:space:][:cntrl:]#=]+'
+value='("[^"[:cntrl:]]*"|[^"[:space:][:cntrl:]#]+)'
+line="^${space}(${key}${space}=${space}${value}${space})?(#.*)?$"
+# grep -v returns 1 only when every line passed. Treat read errors as failures.
+status=0
+LC_ALL=C /bin/busybox grep -aEv "$line" "$cfg" >/dev/null || status=$?
+[ "$status" = 1 ] || fail "$invalid"
 
 # Optional read-only factory presets; DATA can still use native RetroArch overrides.
 preset=/etc/flip-retroarch/cores/$id.cfg
 launch() {
     if [ "$pack" = @ ] && [ "$aspect" = 0 ] && [ ! -r "$preset" ] && [ -z "${FLIP_AUTOSTART:-}" ]; then
-        exec /bin/retroarch --config "$cfg" -L "$core" -s "$saves/" -S "$states/" "$@"
+        # RetroArch 1.16 truncates --config in place. Keep relative includes
+        # working and reuse the copy on DATA when nothing changed last time.
+        session=$HOME/.flip-session.cfg
+        [ -w "$cfg" ] && [ ! -L "$session" ] || fail "$storage"
+        if [ ! -f "$session" ] || [ "$session" -ef "$cfg" ] ||
+                ! /bin/busybox cmp -s "$cfg" "$session"; then
+            rm -f "$session" && cat "$cfg" > "$session" || fail "$storage"
+        fi
+        [ -w "$session" ] && : > "${FLIP_GAME_WORK:?}/save-config" || fail "$storage"
+        exec /bin/retroarch --config "$session" -L "$core" -s "$saves/" -S "$states/" "$@"
     fi
     work=${FLIP_GAME_WORK:?}
     # RetroArch can save settings on exit. Give adjusted sessions a disposable

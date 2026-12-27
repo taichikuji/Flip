@@ -140,14 +140,24 @@ else
 fi
 printf '%s\n' "$PPID" > "{tmp}/helper-pid"
 head -n 1 "{clock}" > "{tmp}/clock-in-game"
-if [ -e "{tmp}/crash" ]; then kill -SEGV $$; fi
 exec 8</dev/zero
+if [ -e "{tmp}/partial" ]; then
+    # Simulate RetroArch ignoring a failed fclose, even at a line boundary.
+    head -n 2 "{tmp}/defaults" > "$2"
+    cat "{tmp}/partial" >> "$2"
+    sleep 0.4
+    exit 0
+fi
+if [ -e "{tmp}/crash" ]; then : > "$2"; kill -SEGV $$; fi
 export SDL_VIDEODRIVER=dummy ALSA_CONFIG_PATH="{tests}/alsa-null.conf"
 exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miyoo:{root}/usr/lib \\
     -E LD_PRELOAD={tmp}/keys.so${{GAME_PRELOAD:+:{root}$GAME_PRELOAD}} "{root}/bin/retroarch" -v "$@" >"{tmp}/log" 2>&1
 ''')
 
     def launch(expected, *, fault="", clock_after="0", boot=False, recovery=False):
+        # The mount wrapper does not actually give each run a fresh tmpfs.
+        for marker in ("save-config", "game-error", "game-ready"):
+            (tmp / "flip-app" / marker).unlink(missing_ok=True)
         (tmp / "opens").unlink(missing_ok=True)
         (tmp / "helper-pid").unlink(missing_ok=True)
         # Resume without a needless scan: then actually launch the cached game.
@@ -183,18 +193,46 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     assert (tmp / "clock-in-game").read_text().strip() == "0"
     assert "gambatte_libretro.so" in (tmp / "log").read_text()
     assert (home / "states/.cores/gambatte" / name / "Probe (1).state.auto").stat().st_size
-    profiles.write_text(f"[{name}]\ncore=gearboy\n[core:gearboy]\ncpu_mhz=720\n")
+    config = home / "retroarch.cfg"
+    config.write_bytes(b"")
+    profiles.write_text(f"[{name}]\ncore=gearboy\naspect=default\n[core:gearboy]\ncpu_mhz=720\n")
     launch("Game Boy: Probe (1) (-)")
     assert (tmp / "clock-in-game").read_text().strip() == "720"
+    before = config.read_bytes()
+    assert b'input_player1_up = "up"' in before, "clean RetroArch changes were lost"
+    saved = [home / "saves" / name / "Probe (1).srm", home / "states" / name / "Probe (1).state.auto"]
+    snapshot = [path.read_bytes() for path in saved]
+    (tmp / "partial").touch()
+    launch("RETROARCH CONFIG NOT SAVED")
+    assert config.read_bytes() == before
+    # Relative includes follow even the final built-in key in a sorted dump.
+    with_include = before + b'#include "local.cfg"\n'
+    config.write_bytes(with_include)
+    (tmp / "partial").write_bytes(b'xmb_font = ""\n')
+    launch("RETROARCH CONFIG NOT SAVED")
+    assert config.read_bytes() == with_include
+    (tmp / "partial").unlink()
+    config.write_bytes(before)
+    (tmp / "crash").touch()
+    launch("RETROARCH STOPPED: SIGNAL 11")
+    (tmp / "crash").unlink()
+    assert config.read_bytes() == before
+    config.write_bytes(before + b'video_driver = "sd')
+    launch("Check DATA/RetroArch/retroarch.cfg")
+    assert not (tmp / "helper-pid").exists() and config.read_bytes() == before + b'video_driver = "sd'
+    assert [path.read_bytes() for path in saved] == snapshot
+    config.write_bytes(before)
+    print("PASS: empty config recovery, clean save, silent short write, crash and damaged input")
     launch("CPU SPEED COULD NOT BE SET", fault="partial-set")
     assert not (tmp / "helper-pid").exists()
     clock.write_text("720\n")
     launch("CPU CLOCK NOT RESTORED; RESTART", fault="stale-lease", clock_after="720")
     assert not (tmp / "helper-pid").exists()
+    unchanged = config.stat()
     launch("Game Boy: Probe (1) (-)", fault="restore-once")
+    assert config.stat().st_ino == unchanged.st_ino and config.read_bytes() == before
     assert (tmp / "clock-in-game").read_text().strip() == "720"
     print("PASS: failed boost rollback, stale clock lease rejection, and transient restore retry")
-    config = home / "retroarch.cfg"
     config.write_text(config.read_text().replace('savestate_auto_load = "false"', 'savestate_auto_load = "true"'))
     before = config.read_bytes()
     profiles.write_text(f"[{name}]\ncore=gearboy\naspect=fill\n[core:gearboy]\ncpu_mhz=720\n")
