@@ -27,7 +27,7 @@ for published builds.
   and verify a matching source package before distributing another image.
 - [ ] Compare PS1 performance and saving with real content. It remains experimental.
 - [ ] Evaluate standalone emulators individually if they offer a clear benefit.
-- [ ] Make long selected ROM and Explorer filenames easier to read without
+- [x] Make long selected ROM and Explorer filenames easier to read without
   shrinking the list or animating every row ([MiyooCFW #579](https://github.com/TriForceX/MiyooCFW/issues/579)).
 - [ ] Tell users when the 4,096-ROM catalog limit is reached; keep the bound
   and leave all files untouched ([#672](https://github.com/TriForceX/MiyooCFW/issues/672)).

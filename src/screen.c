@@ -622,6 +622,28 @@ static void document_text(const struct file_view *v)
 }
 
 // Native 320x240 layout. Fixed bitmap glyphs; no font engine or idle animation.
+static void filename_row(unsigned y, unsigned height, const char *name, unsigned limit, bool selected)
+{
+    char label[NAME_SIZE + 3];
+    unsigned width = selected ? ui_width(name, false) : 0;
+    if (width > limit) {
+        unsigned room = limit - ui_width("...", false), head = 0;
+        const char *end = name, *tail = name;
+        while (*end) {
+            const char *next = end;
+            unsigned w = ui_glyph(ui_code(&next), false)->width;
+            if (head + w > room / 2) break;
+            head += w;
+            end = next;
+        }
+        while (width > room - head)
+            width -= ui_glyph(ui_code(&tail), false)->width;
+        snprintf(label, sizeof label, "%.*s...%s", (int)(end - name), name, tail);
+        name = label;
+    }
+    row(y, height, name, limit, selected);
+}
+
 static void render_games(const struct file_view *v)
 {
     rect(0, 0, WIDTH, HEIGHT, INK);
@@ -648,7 +670,8 @@ static void render_games(const struct file_view *v)
     for (unsigned i = 0; i < v->count; ++i) {
         const char *label = v->rows[i].name;
         unsigned y = top + height*i;
-        row(y, height, label, 276, i == v->selected);
+        if (v->home || v->options) row(y, height, label, 276, i == v->selected);
+        else filename_row(y, height, label, 276, i == v->selected);
     }
     if (!v->count) ui_text(22, 70, "No games", 276, false, WHITE);
     if (v->notice) note(v->notice);
@@ -680,7 +703,7 @@ void screen_files(const struct file_view *v)
         for (unsigned i = 0; i < v->count; ++i) {
             unsigned y = 28 + 26*i;
             const struct file_row *item = &v->rows[i];
-            row(y, 26, item->name, 190, v->selected == i);
+            filename_row(y, 26, item->name, 190, v->selected == i);
             char size[24] = "Folder";
             if (!item->folder)
                 snprintf(size, sizeof size, "%llu B", (unsigned long long)item->size);

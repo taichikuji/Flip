@@ -124,6 +124,19 @@ int main(int argc, char **argv)
         assert(!memcmp(secondary, pixels + 216, sizeof secondary));
     }
 
+    // Identical prefixes must remain distinguishable on the selected row only.
+    for (int games = 0; games <= 1; ++games) {
+        struct file_view v = {.folder = "Files", .count = 2, .games = games};
+        for (int i = 0; i < 2; ++i) strcpy(v.rows[i].name, title);
+        screen_files(&v);
+        uint8_t before[52][WIDTH];
+        memcpy(before, pixels + 28, sizeof before);
+        for (int i = 0; i < 2; ++i) v.rows[i].name[strlen(title)-1] = 'Z';
+        screen_files(&v);
+        assert(memcmp(before, pixels + 28, 24 * WIDTH));
+        assert(!memcmp(before + 28, pixels + 56, 24 * WIDTH));
+    }
+
     // Native help and Explorer use the same legible badges as the launcher.
     struct file_view file = {.folder = "DATA", .count = 1, .more = true};
     strcpy(file.rows[0].name, "Notes.txt");
