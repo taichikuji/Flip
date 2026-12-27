@@ -59,6 +59,7 @@ assert hashlib.sha256(manifest.read_bytes()).hexdigest() == 'e4f51a098b4c1e94f68
 for line in manifest.read_text().splitlines():
     _, path = line.split('  ', 1)
     assert all(index.references(path, selected)), path
+assert all(index.references('SYSTEM/usr/lib/flip-miyoo/config-save.so', selected))
 try:
     index.references('SYSTEM/bin/unknown', selected)
 except ValueError:

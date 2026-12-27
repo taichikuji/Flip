@@ -34,8 +34,13 @@ Keep the saves and states folders. A file cut between complete settings can
 look like a valid custom config.
 
 For sessions that save global settings, RetroArch writes to a working copy
-in the same directory. Flip checks changes on clean exit, flushes the file,
-renames it and flushes the directory. Treat `.flip-session.cfg` as scratch.
+in the same directory. A small preload checks the actual configuration
+writer's close result (including buffered write errors) and fingerprints the
+completed copy. On clean exit Flip verifies that proof, syntax, existing
+keys and ordered includes before flushing and renaming the file and flushing
+the directory. An unchanged copy needs no proof. Treat `.flip-session.cfg`
+as scratch. The proof detects reported I/O errors and accidental changes
+after close; it is not a guarantee against undetected hardware corruption.
 If saving fails, check free space and the SD card before retrying. VFAT cannot
 guarantee recovery from power loss during a directory update.
 
@@ -198,6 +203,7 @@ root=$scratch/system
 python3 tests/test_rootfs_image.py "$img"
 dd if="$img" of="$scratch/root.squashfs" bs=1M skip=9
 unsquashfs -d "$root" "$scratch/root.squashfs"
+python3 tests/test_config_save.py "$root"
 python3 tests/test_games_arm.py "$root" "$work/tools/usr/include"
 python3 tests/test_games_flow.py "$root" "$work/tools/usr/include"
 python3 tests/test_games_flow.py "$root" "$work/tools/usr/include" --arm-launcher
@@ -226,9 +232,10 @@ binaries under QEMU. It verifies the PID survives the exec round-trip,
 the USB lock is held during play, the selected ROM appears again
 after exit/error, and the per-game display config does not overwrite the
 global config. It also checks SRAM, savestate reload, core failure, zero-byte
-recovery and interrupted config writes. When changing the pinned frontend,
-verify its sorted config output still emits `xmb_font` before trailing includes.
-The supervisor uses this as a check for short writes at line boundaries.
+recovery and interrupted config writes. The save proof requires the pinned
+frontend's `fopen`/`fclose` writer; reverify that contract when updating it.
+Host regressions force buffered and unbuffered short writes and reject changed
+includes, missing keys and corruption after close.
 Physical screen, input, audio and power behavior still need a V90.
 
 ## Build experimental RetroArch and gpSP binaries from source

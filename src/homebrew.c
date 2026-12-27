@@ -1,9 +1,11 @@
 #include "ipk.h"
 #include "keypad.h"
 #include "game-files.h"
+#include "config-proof.h"
 #include "app-profile.h"
 #include "cpu-clock-rates.h"
 
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -134,6 +136,107 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, enum la
     return 1;
 }
 
+// The pinned writer emits canonical quoted assignments, references and
+// includes. Reject malformed output even if the close itself succeeded.
+static bool valid_config_dump(FILE *f)
+{
+    char line[4096];
+    bool setting = false;
+    if (fseek(f, 0, SEEK_SET)) return false;
+    while (fgets(line, sizeof line, f)) {
+        char *value;
+        if (!strncmp(line, "#include \"", 10)) value = line + 10;
+        else if (!strncmp(line, "#reference \"", 12)) value = line + 12;
+        else {
+            char *end = line + strcspn(line, " \t\r\n#=");
+            if (end == line || strncmp(end, " = \"", 4)) return false;
+            for (char *key = line; key < end; ++key)
+                if (iscntrl((unsigned char)*key)) return false;
+            value = end + 4;
+            setting = true;
+        }
+        while (*value && *value != '"' && !iscntrl((unsigned char)*value)) ++value;
+        if (strcmp(value, "\"\n")) return false;
+    }
+    return setting && !ferror(f);
+}
+
+static int compare_keys(const void *a, const void *b)
+{
+    return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+// Even a successful frontend dump must retain the user's existing keys.
+// This check runs after RetroArch exits; cap the indexed key data at 256 KiB.
+static bool keeps_config_keys(FILE *old, FILE *next)
+{
+    char line[4096], **keys = NULL;
+    size_t count = 0, capacity = 0, bytes = 0;
+    bool ok = !fseek(old, 0, SEEK_SET) && !fseek(next, 0, SEEK_SET);
+    while (ok && fgets(line, sizeof line, next)) {
+        if (*line == '#') continue;
+        line[strcspn(line, " ")] = 0; // Canonical output checked above.
+        bytes += strlen(line) + 1 + sizeof *keys;
+        if (bytes > 256 * 1024) { ok = false; break; }
+        if (count == capacity) {
+            size_t grown = capacity ? capacity * 2 : 128;
+            char **more = realloc(keys, grown * sizeof *keys);
+            if (!more) { ok = false; break; }
+            keys = more;
+            capacity = grown;
+        }
+        if (!(keys[count] = strdup(line))) { ok = false; break; }
+        ++count;
+    }
+    if (ferror(next) || !count) ok = false;
+    if (ok) qsort(keys, count, sizeof *keys, compare_keys);
+    while (ok && fgets(line, sizeof line, old)) {
+        char *key = line;
+        while (isspace((unsigned char)*key)) ++key;
+        if (!*key || *key == '#') continue;
+        key[strcspn(key, " \t\r\n=")] = 0;
+        if (!bsearch(&key, keys, count, sizeof *keys, compare_keys)) ok = false;
+    }
+    if (ferror(old)) ok = false;
+    for (size_t i = 0; i < count; ++i) free(keys[i]);
+    free(keys);
+    return ok;
+}
+
+// RetroArch writes includes last, in their original order. Normalize the
+// quoted/unquoted spelling without treating a different path as equivalent.
+static int next_include(FILE *f, char line[4096])
+{
+    while (fgets(line, 4096, f)) {
+        if (!strchr(line, '\n') && !feof(f)) return -1;
+        if (strncmp(line, "#include ", 9)) continue;
+        char *path = line + 9;
+        while (isspace((unsigned char)*path)) ++path;
+        char *end;
+        if (*path == '"') {
+            end = strchr(++path, '"');
+            if (!end) return -1;
+        } else end = path + strcspn(path, " \t\r\n");
+        if (end == path) continue;
+        *end = 0;
+        memmove(line, path, strlen(path) + 1);
+        return 1;
+    }
+    return ferror(f) ? -1 : 0;
+}
+
+static bool same_includes(FILE *old, FILE *next)
+{
+    char a[4096], b[4096];
+    if (fseek(old, 0, SEEK_SET) || fseek(next, 0, SEEK_SET)) return false;
+    for (;;) {
+        int before = next_include(old, a), after = next_include(next, b);
+        if (before != after || before < 0) return false;
+        if (!before) return true;
+        if (strcmp(a, b)) return false;
+    }
+}
+
 // Only unadjusted sessions request a commit. The child has exited, its
 // descendants are reaped and the USB lock still excludes other DATA writers.
 static bool save_game_config(void)
@@ -142,34 +245,19 @@ static bool save_game_config(void)
     const char *path = DATA "/RetroArch/retroarch.cfg";
     const char *session = DATA "/RetroArch/.flip-session.cfg";
     FILE *old = read_file(path), *next = read_file(session);
-    if (!old || !next) {
-        if (old) fclose(old);
-        if (next) fclose(next);
-        return false;
+    struct config_proof before, after, written;
+    bool ok = old && next && config_proof(old, &before) && config_proof(next, &after);
+    bool same = ok && same_proof(before, after);
+    if (ok && !same) {
+        FILE *mark = read_file(WORK "/" CONFIG_WRITTEN);
+        ok = mark && fread(&written, sizeof written, 1, mark) == 1 &&
+             fgetc(mark) == EOF && !ferror(mark) && same_proof(written, after);
+        if (mark && fclose(mark)) ok = false;
+        ok = ok && valid_config_dump(next) && keeps_config_keys(old, next) &&
+             same_includes(old, next) && !fsync(fileno(next));
     }
-
-    // The pinned frontend ignores fclose errors. Even a newline-aligned
-    // short write can lose settings. Its sorted global dump ends with
-    // xmb_font, followed by any later user keys and #include directives.
-    char line[4096], prior[4096];
-    bool same = true, complete = false, valid = true;
-    int includes = 0;
-    for (;;) {
-        char *a = fgets(prior, sizeof prior, old);
-        char *b = fgets(line, sizeof line, next);
-        if (!a && !b) break;
-        if (!a || !b || strcmp(a, b)) same = false;
-        if (a && !strncmp(a, "#include ", 9)) ++includes;
-        if (!b) continue;
-        if (!strncmp(b, "#include ", 9)) --includes;
-        size_t n = strlen(b);
-        if (n < 2 || b[n - 2] != '"' || b[n - 1] != '\n') valid = false;
-        if (!strncmp(b, "xmb_font = \"", 12)) complete = true;
-    }
-    bool ok = !ferror(old) && !ferror(next) &&
-              (same || (valid && complete && !includes && !fsync(fileno(next))));
-    if (fclose(old)) ok = false;
-    if (fclose(next)) ok = false;
+    if (old && fclose(old)) ok = false;
+    if (next && fclose(next)) ok = false;
     if (!ok || same) return ok;
 
     int dir = open(DATA "/RetroArch", O_DIRECTORY | O_RDONLY | O_CLOEXEC);

@@ -117,6 +117,8 @@ launch() {
             rm -f "$session" && cat "$cfg" > "$session" || fail "$storage"
         fi
         [ -w "$session" ] && : > "${FLIP_GAME_WORK:?}/save-config" || fail "$storage"
+        export FLIP_GAME_CONFIG="$session"
+        export LD_PRELOAD=/usr/lib/flip-miyoo/config-save.so
         exec /bin/retroarch --config "$session" -L "$core" -s "$saves/" -S "$states/" "$@"
     fi
     work=${FLIP_GAME_WORK:?}

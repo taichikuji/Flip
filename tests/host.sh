@@ -47,6 +47,7 @@ compile menu src/{menu,sound}.c "${shared[@]}"
 python3 tests/test_menu.py "$work/menu"
 compile homebrew -D_GNU_SOURCE tests/test_homebrew.c src/{ipk,keypad,app-profile}.c -lz
 python3 tests/test_homebrew.py "$work/homebrew"
+python3 tests/test_config_save.py
 compile apps -D_GNU_SOURCE tests/test_apps.c src/{apps,battery,app-profile}.c
 python3 tests/test_apps.py "$work/apps"
 compile app-profile tests/test_app_profile.c

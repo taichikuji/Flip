@@ -31,7 +31,8 @@ def references(path, cores):
         return RUNTIME + 'uboot-source.tar.gz', 'U-Boot config miyoo_defconfig'
     if path in ('BOOT/zImage', 'BOOT/suniv-f1c100s-miyoo.dtb') or path.startswith('SYSTEM/lib/modules/'):
         return KERNEL, 'kernel/build.sh; source-pin DTB and Flip backlight modification'
-    if path in ('BOOT/boot.scr', 'SYSTEM/usr/lib/flip-miyoo/boot-video.so') or path.startswith('SYSTEM/bin/flip-'):
+    if path in ('BOOT/boot.scr', 'SYSTEM/usr/lib/flip-miyoo/boot-video.so',
+                'SYSTEM/usr/lib/flip-miyoo/config-save.so') or path.startswith('SYSTEM/bin/flip-'):
         if filename == 'flip-music':
             return FLIP + ';' + RUNTIME + 'mpg123.tar.bz2', 'scripts/build-music.sh'
         return FLIP, 'build.sh; scripts/build.py'

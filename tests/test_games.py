@@ -40,7 +40,8 @@ with tempfile.TemporaryDirectory() as work:
                       .replace("/usr/share/libretro", work)
                       .replace("/bin/retroarch", str(frontend)).replace("/bin/busybox ", "")
                       .replace("/etc/retroarch.cfg", str(etc / "retroarch.cfg"))
-                      .replace("/etc/flip-retroarch", str(etc / "flip-retroarch")))
+                      .replace("/etc/flip-retroarch", str(etc / "flip-retroarch"))
+                      .replace("export LD_PRELOAD=", "export GAME_PRELOAD="))
     workdir = root / "session"
     workdir.mkdir()
     env = dict(os.environ, HOME=str(home), FLIP_GAME_WORK=str(workdir))

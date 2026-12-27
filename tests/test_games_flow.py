@@ -156,7 +156,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
 
     def launch(expected, *, fault="", clock_after="0", boot=False, recovery=False):
         # The mount wrapper does not actually give each run a fresh tmpfs.
-        for marker in ("save-config", "game-error", "game-ready"):
+        for marker in ("save-config", "config-written", "game-error", "game-ready"):
             (tmp / "flip-app" / marker).unlink(missing_ok=True)
         (tmp / "opens").unlink(missing_ok=True)
         (tmp / "helper-pid").unlink(missing_ok=True)
@@ -200,13 +200,20 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     assert (tmp / "clock-in-game").read_text().strip() == "720"
     before = config.read_bytes()
     assert b'input_player1_up = "up"' in before, "clean RetroArch changes were lost"
+    # Real pinned frontend must retain a user key sorted after xmb_font and
+    # the exact relative include, not just survive synthetic fault writes.
+    (home / "local.cfg").write_text('flip_include_probe = "keep"\n')
+    config.write_bytes(before + b'zz_flip_custom = "keep"\n#include "local.cfg"\n')
+    launch("Game Boy: Probe (1) (-)")
+    before = config.read_bytes()
+    assert b'zz_flip_custom = "keep"' in before and b'#include "local.cfg"' in before
     saved = [home / "saves" / name / "Probe (1).srm", home / "states" / name / "Probe (1).state.auto"]
     snapshot = [path.read_bytes() for path in saved]
     (tmp / "partial").touch()
     launch("RETROARCH CONFIG NOT SAVED")
     assert config.read_bytes() == before
     # Relative includes follow even the final built-in key in a sorted dump.
-    with_include = before + b'#include "local.cfg"\n'
+    with_include = before + b'#include "second.cfg"\n'
     config.write_bytes(with_include)
     (tmp / "partial").write_bytes(b'xmb_font = ""\n')
     launch("RETROARCH CONFIG NOT SAVED")
