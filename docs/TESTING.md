@@ -71,6 +71,24 @@ The empty config fixed in `5bf0d00` and the VM's absent mixer are separate.
   and the [physical checks](../checklist.md#games). Loading alone cannot
   establish game compatibility or redistribution rights.
 
+### Boot recovery follow-up against `3e0175c`
+
+An 18-second stall before the game script ran exceeded the test's 15-second
+limit because the supervisor waited for exec before starting its timer.
+The updated ARM926 helper returned to Home without invoking the script.
+A mode-000 Games.ini previously selected the default core. The updated
+launcher reported the failed profile read and skipped the launch. The
+[launcher flow](../tests/test_games_flow.py) checked the original ROM,
+profile, auto-start flag, history, config, SRAM and state bytes after faults.
+
+The storage fixture ran with host sh and ARM BusyBox under QEMU user mode.
+A delayed P4 mounted after one simulated wait. An absent P4 exhausted ten
+waits and mismatched geometry failed immediately. Neither failure formatted
+or mounted DATA. The stripped ARM launcher grew by 136 bytes and the helper
+by 180 bytes with the same build flags. These injected failures do not
+establish the cause of the original V90 hang. [Hardware checks](../checklist.md#games)
+remain required before release.
+
 ## v1.0.0 compatibility after cleanup
 
 Compared the [official manifest](release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries)

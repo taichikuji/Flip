@@ -16,7 +16,12 @@
 static int dropped;
 uid_t __wrap_getuid(void) { return dropped ? 1002 : 0; }
 gid_t __wrap_getgid(void) { return dropped ? 1002 : 0; }
-int __wrap_setuid(uid_t id) { dropped = id == 1002; return dropped ? 0 : -1; }
+int __wrap_setuid(uid_t id)
+{
+    if (getenv("STALL_BEFORE_EXEC")) sleep(18);
+    dropped = id == 1002;
+    return dropped ? 0 : -1;
+}
 int __wrap_setgid(gid_t id) { return id == 1002 ? 0 : -1; }
 int __wrap_setgroups(size_t n, const gid_t *ids) { return n == 0 || (n == 1 && *ids == 1001) ? 0 : -1; }
 int __wrap_setrlimit(int resource, const struct rlimit *limit)

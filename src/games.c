@@ -38,7 +38,11 @@ struct core { char id[32], title[64], formats[192]; };
 struct rom { char *path; unsigned short sys, name; };
 enum { DISPLAY_DEFAULT, DISPLAY_KEEP, DISPLAY_FILL, DISPLAY_PIXEL, DISPLAY_MIX, DISPLAY_SOFT };
 static const char *const aspect_keys[] = {"default", "keep", "fill", "pixel", "mix", "soft"};
-struct profile { char core[32], bios[NAME_SIZE]; int aspect; }; // -1: inherit
+struct profile {
+    char core[32], bios[NAME_SIZE];
+    int aspect; // -1: inherit
+    bool read_error;
+};
 struct games {
     struct core cores[72];
     unsigned ncores;
@@ -584,7 +588,10 @@ static struct profile get_profile(const char *key)
 {
     struct profile result = inherited;
     FILE *f = read_file(PROFILES);
-    if (!f) return result;
+    if (!f) {
+        result.read_error = errno != ENOENT;
+        return result;
+    }
     char line[PATH_CAP + 320];
     bool section = false;
     while (fgets(line, sizeof line, f)) {
@@ -609,7 +616,8 @@ static struct profile get_profile(const char *key)
                 if (!strcmp(v, aspect_keys[a])) result.aspect = a;
         }
     }
-    fclose(f);
+    result.read_error = ferror(f);
+    if (fclose(f)) result.read_error = true;
     return result;
 }
 
@@ -711,6 +719,7 @@ static struct profile effective(const struct games *g, int sys, const char *path
         }
 
     struct profile result = inherited;
+    result.read_error = base.read_error || game.read_error;
     strcpy(result.core, id);
     // A BIOS pack follows a valid core choice, not a fallback or override.
     if (game_ok && game.bios[0]) strcpy(result.bios, game.bios);
@@ -956,6 +965,8 @@ static bool launch(struct games *g, int sys, const char *path, bool boot)
         return true;
     }
     struct profile p = effective(g, sys, path, NULL, false);
+    // A transient read failure must not auto-start a different core and save slot.
+    if (boot && p.read_error) { g->notice = "CANNOT READ GAMES.INI"; return true; }
     if (!p.core[0]) { g->notice = "NO COMPATIBLE CORE"; return true; }
     if (strcmp(p.bios, "@") && !pack_valid(p.core, p.bios)) {
         g->notice = "BIOS PACK MISSING OR INCOMPATIBLE";

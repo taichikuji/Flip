@@ -14,8 +14,8 @@ for published builds.
 
 ## Games
 
-- [ ] [Issue #3](https://github.com/taichikuji/Flip/issues/3) on the original V90,
-  with a backed-up spare card and stock clock
+- [ ] Before release, validate [Boot to Game recovery](https://github.com/taichikuji/Flip/issues/3)
+  on the original V90 with a backed-up spare card and stock clock
   - [ ] Alternate cold boots to Home and the same game on two cards. Record
     logo-to-frame time, audio, input and any failure log before rebooting.
   - [ ] Hold B once, release at Home, then reboot without B. Check a slow core,

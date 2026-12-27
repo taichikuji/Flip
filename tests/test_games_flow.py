@@ -166,7 +166,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
         stdout, stderr = run.communicate(timeout=40)
         if recovery:
             assert run.returncode == 1 and stdout.startswith("home:"), (stdout, stderr)
-            assert expected in (tmp / "flip-boot.log").read_text()
+            assert expected in (tmp / "flip-boot.log").read_text().splitlines()[-1]
             assert not lock.exists() and clock.read_text().strip() == "0"
             return
         assert run.returncode == 1 and stdout.endswith("home: Game Boy\nhome: Recently Played\n"), (stdout, stderr)
@@ -263,12 +263,21 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     protected = (rom, profiles, flag, recent, config, home / "saves" / name / "Probe (1).srm",
                  home / "states" / name / "Probe (1).state.auto")
     original = [path.read_bytes() for path in protected]
+    if arm:
+        os.environ["STALL_BEFORE_EXEC"] = "1"
+        launch("GAME SCRIPT DID NOT START", boot=True, recovery=True)
+        del os.environ["STALL_BEFORE_EXEC"]
+        assert not (tmp / "helper-pid").exists()
     (tmp / "crash").touch()
     launch("RETROARCH STOPPED: SIGNAL 11")
     launch("RETROARCH STOPPED: SIGNAL 11", boot=True, recovery=True)
     assert (tmp / "clock-in-game").read_text().strip() == "720"
     (tmp / "crash").unlink()
     if os.getuid():  # Privileged test runners can read even mode 000.
+        profiles.chmod(0)
+        launch("CANNOT READ GAMES.INI", boot=True, recovery=True)
+        assert not (tmp / "helper-pid").exists()
+        profiles.chmod(0o600)
         config.chmod(0)
         launch("Check DATA/RetroArch/retroarch.cfg", boot=True, recovery=True)
         assert not config.stat().st_mode & 0o777

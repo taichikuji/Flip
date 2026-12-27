@@ -72,7 +72,13 @@ umount() {
     fi
 }
 sync() { :; }
-sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; fi; }
+sleep() {
+    if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; fi
+    if [ "$1" = 0.1 ]; then
+        echo wait >> actions
+        if [ -f late ]; then mv late disk; fi
+    fi
+}
 """ + script
 
     def run(mode, *, online=True, render=True, fail_format=False, valid_geometry=True, fail_unmount=False, fail_initialize=False):
@@ -161,6 +167,19 @@ sleep() { if [ "$1" = 3600 ]; then echo waiting-for-switch >> actions; exit 99; 
     assert profile.is_file() and games.is_file()
     games.write_text("[gb]\ncore=gearboy\n")
     profile.write_text("title=My terminal\n")
+    (root / "disk").rename(root / "late")
+    result, events = run("ready")
+    assert result.returncode == 0 and events == ["wait", "mount"], events
+    (root / "disk").unlink()
+    result, events = run("ready")
+    assert result.returncode != 0 and events == ["wait"] * 10, events
+    assert not (root / "mounted").exists()
+    (root / "disk").touch()
+    result, events = run("ready", valid_geometry=False)
+    assert result.returncode != 0 and not events and not (root / "mounted").exists()
+    assert games.read_text() == "[gb]\ncore=gearboy\n"
+    print("PASS: delayed DATA mounts, absent or mismatched DATA stays untouched")
+
     (data / "Apps").rmdir()
     result, events = run("ready")
     assert result.returncode == 0 and events == ["mount"] and (data / "Apps").is_dir()

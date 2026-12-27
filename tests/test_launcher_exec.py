@@ -135,6 +135,9 @@ esac
     attempt(boot, HOLD_B='1')
     assert toggle.exists() and journal.read_text() == name + '\n'
     attempt(boot, name)
+    attempt(boot, STALL_BEFORE_EXEC='1')
+    assert 'GAME SCRIPT DID NOT START' in (w / 'flip-boot.log').read_text().splitlines()[-1]
+    assert toggle.exists() and journal.read_text() == name + '\n'
     for result, reason in [('stall', 'PRESENT VIDEO'), ('no-display', 'OPEN DISPLAY')]:
         attempt(boot, name, result)
         assert reason in (w / 'flip-boot.log').read_text().splitlines()[-1]

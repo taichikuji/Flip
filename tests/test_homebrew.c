@@ -40,7 +40,7 @@ static void check_exit(enum launch_mode mode, bool crash, int code, const char *
         assert(!waitid(P_PID, pid, &info, WEXITED | WNOWAIT));
     }
     char message[64] = "";
-    assert(wait_app(pid, display.st_rdev, expected ? message : NULL, sizeof message, mode) == code);
+    assert(wait_app(pid, display.st_rdev, expected ? message : NULL, sizeof message, mode, -1) == code);
     if (expected) assert(!strcmp(message, expected));
     char byte;
     assert(read(writers[0], &byte, 1) == 0);

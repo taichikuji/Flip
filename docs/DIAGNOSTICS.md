@@ -9,6 +9,9 @@ messages. The extra entry stays in RAM. Record it before restarting.
 | What you see | Check |
 | --- | --- |
 | DATA, history or ROM | Check the mount and the first line of `DATA/.flip-recent-v1`. Restore the exact path or play another game manually. |
+| waiting for DATA partition | The disk probe recognized existing DATA. Flip waits up to one second for P4 and its geometry files, then checks the exact start and size before mounting. |
+| CANNOT READ GAMES.INI | Check access to `DATA/Config/Games.ini`. Boot skips the game instead of guessing its core. An absent optional file still permits defaults. |
+| GAME SCRIPT DID NOT START | The child did not reach the game script. Check SYSTEM and the SD card. |
 | launch | Check the selected core, BIOS pack and helper. |
 | helper | Check the reported device, configuration, exit code or signal. A signal alone cannot identify memory exhaustion. |
 | DID NOT OPEN DISPLAY | The supervisor saw no framebuffer descriptor at timeout. |
@@ -17,7 +20,7 @@ messages. The extra entry stays in RAM. Record it before restarting.
 Only automatic launches load [the SDL probe](../src/boot-video.c). It records
 a single marker in the session tmpfs after two successful `SDL_Flip` calls
 to allow for an initial clear. The supervisor polls at 100 ms intervals for
-about 12 seconds from script handoff, then waits without a gameplay deadline
+about 12 seconds from child creation, then waits without a gameplay deadline
 once confirmed. A slow core, a different video backend or a stalled SD can
 exceed this budget. A successful flip cannot confirm LCD output, playable
 content or subsequent progress. A blocked kernel I/O request can delay cleanup.

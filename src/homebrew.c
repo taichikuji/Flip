@@ -13,6 +13,7 @@
 #include <linux/fb.h>
 #include <linux/kd.h>
 #include <linux/vt.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -94,7 +95,7 @@ static void reap(void)
 
 enum launch_mode { NORMAL_APP, MANUAL_GAME, BOOT_GAME };
 
-static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, enum launch_mode mode)
+static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, enum launch_mode mode, int handoff)
 {
     bool boot = mode == BOOT_GAME;
     int status = 0, ticks = 0;
@@ -109,7 +110,10 @@ static int wait_app(pid_t pid, dev_t display, char *message, size_t cap, enum la
         if (started || (!boot && has_display(pid, display))) {
             started = true;
         } else if (++ticks > 120) {
-            if (boot && !has_display(pid, display)) failure = "RETROARCH DID NOT OPEN DISPLAY";
+            // The child holds this CLOEXEC pipe open until the game script starts.
+            struct pollfd pipe = {.fd = handoff};
+            if (boot && poll(&pipe, 1, 0) == 0) failure = "GAME SCRIPT DID NOT START";
+            else if (boot && !has_display(pid, display)) failure = "RETROARCH DID NOT OPEN DISPLAY";
             if (message) snprintf(message, cap, "%s", failure);
             else fprintf(stderr, "No /dev/fb0 within 12s. Apps cannot use /dev/mem.\n");
             break;
@@ -313,12 +317,14 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
         close(ready[0]);
         return 1;
     }
-    // CLOEXEC signals the actual ELF handoff. SD reads and inflation don't
-    // spend the display startup budget, and there is no intermediate wrapper.
-    char byte;
-    while (!interrupted && read(ready[0], &byte, 1) < 0 && errno == EINTR) {}
+    // Boot must cover a stalled exec too. Keep import time outside the manual deadline.
+    if (mode != BOOT_GAME) {
+        char byte;
+        while (!interrupted && read(ready[0], &byte, 1) < 0 && errno == EINTR) {}
+    }
+    int result = wait_app(pid, display, message, cap, mode, ready[0]);
     close(ready[0]);
-    return wait_app(pid, display, message, cap, mode);
+    return result;
 }
 
 static bool set_cpu_clock(unsigned int mhz)
