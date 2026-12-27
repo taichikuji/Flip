@@ -19,6 +19,18 @@ results.
 Historical inventories cover [dev31](release-audit/dev31/README.md)
 and [dev30](release-audit/dev30-full/README.md).
 
+## Core source inputs
+
+Against the v1.0.0 binary manifest, bundle preflight matched all 68 core
+ELFs. Staging each input separately verified 68 pinned archives and 18
+selected gitlinks with notices. All 51 stock index entries have package
+makefiles in Buildroot `fc489c06`. Their binary hashes verify imports,
+not independent rebuilds. The 14 Flip builds use the prepared source
+trees. Rebuilding the 4 MiB gpSP target from `build-games-from-source.sh`
+matched SHA-256 `b0235cc22d23420d7cdd496f2bda5a3d4a18bc0bca5aec0d12a04a25c0069f7d`.
+The index rejected altered PicoDrive, Snes9x 2002 and Gearboy hashes.
+[Two variant recipes remain unresolved](UPSTREAM.md#availability-for-the-68-core-image).
+
 ## Boot to Game on ARM926
 
 Compared `5bf0d00` and `1e7caa6` using [the VM procedure](V90-VM.md#reproduce-boot-to-game).

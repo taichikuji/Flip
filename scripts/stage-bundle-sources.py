@@ -96,14 +96,17 @@ def stage_gitlink(row, dest):
             raise ValueError(f'{key}/{path}: gitlink revision mismatch')
         with (output / 'source.tar.gz').open('xb') as tar:
             subprocess.run(['git', '-C', scratch, 'archive', '--format=tar.gz', actual], stdout=tar, check=True)
-        if evidence != '?':
-            notice = subprocess.check_output(['git', '-C', scratch, 'show', actual + ':' + evidence])
+        notice_dir = dest / 'notices' / key / 'gitlinks' / path
+        notice_dir.mkdir(parents=True, exist_ok=True)
+        extra = {'cpu/cyclone': 'License-GPLv2.txt', 'frontend/libpicofe': 'arm/neon_scale_license.txt',
+                 'platform/libpicofe': 'arm/neon_scale_license.txt'}.get(path)
+        for name in (evidence, extra) if extra else (evidence,):
+            notice = subprocess.check_output(['git', '-C', scratch, 'show', actual + ':' + name])
             if not notice:
                 raise ValueError(f'{key}/{path}: empty notice')
-            (output / 'NOTICE').write_bytes(notice)
-            notice_dir = dest / 'notices' / key / 'gitlinks' / path
-            notice_dir.mkdir(parents=True, exist_ok=True)
-            (notice_dir / 'NOTICE').write_bytes(notice)
+            if name == evidence:
+                (output / 'NOTICE').write_bytes(notice)
+            (notice_dir / ('NOTICE' if name == evidence else Path(name).name)).write_bytes(notice)
         (output / 'revision.txt').write_text(f'{url}\n{commit}\n{evidence}\n')
 
 

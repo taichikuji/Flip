@@ -15,6 +15,7 @@ sources = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sources)
 pins, gitlinks = sources.source_rows()
 assert len(pins) == 68
+assert all(row[-1] != "?" for row in gitlinks)
 assert {p[0] for p in pins} == {p[0] for p in sources.selected_cores(True, bundle=True)}
 assert {r[0] for r in gitlinks} <= {p[0] for p in pins}
 assert [r[1] for r in gitlinks if r[0] == 'ecwolf'] == ['src/libretro/libretro-common']
@@ -67,3 +68,18 @@ except ValueError:
 else:
     raise AssertionError('unmapped new binary accepted')
 print('PASS: all expected boot/ELF source references indexed; unknown binary rejected')
+
+with tempfile.TemporaryDirectory() as work:
+    work = Path(work)
+    index.main(manifest, work / 'index')
+    lines = manifest.read_text().splitlines(True)
+    for key in ('picodrive', 'snes9x2002', 'gearboy'):
+        line = next(row for row in lines if row.endswith(f'/{key}_libretro.so\n'))
+        bad = work / 'bad'
+        bad.write_text(manifest.read_text().replace(line, '0' * 64 + line[64:]))
+        try:
+            index.main(bad, work / key)
+        except ValueError as exc:
+            assert key in str(exc)
+        else:
+            raise AssertionError(f'wrong recipe assigned to {key}')

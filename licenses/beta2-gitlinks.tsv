@@ -7,12 +7,12 @@ freechaf	src/deps/libretro-common	https://github.com/libretro/libretro-common	01
 jaxe	src/deps/libretro-common	https://github.com/libretro/libretro-common	996376e36d3f4f56eba202cb96230568628d2583	include/libretro.h
 minivmac	libretro-common	https://github.com/libretro/libretro-common	996376e36d3f4f56eba202cb96230568628d2583	include/libretro.h
 mrboom	libretro-common	https://github.com/libretro/libretro-common	01c6122931a10a7012973054e7067859d2116420	include/libretro.h
-pcsx_rearmed	frontend/libpicofe	https://github.com/notaz/libpicofe	be3677f1867cef839334e7746ea1c8205ec73c8c	?
-picodrive	cpu/cyclone	https://github.com/notaz/cyclone68000	425e3a4066ee1cc8a3bae28956fbbdc9a516001d	?
+pcsx_rearmed	frontend/libpicofe	https://github.com/notaz/libpicofe	be3677f1867cef839334e7746ea1c8205ec73c8c	README
+picodrive	cpu/cyclone	https://github.com/notaz/cyclone68000	425e3a4066ee1cc8a3bae28956fbbdc9a516001d	License.txt
 picodrive	pico/cd/libchdr	https://github.com/irixxxx/libchdr	4ad57f9e71ea35a8e62be20a059463bfe3abf043	LICENSE.txt
 picodrive	pico/sound/emu2413	https://github.com/digital-sound-antiques/emu2413	a2dfc20ff507e4fd075cd325620bcea655e2c1f7	LICENSE
 picodrive	platform/common/dr_libs	https://github.com/mackron/dr_libs	dd762b861ecadf5ddd5fb03e9ca1db6707b54fbb	LICENSE
-picodrive	platform/libpicofe	https://github.com/irixxxx/libpicofe	7b58e15633b54621f9508cb673da61a6b0844955	?
+picodrive	platform/libpicofe	https://github.com/irixxxx/libpicofe	7b58e15633b54621f9508cb673da61a6b0844955	README
 tic80	core	https://github.com/nesbox/TIC-80	e199ef2bd466ea4dd6ac751b70afdbde16dbda17	LICENSE
 uw8	wasm3	https://github.com/wasm3/wasm3	772f8f4648fcba75f77f894a6050db121e7651a2	LICENSE
 vaporspec	libretro-common	https://github.com/libretro/libretro-common	716bb5e7b761a3b4d44e069c84491d906d32aba0	include/libretro.h

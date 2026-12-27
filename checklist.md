@@ -22,7 +22,8 @@ for published builds.
     a missing ROM and a manual retry. Check the last-game target after an app.
   - [ ] Confirm saves, states, custom settings and clock restoration on exit.
     Verify MTP transfer, rescan, clean shutdown and a subsequent cold boot.
-- [ ] Resolve the [source and notice gaps](docs/UPSTREAM.md#availability-for-the-68-core-image)
+- [x] Verify the 68 core hashes, stage selected submodule notices and reproduce 4 MiB gpSP.
+- [ ] Recover PicoDrive and Snes9x 2002 [variant recipes](docs/UPSTREAM.md#availability-for-the-68-core-image)
   and verify a matching source package before distributing another image.
 - [ ] Compare PS1 performance and saving with real content. It remains experimental.
 - [ ] Evaluate standalone emulators individually if they offer a clear benefit.

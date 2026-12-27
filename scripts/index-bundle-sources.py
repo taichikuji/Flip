@@ -3,7 +3,7 @@
 from pathlib import Path
 import sys
 
-from build import KIT, selected_cores, source_built_cores
+from build import KIT, REFERENCE_CORES, selected_cores, source_built_cores
 
 GITLINKS = {line.split('\t', 1)[0] for line in (KIT / 'licenses/beta2-gitlinks.tsv').read_text().splitlines()}
 
@@ -64,11 +64,22 @@ def references(path, cores):
 
 
 def main(manifest, output):
-    cores = {row[0]: row[6] for row in selected_cores(True, bundle=True)}
+    selected = selected_cores(True, bundle=True)
+    cores = {row[0]: row[6] for row in selected}
+    rebuilt = set(source_built_cores())
+    remaining = {f'SYSTEM/usr/lib/libretro/{key}_libretro.so':
+                 None if key in rebuilt else REFERENCE_CORES.get(key, (digest,))[0]
+                 for key, _, _, digest, *_ in selected}
+    rows = [line.split('  ', 1) for line in manifest.read_text().splitlines()]
+    for digest, path in rows:
+        if path.startswith('SYSTEM/usr/lib/libretro/'):
+            if path not in remaining or remaining.pop(path) not in (None, digest):
+                raise ValueError(f'unexpected or mismatched core: {path}')
+    if remaining:
+        raise ValueError(f'missing core: {next(iter(remaining))}')
     with output.open('x') as table:
         print('binary\tsha256\tsource_inputs\trecipe', file=table)
-        for line in manifest.read_text().splitlines():
-            digest, path = line.split('  ', 1)
+        for digest, path in rows:
             sources, recipe = references(path, cores)
             print(path, digest, sources, recipe, sep='\t', file=table)
 

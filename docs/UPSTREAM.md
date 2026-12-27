@@ -143,7 +143,21 @@ cores and describes upstream binaries before Flip's rebuilds.
 
 Check each grant before redistribution. For example, Cannonball, Genesis Plus
 GX, PicoDrive, Snes9x and classic MAME have use or distribution restrictions.
-Preserve GPL source and LGPL relinking rights where applicable. Review the
-Cyclone and libpicofe pins separately. Their evidence fields are still marked
-`?`. A libretro header notice alone cannot establish terms for an entire
-submodule. See [the verification record](TESTING.md#boot-to-game-on-arm926).
+Preserve GPL source and LGPL relinking rights where applicable.
+
+The [selected gitlinks](../licenses/beta2-gitlinks.tsv) now include Cyclone
+`425e3a40` (GPLv2 or MAME, see `License.txt`) and both libpicofe READMEs
+(PCSX ReARMed `be3677f1`, PicoDrive `7b58e156`). Each offers GPLv2+,
+LGPLv2.1+ or MAME terms and identifies Roman Pauer's MIT filters. Staging
+also collects the GPL text for Cyclone and both NEON scaler notices.
+These choices do not remove the parent cores' restrictions.
+
+The [historical build notes](TIER1-REDISTRIBUTION.md) identify Cyclone
+with CZ80 instead of DrZ80 and Snes9x 2002 Plain without DSP-1B, with
+a replacement MIT SPC700 IPL. Keep the CZ80, IPL and Shay Green notices
+in the image's `usr/share/licenses/dev25` directory. The checked repository
+history and public v1.0.0 assets lack the exact variant patches and build
+commands. Recover those inputs and compare both outputs against
+`REFERENCE_CORES` in [build.py](../scripts/build.py) before claiming a
+match. The stock recipes and the notices alone cannot reproduce those
+changes. See [verification results](TESTING.md#core-source-inputs).
