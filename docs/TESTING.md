@@ -19,6 +19,34 @@ results.
 Historical inventories cover [dev31](release-audit/dev31/README.md)
 and [dev30](release-audit/dev30-full/README.md).
 
+## Opt-in IPK state
+
+On the persistence change based on `e744a7e`, Zig 0.15.2 with the image
+build flags produced a stripped ARM926 `flip-helper` of 32,932 bytes,
+up from 27,444. The [IPK VM test](BUILD.md#original-ipk-smoke-test) ran
+the original musl packages under QEMU 10.0.13, ARM926, 32 MiB. BusyBox
+`time -v` measured each supervised session, including scripted key delays.
+These are guest peak RSS figures, not total system memory or launch latency.
+
+| Package | First boot | Second boot | Restored on the same VFAT card |
+| --- | --- | --- | --- |
+| GMU m1 | 8.95 s, 3040 KiB | 5.02 s, 3016 KiB | One playlist entry, preset file, volume 21 then 27 |
+| Pixel Reader rev1.1 | 9.39 s, 4416 KiB | 5.23 s, 4436 KiB | Title bar off, reading address 0xdc then 0x1ce |
+
+The test checked UID/GID 1002, no supplementary groups, denied DATA
+writes, lock ownership during launch, refusal with the MTP marker set
+and unchanged snapshot hashes after opting out. Physical MTP, SD power
+loss, sound and controls remain hardware checks.
+
+Paths relative to the temporary workspace were checked against
+[GMU](https://github.com/Apaczer/gmu/tree/daa7ec6b87619491a218c4312f01debac8d046a6/src)
+and [Reader](https://github.com/Apaczer/pixel-reader/tree/0355a86d1ae0a492c0a305240a2335b0faa86af3/src/reader).
+GMU writes `.config/gmu/gmu.conf` and `.local/share/gmu/playlist.m3u`.
+Its preset dialog targets `mnt/apps/gmu/`. The VM seeded `rock.m3u`
+and checked restoration before exec. It did not navigate the preset dialog.
+Reader writes `settings`, `activity` and `books/<32 hex digits>.address`
+under `mnt/apps/reader/.pixel_reader_store/`. Caches stay temporary.
+
 ## Catalog and app profiles
 
 Compared with `4fbfdcd`, stripped static ARM926 builds (Zig 0.15.2,

@@ -38,6 +38,8 @@
 enum { APP_ID = 1002, ARCHIVE = 3 };
 static volatile sig_atomic_t interrupted;
 
+#include "ipk-state.h"
+
 static void stop(int sig)
 {
     interrupted = sig;
@@ -308,7 +310,13 @@ static int supervise(dev_t display, struct app_profile *console_app, char *const
             perror("Console app");
             _exit(1);
         }
-        ipk_run(ARCHIVE);
+        char link[IPK_LINK] = "";
+        ipk_unpack(ARCHIVE, link);
+        if (persistent && !restore_state(persistent)) {
+            fputs("Cannot restore app data. Remove the .persist marker to run without it.\n", stderr);
+            _exit(1);
+        }
+        ipk_run(link, persistent == &gmu && !access(GMU_CONF, F_OK));
     }
     close(ready[1]);
     if (!console_app && !game) close(ARCHIVE);
@@ -351,15 +359,15 @@ static bool restore_cpu_clock(void)
 }
 
 // A supervised app must not cancel an active game's lease.
-static bool restore_before_app(void)
+static bool restore_before_app(bool locked)
 {
     if (access(FLIP_CPU_CLOCK_RATE, F_OK) && errno == ENOENT) return true;
-    if (mkdir(USB_LOCK, 0700)) {
+    if (!locked && mkdir(USB_LOCK, 0700)) {
         fputs("DATA BUSY; TRY AGAIN\n", stderr);
         return false;
     }
     bool ok = restore_cpu_clock();
-    rmdir(USB_LOCK);
+    if (!locked) rmdir(USB_LOCK);
     if (!ok) fputs("CPU CLOCK NOT RESTORED; RESTART\n", stderr);
     return ok;
 }
@@ -476,6 +484,10 @@ done:
             close(error);
         }
     }
+    if (persistent && !result && (interrupted || !save_state(persistent))) {
+        fputs("App data not saved. Check space and state limits.\n", stderr);
+        result = 1;
+    }
     if (umount2(WORK, MNT_DETACH)) {
         perror("Cannot release app tmpfs");
         result = 1;
@@ -490,12 +502,23 @@ int main(int argc, char **argv)
     struct app_profile profile;
     if (argc == 2 && !strncmp(argv[1], "--app=", 6)) {
         if (!app_profile_builtin(argv[1] + 6, &profile) || !profile.supervised) return 1;
-        return restore_before_app() ? devices(&profile, NULL, 0, NULL, 0) : 1;
+        return restore_before_app(false) ? devices(&profile, NULL, 0, NULL, 0) : 1;
     }
     bool boot = argc == 8 && !strcmp(argv[7], "--boot");
     bool game = (argc == 7 || boot) && !strcmp(argv[1], "--game");
-    if (argc == 1 && fcntl(ARCHIVE, F_GETFD) >= 0)
-        return restore_before_app() ? devices(NULL, NULL, 0, NULL, 0) : 1;
+    if (argc == 1 && fcntl(ARCHIVE, F_GETFD) >= 0) {
+        if (!lock_data()) {
+            fputs("DATA BUSY; TRY AGAIN\n", stderr);
+            return 1;
+        }
+        int result = 1;
+        if (restore_before_app(true)) {
+            if (select_state(ARCHIVE)) result = devices(NULL, NULL, 0, NULL, 0);
+            else fputs("Cannot check IPK persistence\n", stderr);
+        }
+        rmdir(USB_LOCK);
+        return result;
+    }
     if (!game) return 1;
     unsigned int mhz;
     char extra;

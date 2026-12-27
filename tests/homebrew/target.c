@@ -15,7 +15,9 @@ int __wrap_execve(const char *file, char *const argv[], char *const env[])
     if (!strcmp(file, "/bin/flip-helper")) {
         assert(!chdir("/run/flip-app"));
         assert(!prctl(PR_SET_NO_NEW_PRIVS,1,0,0,0));
-        ipk_run(3);
+        char link[IPK_LINK] = "";
+        ipk_unpack(3, link);
+        ipk_run(link, false);
     }
     assert(getuid() == 1002 && getgid() == 1002);
     char *args[32] = {"/qemu-arm", "-cpu", "arm926", "-E", "SDL_VIDEODRIVER=dummy",

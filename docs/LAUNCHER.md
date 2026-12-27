@@ -143,14 +143,35 @@ Put music in **Music**. If you use Pixel Reader, you can create **Books** on
 DATA for text files and EPUBs; Flip does not create it automatically. In
 GMU, dismiss the initial help with **A**. Press the center button to leave
 either app.
-Settings, playlists and reading positions in the temporary workspace disappear
-on exit. Only run packages you trust. Apps can read files on the card.
 
-The workspace includes extracted executables. Restoring it wholesale
-could replace package files, and granting the app write access to the
-shared FAT volume would expose unrelated data. Opt-in persistence needs
-verified per-app data paths, size limits and atomic saves coordinated
-with USB. No app state is copied back today.
+### Remember settings between launches
+
+By default the workspace disappears on exit. To opt in, create an empty
+file at the top level of DATA for each original package you use. Disconnect
+USB file transfer before launching. Exit normally with the center button.
+
+| App | Enable with | Saved file | Data kept |
+| --- | --- | --- | --- |
+| GMU | `GMU.persist` | `.flip-gmu-v1` | Settings, current playlist and the 17 built-in playlist presets |
+| Pixel Reader | `Reader.persist` | `.flip-reader-v1` | Settings, last book and folder, up to 64 book positions |
+
+Remove the marker to disable saving and loading. Put it back to resume.
+To reset one app, back up and remove only its saved file while the app
+is closed. A damaged snapshot blocks restore until you disable persistence
+or move it aside. Only run trusted packages. Apps can still read the card.
+
+Flip checks the open IPK against the original SHA-256 before restoring
+anything. Other versions keep temporary workspaces. The helper holds the
+USB lock through exit. Only the helper writes DATA, which stays `noexec`.
+The app keeps UID/GID 1002, the 8 MiB tmpfs and 640-inode limit.
+
+Each snapshot holds up to 64 KiB of named text records plus a four-byte
+checksum. Over-limit sessions, crashes and detected write failures before
+rename leave the old file in place. Keep backups. The checksum cannot
+detect an app producing incomplete but valid text. VFAT cannot guarantee
+recovery from a power cut during a directory update. Shut down normally.
+
+### Package requirements
 
 Flip supports a subset of MiyooCFW Beta 2 packages. An ar IPK 2.0 must
 contain a gzip tar payload under `mnt/` with explicit directories, regular

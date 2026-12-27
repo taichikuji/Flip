@@ -206,6 +206,20 @@ UID 1002. It substitutes QEMU at exec, SDL dummy drivers and a synthetic
 Menu key. It checks both frames, clean exit and a missing SDL diagnostic.
 Device grants, VT restoration and sound on the speaker need a V90.
 
+For the persistence test, also install `dosfstools`, `squashfs-tools` and
+the [VM prerequisites](V90-VM.md). Build the lab kernel there first.
+Use the same restored root, zlib headers and original packages as above.
+
+```sh
+bash tests/homebrew/vm.sh root zlib/usr/include gmu-miyoo-m1_musl.ipk reader_musl.ipk .vm-squashfs
+```
+
+This boots a minimal test root twice with the same disposable VFAT card.
+It uses the supervisor's IPK descriptor entry point, dummy SDL, simulated
+keypad and sound nodes, a generated text file and a seeded playlist.
+The MP3 entry only tests playlist handling. No audio decoding is measured.
+
+
 ## Bundle core ARM load and content checks
 
 Build with `--bundle --keep-work` and set `work` to the retained directory.

@@ -6,7 +6,7 @@ for published builds.
 
 ## Apps and everyday use
 
-- [ ] Add opt-in persistent settings, playlists and reading positions for imported apps.
+- [x] Add [opt-in settings, playlists and reading positions](docs/LAUNCHER.md#remember-settings-between-launches) for the original GMU and Pixel Reader IPKs.
 - [x] Verify [editable profiles](docs/LAUNCHER.md) for trusted shortcuts and folders,
   including reset, migration and fixed built-in paths and privileges.
 - [ ] Try a legacy SDL game on the original V90 and check that Flip recovers

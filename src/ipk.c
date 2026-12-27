@@ -10,7 +10,7 @@
 #include <unistd.h>
 #include <zlib.h>
 
-enum { LIMIT = 8 * 1024 * 1024, PATH_LEN = 101, MAX_ARGS = 16 };
+enum { LIMIT = 8 * 1024 * 1024, PATH_LEN = IPK_LINK, MAX_ARGS = 16 };
 
 static _Noreturn void fail(const char *reason)
 {
@@ -120,7 +120,7 @@ static bool suffix(const char *s, const char *ext)
     return strlen(s) >= strlen(ext) && !strcmp(s + strlen(s) - strlen(ext), ext);
 }
 
-static void unpack(int fd, char link[PATH_LEN])
+void ipk_unpack(int fd, char link[IPK_LINK])
 {
     struct stream s = {.fd = fd, .remaining = payload(fd)};
     if (inflateInit2(&s.z, 31) != Z_OK) fail("Cannot start gzip");
@@ -164,6 +164,7 @@ static void unpack(int fd, char link[PATH_LEN])
         if (close(out)) fail("Cannot finish IPK file");
     }
     inflateEnd(&s.z);
+    close(fd);
     if (zeros < 2 || !*link) fail("Incomplete tar or missing GMenu2X shortcut");
 }
 
@@ -237,11 +238,9 @@ static void check_elf(const char *name)
     close(fd);
 }
 
-_Noreturn void ipk_run(int fd)
+_Noreturn void ipk_run(const char *link, bool resume_gmu)
 {
-    char link[PATH_LEN] = "", buf[4097], wrapper[4097];
-    unpack(fd, link);
-    close(fd);
+    char buf[4097], wrapper[4097];
     metadata(link, buf);
     char *lines = buf, *line, *path = NULL, *params = NULL;
     while ((line = strsep(&lines, "\r\n"))) {
@@ -263,6 +262,8 @@ _Noreturn void ipk_run(int fd)
         if (params && *params) fail("Wrapper parameters unsupported");
         sibling(name, args, wrapper);
     } else if (params) arguments(args, params);
+    // The pinned wrapper only supplies -c gmu.miyoo.conf on first run.
+    if (resume_gmu) args[1] = NULL;
     check_elf(name);
     char *env[] = {"PATH=/bin:/usr/bin", "HOME=/run/flip-app", "TMPDIR=/run/flip-app",
                    "SDL_VIDEODRIVER=fbcon", "SDL_FBDEV=/dev/fb0", "SDL_NOMOUSE=1",

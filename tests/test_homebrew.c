@@ -124,11 +124,111 @@ static void check_config(void)
     puts("PASS: unmarked, incomplete, altered include and corrupt configs rejected; complete config saved");
 }
 
+static void check_ipk_state(void)
+{
+    // A package with the right length but different bytes stays ephemeral.
+    put("similar.ipk", "");
+    assert(!truncate("similar.ipk", gmu.size));
+    int archive = open("similar.ipk", O_RDONLY);
+    assert(archive >= 0 && select_state(archive) && !persistent);
+    put(gmu.marker, "");
+#ifndef __arm__
+    // User-mode QEMU can't exec the system BusyBox applet. The VM tests it.
+    assert(select_state(archive) && !persistent);
+#endif
+    close(archive);
+    assert(!unlink(gmu.marker));
+    put(MOUNTED, "");
+    put(MTP, "");
+    assert(!lock_data() && !unlink(MTP));
+    assert(lock_data() && !lock_data() && !rmdir(USB_LOCK));
+
+    const char *book = READER_BOOKS "0123456789abcdef0123456789abcdef.address";
+    const char *address = "address=0000000000000078\n";
+    assert(!mkdir("mnt", 0700) && !mkdir("mnt/apps", 0700) && !mkdir("mnt/apps/reader", 0700));
+    assert(!mkdir(READER_DIR, 0700) && !mkdir(READER_BOOKS, 0700));
+    put(book, address);
+    put(READER_DIR "settings", "show_title_bar=false\n");
+    put(READER_BOOKS "tmp.cache", "cache");
+    put(READER_DIR "reader", "not a setting");
+    assert(save_state(&reader));
+    assert(!unlink(book) && !unlink(READER_DIR "settings"));
+    assert(!unlink(READER_BOOKS "tmp.cache") && !unlink(READER_DIR "reader"));
+    assert(!rmdir(READER_BOOKS) && !rmdir(READER_DIR));
+    assert(restore_state(&reader));
+    unchanged(book, address);
+    unchanged(READER_DIR "settings", "show_title_bar=false\n");
+    assert(access(READER_BOOKS "tmp.cache", F_OK) && access(READER_DIR "reader", F_OK));
+    for (unsigned i = 0; i < BOOK_LIMIT; ++i) {
+        char file[128];
+        snprintf(file, sizeof file, READER_BOOKS "%032x.address", i);
+        put(file, address);
+    }
+    assert(!save_state(&reader));
+    for (unsigned i = 0; i < BOOK_LIMIT; ++i) {
+        char file[128];
+        snprintf(file, sizeof file, READER_BOOKS "%032x.address", i);
+        assert(!unlink(file));
+    }
+    assert(!chmod(book, 0700) && !save_state(&reader) && !chmod(book, 0600));
+    put(book, "address=1\n");
+    assert(!save_state(&reader));
+    assert(!unlink(book) && !symlink("/dev/zero", book));
+    assert(!save_state(&reader));
+    assert(!unlink(book) && !unlink(READER_DIR "settings"));
+    assert(!rmdir(READER_BOOKS) && !rmdir(READER_DIR));
+    assert(restore_state(&reader));
+    unchanged(book, address);
+    assert(!mkdir(".config", 0700) && !mkdir(".config/gmu", 0700));
+    assert(!mkdir(".local", 0700) && !mkdir(".local/share", 0700) && !mkdir(".local/share/gmu", 0700));
+    assert(!mkdir(GMU_DIR, 0700));
+    put(GMU_CONF, "Gmu.Volume=10\n");
+    put(GMU_LIST, "#EXTM3U\n#EXTINF:1,Test\n/mnt/music/a.mp3\n");
+    assert(save_state(&gmu));
+    put(GMU_CONF, "Gmu.Volume=12\n");
+    interrupted = SIGTERM;
+    assert(!save_state(&gmu));
+    interrupted = 0;
+    struct rlimit old;
+    assert(!getrlimit(RLIMIT_FSIZE, &old));
+    struct rlimit limit = {8, old.rlim_max};
+    assert(signal(SIGXFSZ, SIG_IGN) != SIG_ERR);
+    assert(!setrlimit(RLIMIT_FSIZE, &limit));
+    assert(!save_state(&gmu)); // short temporary write or buffered flush
+    assert(!setrlimit(RLIMIT_FSIZE, &old));
+    assert(!rename(".local", "old-local") && !symlink("old-local", ".local"));
+    assert(!save_state(&gmu));
+    assert(!unlink(".local") && !rename("old-local", ".local"));
+    assert(!truncate(GMU_LIST, STATE_LIMIT + 1));
+    assert(!save_state(&gmu));
+    put(GMU_LIST, "#EXTM3U\npartial");
+    assert(!save_state(&gmu));
+    assert(!unlink(GMU_LIST) && !unlink(GMU_CONF));
+    assert(restore_state(&gmu));
+    unchanged(GMU_CONF, "Gmu.Volume=10\n");
+    unchanged(GMU_LIST, "#EXTM3U\n#EXTINF:1,Test\n/mnt/music/a.mp3\n");
+    put(GMU_CONF, "Gmu.Volume=11\n");
+    assert(save_state(&gmu));
+    assert(!unlink(GMU_CONF) && !unlink(GMU_LIST));
+    assert(restore_state(&gmu));
+    unchanged(GMU_CONF, "Gmu.Volume=11\n");
+    assert(!unlink(GMU_CONF) && !unlink(GMU_LIST));
+    assert(!truncate(gmu.path, 7));
+    assert(!restore_state(&gmu));
+    unchanged(book, address);
+    puts("PASS: isolated IPK settings, playlist, addresses, limits and recovery");
+}
+
 int main(int argc, char **argv)
 {
-    if (argc == 2) ipk_run(open(argv[1], O_RDONLY));
+    if (argc == 2) {
+        char link[IPK_LINK] = "";
+        ipk_unpack(open(argv[1], O_RDONLY), link);
+        ipk_run(link, false);
+    }
     assert(!prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0));
     check_config();
+    check_ipk_state();
     check_exit(NORMAL_APP, true, 1, "RETROARCH STOPPED: SIGNAL 9");
     check_exit(NORMAL_APP, false, 0, "");
     check_exit(MANUAL_GAME, false, 1, "RETROARCH DID NOT OPEN DISPLAY");

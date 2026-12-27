@@ -25,9 +25,18 @@ int SDL_PollEvent(unsigned char *e)
 {
     int (*poll)(void *) = symbol("SDL_PollEvent");
     static unsigned stage;
+#ifdef IPK_VM
+    static const int first[] = {308, 275, 308, 305}; // open, next page, toggle title, exit
+    static const int resume[] = {275, 305};
+    const int *keys = access("/run/flip-data/resume", F_OK) ? first : resume;
+    unsigned events = keys == first ? 8 : 4;
+#else
+    static const int keys[] = {305};
+    unsigned events = 2;
+#endif
     static time_t t;
     if (!t) t = time(NULL);
-    if (e && stage < 2 && time(NULL)-t >= 2+stage) {
+    if (e && stage < events && time(NULL)-t >= 2+stage) {
         struct surface { unsigned flags; void *fmt; int w,h; unsigned short pitch;
                          unsigned char *pixels; } *(*get)(void) = symbol("SDL_GetVideoSurface");
         struct surface *s = get();
@@ -36,6 +45,7 @@ int SDL_PollEvent(unsigned char *e)
             for (int i = step; i < s->pitch * s->h; i += step) {
                 if (memcmp(s->pixels+i, s->pixels, step)) {
                     FILE *f = fopen("/frame", "wb");
+                    if (!f) break;
                     fwrite(s->pixels, s->pitch, s->h, f);
                     fclose(f);
                     break;
@@ -43,9 +53,9 @@ int SDL_PollEvent(unsigned char *e)
             }
         }
         memset(e, 0, 20);
-        e[0] = 2+stage;
-        e[2] = 1-stage;
-        *(int *)(e+8) = 305;
+        e[0] = 2 + stage%2;
+        e[2] = 1 - stage%2;
+        *(int *)(e+8) = keys[stage/2];
         stage++;
         return 1;
     }
