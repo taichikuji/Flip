@@ -5,11 +5,24 @@
 #undef NDEBUG
 #include <assert.h>
 #include <fcntl.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
 #include <unistd.h>
+
+int __wrap_ioctl(int fd, unsigned long request, ...)
+{
+    (void)fd;
+    assert(request == EVIOCGKEY(KEY_LEFTCTRL / 8 + 1));
+    va_list args;
+    va_start(args, request);
+    unsigned char *keys = va_arg(args, unsigned char *);
+    va_end(args);
+    if (getenv("HOLD_B")) keys[KEY_LEFTCTRL / 8] |= 1u << (KEY_LEFTCTRL % 8);
+    return 0;
+}
 
 int keypad_open(void)
 {

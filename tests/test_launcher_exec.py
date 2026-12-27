@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as work:
              f'-DFLIP_CPU_CLOCK_RATE="{w}/cpu-clock"']
     files = [repo / f'src/{n}.c' for n in ('launcher', 'games', 'apps', 'app-profile', 'screen', 'theme', 'battery')]
     fixture = repo / 'tests/games_flow.c'
-    wraps = ('screen_open', 'screen_close', 'screen_files')
+    wraps = ('screen_open', 'screen_close', 'screen_files', 'ioctl')
     if a.arm:
         zig, qemu = map(lambda x: str(Path(x).resolve()), a.arm)
         cc = [zig, 'cc', '-target', 'arm-linux-musleabi', '-mcpu=arm926ej_s', '-static', '-Os']
@@ -132,6 +132,8 @@ esac
     boot = ['--boot']
     attempt(boot)  # disabled by default
     toggle.touch()
+    attempt(boot, HOLD_B='1')
+    assert toggle.exists() and journal.read_text() == name + '\n'
     attempt(boot, name)
     for result, reason in [('stall', 'PRESENT VIDEO'), ('no-display', 'OPEN DISPLAY')]:
         attempt(boot, name, result)
