@@ -108,6 +108,48 @@ CPU time on runs of unsupported extensions (2,464 to 1,017 ms median for
 the artwork case). Neither games alone nor alternating extensions showed a
 clear speedup. Physical SD latency remains unmeasured.
 
+## Display presets on ARM926
+
+The [display guide](RETROARCH.md#choosing-a-display-mode) lists the output
+sizes. Comparing `aa370c6` with `02c8861`, the static ARM launcher grew from
+147,052 to 147,076 bytes. The LZ4 SYSTEM grew by 220 bytes before padding.
+Both local test images used 85,200,896 bytes after padding and the same
+68 core binaries. A host comparison of Gearboy and PCSX ReARMed across
+six display choices, two BIOS choices and manual or automatic launch
+matched arguments, config bytes, save markers and preloads in all 48 cases.
+
+On QEMU 10.0.13 ARM926 with the pinned RetroArch 1.16, a test preload
+captured the RGB565 surface at entry to `SDL_Flip` using SDL dummy and ALSA
+null. Factory output matched byte for byte before and after the migration
+at presentations 120, 144 and 300 for GB, GBC, GBA, NES, SNES, Mega Drive,
+Master System, Game Gear and PC Engine. The original charts used 4×5
+text, single-pixel stripes and circles drawn for square pixels or TV. The
+original NES and SNES game used a moving ship and a TV-corrected planet.
+No retail data or external BIOS was used. Gambatte matched the reference
+at each override level, from Soft in the appended config through Native
+in the core override, Fill in the content directory override and Point in
+the game override.
+
+Separate ARM user-mode runs used 360 frames without capture, rotating the
+mode order five times. CPU time includes QEMU and startup. The table shows median
+ms (min–max) for the same chart on each core.
+
+| Core and input | Point | Soft | Fill | Mix |
+| --- | ---: | ---: | ---: | ---: |
+| Gambatte GB | 1244 (1130–1878) | 1319 (1173–2463) | 1556 (1185–2387) | — |
+| gpSP GBA | 1579 (1304–1772) | 1582 (1264–1969) | 1775 (1067–1957) | 1679 (1368–2520) |
+| FCEUmm NES | 2055 (1966–3754) | 2408 (2326–4295) | 2311 (2122–4207) | — |
+| Snes9x 2002 | 1892 (1544–2942) | 2246 (1611–3042) | 1813 (1475–2650) | — |
+
+Ranges overlap under variable host load. In a separate 32 MiB VM, one
+240-frame run per mode using the [VM benchmark](V90-VM.md) with the
+display preset appended gave gpSP peak RSS of 7,960 KiB with Point and
+8,692 KiB with Mix. A separate vertical 224×288 MAME 2000 capture lost 48
+rows in Native Pixels. With automatic states disabled as on Flip, PCSX
+ReARMed still paged out 1,697 pages with Point and 1,441 with Fill on a 320×240
+HLE test. These single runs cannot rank filters. Verify LCD readability,
+motion, audio continuity and battery life on the handheld.
+
 ## Core source inputs
 
 Against the v1.0.0 binary manifest, bundle preflight matched all 68 core

@@ -85,8 +85,9 @@ folder does not enable any core-specific BIOS option. RetroArch and the
 core decide what to load. Flip supplies no BIOS files.
 
 In **Games**, press **X** on a system or game and select **Display**:
-- **Core Aspect**: 3:2, about 320×213 for GBA. Point scaling costs less than
-  Mix but fractional scaling can make thin strokes uneven.
+- **Core Aspect** uses point sampling. The V90's SDL RS90 driver preserves
+  the ratio of the incoming pixel dimensions, even when the core reports
+  a different TV aspect. Fractional scaling can make thin strokes uneven.
 - **Native Pixels**: centers the original pixels at 1×. On the V90 driver
   this does not upscale small frames and can crop frames larger than the screen.
 - **Soft Aspect** (default for GB and GBC): blends selected neighboring pixels
@@ -98,12 +99,38 @@ In **Games**, press **X** on a system or game and select **Display**:
   blends pixels at 320×213 and adds bars without stretching. It is included
   with Flip; no filter download is needed. If motion stutters or audio
   breaks up, compare the same scene with Core Aspect to rule out the filter.
-- **Fill Screen** stretches to 4:3 on the V90. **RetroArch Default** keeps
-  your RetroArch settings.
+- **Fill Screen** maps the picture to 4:3. **RetroArch Default** skips
+  Flip's display preset and uses your RetroArch settings.
 
-When Flip adds a BIOS or display override, the frontend uses a disposable
-config copy. Existing native RetroArch overrides can still take precedence
-if they set the same keys.
+### Choosing a display mode
+
+The [ARM capture tests](TESTING.md#display-presets-on-arm926) used a fresh
+configuration. With that file, RetroArch Default matches Core Aspect.
+Sizes below describe the tested scenes. Games can change resolution.
+
+| System | Factory mode and output | When to change it for one game |
+| --- | --- | --- |
+| GB, GBC | Soft Aspect, 266×240 | Core Aspect gives harder edges. Native Pixels gives exact 160×144. |
+| GBA | GBA Mix, 320×213 | Compare Core Aspect at the same size if the game stutters. |
+| NES, SNES | RetroArch Default, 274×240 | Try Fill Screen for artwork drawn for a TV. Native Pixels at 256×224 avoids uneven text strokes. |
+| Mega Drive | RetroArch Default, 320×224 | Keep the centered image for 320-wide games. Soft gave identical pixels here. |
+| Master System | RetroArch Default, 320×240 | Native Pixels gives a smaller 256×192 picture. |
+| Game Gear | RetroArch Default, 266×240 | Soft Aspect reduces uneven stroke widths. Fill makes the picture too wide. |
+| PC Engine | RetroArch Default, 256×240 | Check each game's width before choosing Fill. |
+| Arcade, experimental PS1 | RetroArch Default, varies | Keep the whole picture. Native Pixels can crop vertical boards. |
+
+For 256×224 material, Fill at 320×240 matches SNES's reported 4:3 and
+comes within about 2% of NES's reported 1.306. It also widens art drawn
+for square pixels. Compare round objects and small letters before saving
+a game preference.
+
+The optional sixth field in [consoles.tsv](../scripts/consoles.tsv) selects
+a shared preset from [display](../rootfs/etc/flip-retroarch/display) even
+when systems share a core. An absent field means RetroArch Default.
+Flip appends the chosen settings to the temporary session after any factory
+core preset. Native user overrides still win in order of increasing priority
+from core to content directory to game. Adjusted sessions use a disposable
+copy of the global configuration.
 
 **Edit on the SD card:** `DATA/Config/Games.ini` is the same file the X menu
 writes. Use a system ID (e.g. `[gb]`) or a ROM path relative to
@@ -148,11 +175,9 @@ single-pass horizontal Soft Aspect for GB/GBC instead.
   Tab/Backspace and L2/R2 are Page Up/Page Down. The centre key opens
   RetroArch, not a shoulder key. A Mega Drive game that needs six buttons
   still needs a compatible pad type in its core options.
-- No new filter default for NES, SNES, Sega, PS1, PC Engine or arcade.
-  In particular, do not add a fixed-input-size filter where the game can
-  change resolution. Keep aspect, or select Native Pixels for a small,
-  correctly sized frame. Do not copy MHz or frameskip defaults from
-  another firmware without game and audio measurements.
+- Avoid fixed-input-size filters for games that change resolution. Check
+  gameplay and audio before copying clock or frameskip settings from
+  another firmware.
 - See [upstream core references](../licenses/Beta2.md).
 
 ## Why this build
