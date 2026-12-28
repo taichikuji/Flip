@@ -154,6 +154,7 @@ int main(int argc, char **argv)
     static const char keys[KEY_ROWS][KEY_COLS + 1] = {
         "1234567890-=", "qwertyuiop[]", "asdfghjkl;' ", "zxcvbnm,./  "};
     file.keys = keys;
+    file.input = "";
     file.mode = EDIT;
     screen_files(&file);
     expect_hints(101, (const char *const[][2]){
