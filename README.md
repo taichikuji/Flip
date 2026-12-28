@@ -13,6 +13,13 @@ not the “Source code” archive. [Flash a microSD](docs/GETTING-STARTED.md#fla
 and follow the [first-boot guide](docs/GETTING-STARTED.md#1-first-boot).
 Flashing erases the selected card.
 
+## Feedback & contributions
+
+Found a problem or have an idea? [Browse existing issues](https://github.com/taichikuji/Flip/issues),
+[report a bug](https://github.com/taichikuji/Flip/issues/new?template=bug_report.md),
+or [request a feature](https://github.com/taichikuji/Flip/issues/new?template=feature_request.md).
+Pull requests are welcome; see the [repository instructions](AGENTS.md).
+
 ## Screenshots
 
 Native 320×240 frames from Flip's on-device UI renderer, using sample data.
