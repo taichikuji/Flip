@@ -89,6 +89,25 @@ including selected suffix pixels, cache sizes 4,095–4,097 and real
 unprivileged shell launches with literal arguments. The VM used synthetic
 files and a memory framebuffer. Physical readability remains untested.
 
+### Repeated extensions during a catalog scan
+
+Compared `3fd3155` and `77d5609` with the ARM flags above on the same
+32 MiB ARM926 VM and VFAT volume. A temporary variant of
+`tests/test_games_catalog.c` timed the worker from taking the DATA lock
+through atomic cache replacement and unlock, excluding UI and reload.
+Each build ran once to warm up, then the order alternated by pair.
+
+| Synthetic files | Pairs | Before, median ms (range) | After, median ms (range) | Peak RSS including reload, both (KiB) |
+| --- | ---: | ---: | ---: | ---: |
+| 256 games each in gb, gbc, gba, nes and snes plus 1,280 JPGs in artwork | 7 | 2,625 (2,335–3,033) | 1,206 (967–1,273) | 920 |
+| 4,096 GB games in gb | 5 | 2,030 (1,717–2,214) | 2,029 (1,802–2,224) | 984 |
+| 1,024 files with alternating extensions at the root | 7 | 546 (498–1,042) | 530 (456–599) | 952 |
+
+Cache hashes matched in every pair. Reusing the last classification saved
+CPU time on runs of unsupported extensions (2,464 to 1,017 ms median for
+the artwork case). Neither games alone nor alternating extensions showed a
+clear speedup. Physical SD latency remains unmeasured.
+
 ## Core source inputs
 
 Against the v1.0.0 binary manifest, bundle preflight matched all 68 core
