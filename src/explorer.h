@@ -25,7 +25,8 @@ struct file_view {
     const char (*keys)[KEY_COLS + 1];
     unsigned x, y;
     bool dirty, discard, moving;
-    char document[NAME_SIZE], input[TEXT_LIMIT + 1];
+    char document[NAME_SIZE];
+    char *input;
     size_t cursor, length;
 };
 void screen_files(const struct file_view *view);

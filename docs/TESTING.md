@@ -19,6 +19,32 @@ results.
 Historical inventories cover [dev31](release-audit/dev31/README.md)
 and [dev30](release-audit/dev30-full/README.md).
 
+## Launcher stack and editor buffer
+
+Compared the buffer change with `e8a408f` and the `v1.0.0` tag. The
+16 KiB editor buffer now lives in Explorer. GCC `-Os -fstack-usage`
+reported 19,040 → 2,672 bytes for `games_home_show` and 19,280 → 2,912
+for `games_show`. The corresponding Zig 0.15.2 ARM926 prologues,
+including saved registers, use 18,688 → 2,312 and 37,568 → 4,816 bytes.
+Both older revisions had the larger frames. The Home,
+Games, Options, Explorer and editor previews matched byte for byte.
+
+With the same 4,096 cached paths and RGB565 fixture in
+`tests/bench_home.py`, median host RSS over seven runs was 1,608 KiB
+for both older revisions and 1,600 KiB after the change. All three drew
+one frame and used zero additional CPU ticks in 10.5 seconds of idle.
+The stripped ARM926 launcher, menu and Explorer shrank from 146,804 to
+146,708, 107,124 to 107,052 and 105,772 to 105,548 bytes respectively.
+QEMU 10.0.13 user mode (`-cpu arm926`) ran seven alternating samples
+of each build with 4,096 synthetic ROM paths on tmpfs and an in-memory
+RGB565 framebuffer. In order: v1.0.0, e8a408f, then the buffer change.
+Median wall times for catalog load and first Home frame were 20.23,
+28.13 and 21.72 ms. CPU time for 1,000 key events and draws was 303.86,
+331.26 and 292.46 ms. Scanner wall time was 34.68, 32.26 and 38.07 ms.
+The ranges overlap. The scanner uses the same code in the last two builds.
+Host and ARM926 launcher, catalog, Explorer and simulated game return
+checks passed. These runs do not measure V90 RAM or full-system boot.
+
 ## Opt-in IPK state
 
 On the persistence change based on `e744a7e`, Zig 0.15.2 with the image

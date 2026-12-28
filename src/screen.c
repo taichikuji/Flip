@@ -1110,11 +1110,10 @@ int screen_preview(const char *state, const char *path)
         v.x = 4;
         v.y = 2;
         strcpy(v.document, "notes.txt");
-        strcpy(v.input, "Music");
+        v.input = "Music";
         screen_files(&v);
     }
     else if (!strcmp(state, "explorer")) {
-        // Avoid embedding a full zero-padded editor buffer in every binary.
         struct file_view v = {0};
         v.folder = "DATA";
         v.count = 3;

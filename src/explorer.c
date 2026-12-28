@@ -34,6 +34,7 @@ static unsigned depth;
 static off_t next, window_end;
 static unsigned scanned, page_entries;
 static struct file_view view;
+static char input[TEXT_LIMIT + 1];
 
 static const char keys[2][KEY_ROWS][KEY_COLS + 1] = {
     {"1234567890-=", "qwertyuiop[]", "asdfghjkl;'\\", "zxcvbnm,./` "},
@@ -199,14 +200,16 @@ static void begin_name(enum file_mode mode)
     view.mode = mode;
     view.keys = keys[0];
     view.x = view.y = 0;
+    view.input = input;
     strcpy(view.input, mode == RENAME_FILE ? view.rows[view.selected].name : "");
     view.length = view.cursor = strlen(view.input);
 }
 
 static void edit(const char *name)
 {
-    int error = text_open(path[depth].fd, name, view.input, &view.length);
+    int error = text_open(path[depth].fd, name, input, &view.length);
     if (error) { view.notice = problem(error); return; }
+    view.input = input;
     strcpy(view.document, name);
     view.keys = keys[0];
     view.x = view.y = view.cursor = 0;
