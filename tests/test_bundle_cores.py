@@ -23,6 +23,8 @@ assert {'gpsp', 'mgba', 'gambatte', 'snes9x2002', 'picodrive', 'pcsx_rearmed'} <
 # Factory preferences are ordered in the catalog, not baked into core binaries.
 console_rows = {row[0]: row for row in (line.split('\t') for line in
                 (build.SCRIPTS / 'consoles.tsv').read_text().splitlines() if not line.startswith('#'))}
+assert {k: row[5] for k, row in console_rows.items() if len(row) > 5} == {
+    'gb': 'soft', 'gbc': 'soft', 'gba': 'mix'}
 expected_defaults = {
     'gb': 'gambatte', 'gbc': 'gambatte', 'gba': 'gpsp', 'nes': 'fceumm',
     'snes': 'snes9x2002', 'megadrive': 'picodrive', 'segacd': 'picodrive',

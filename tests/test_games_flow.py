@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as work:
     rom = games / name
     sp.run([sys.executable, tests / "gb_probe.py", rom], check=True)
     (tmp / "systems").write_text("gearboy\tGearboy\tgb|gbc\ngambatte\tGambatte\tgb|gbc\n")
-    (tmp / "consoles").write_text("gb\tGame Boy\tgambatte|gearboy\tgb\tauto\n")
+    (tmp / "consoles").write_text("gb\tGame Boy\tgambatte|gearboy\tgb\tauto\tsoft\n")
     (data / "Config").mkdir()
     factory_apps = tmp / "factory-apps"
     user_apps = data / "Config/Apps"
@@ -125,6 +125,7 @@ exec "{qemu}" -cpu arm926 -L "{root}" -E LD_LIBRARY_PATH={root}/usr/lib/flip-miy
     runner = (etc / "flip-game").read_text().replace("/run/flip-data", str(data))
     runner = runner.replace("/usr/lib/libretro/", work+"/").replace("/usr/share/libretro", work)
     runner = runner.replace("/bin/busybox ", "").replace("/etc/retroarch.cfg", work+"/defaults")
+    runner = runner.replace("/etc/flip-retroarch", str(etc / "flip-retroarch"))
     # Pass ARM preloads to the guest loader, not to the host shell.
     runner = runner.replace("export LD_PRELOAD=", "export GAME_PRELOAD=")
     script(tmp / "runner", runner.replace("/bin/retroarch", work+"/frontend"))

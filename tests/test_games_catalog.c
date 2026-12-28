@@ -86,10 +86,10 @@ int main(int argc, char **argv)
     assert(!mkdir(DATA, 0755) && !mkdir(DATA "/ROMs", 0755));
     assert(!mkdir(DATA "/ROMs/gba", 0755) && !mkdir(DATA "/BIOS", 0755));
     file(MOUNTED, "");
-    file("./consoles", "gb\tGame Boy\tgambatte|gearboy|mgba\tgb|dmg\tauto\n"
-         "gbc\tGame Boy Color\tgambatte|gearboy|mgba\tgbc|cgb\tauto\n"
-         "gba\tGBA\tgpsp|mgba\tgba|agb\tauto\n"
-         "nes\tNES / Famicom\tfceumm\tnes\tauto\n"
+    file("./consoles", "gb\tGame Boy\tgambatte|gearboy|mgba\tgb|dmg\tauto\tsoft\n"
+         "gbc\tGame Boy Color\tgambatte|gearboy|mgba\tgbc|cgb\tauto\tsoft\n"
+         "gba\tGBA\tgpsp|mgba\tgba|agb\tauto\tmix\n"
+         "nes\tNES / Famicom\tfceumm\tnes\tauto\tpixel\n"
          "ps1\tPlayStation\tpcsx_rearmed\t-\tauto\n"
          "megadrive\tMega Drive\tpicodrive\tmd\tauto\n");
     assert(!mkdir(CONFIG, 0755));
@@ -118,7 +118,12 @@ int main(int argc, char **argv)
     assert(!strcmp(effective(g, 1, "Example.gbc", NULL, false).core, "gambatte"));
     assert(effective(g, 0, "Sample.gb", NULL, false).aspect == DISPLAY_SOFT);
     assert(effective(g, 1, "Example.gbc", NULL, false).aspect == DISPLAY_SOFT);
-    assert(effective(g, 3, "Example.nes", NULL, false).aspect == DISPLAY_DEFAULT);
+    assert(effective(g, 3, "Example.nes", NULL, false).aspect == DISPLAY_PIXEL);
+    struct profile shared = {.core = "mgba", .aspect = -1};
+    assert(effective(g, 0, "Sample.gb", &shared, false).aspect == DISPLAY_SOFT);
+    assert(effective(g, 2, "Other.gba", &shared, false).aspect == DISPLAY_MIX);
+    shared.aspect = DISPLAY_DEFAULT;
+    assert(effective(g, 2, "Other.gba", &shared, false).aspect == DISPLAY_DEFAULT);
     assert(!display_available(0, DISPLAY_MIX) && display_available(0, DISPLAY_SOFT));
     unsigned home = 0;
     settle_scan(g, &home);

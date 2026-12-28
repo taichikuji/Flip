@@ -29,6 +29,7 @@ enum { SYSTEM_COUNT = 72 };
 static struct system {
     const char *id, *title, *cores, *unique;
     bool folder_only;
+    unsigned char display;
 } systems[SYSTEM_COUNT];
 static char console_data[8192];
 static int system_count;
@@ -426,6 +427,13 @@ static void load_cache(struct games *g)
     restore(g);
 }
 
+static int display_mode(const char *key, int fallback)
+{
+    for (int i = DISPLAY_DEFAULT; i <= DISPLAY_SOFT; ++i)
+        if (!strcmp(key, aspect_keys[i])) return i;
+    return fallback;
+}
+
 static void games_autostart(struct games *g);
 
 struct games *games_open(bool boot)
@@ -454,7 +462,9 @@ struct games *games_open(bool boot)
             char *mode = strtok_r(NULL, "\t", &fields);
             if (!id || !title || !cores || !unique || !mode ||
                 (strcmp(mode, "auto") && strcmp(mode, "folder"))) continue;
-            systems[system_count++] = (struct system){id, title, cores, unique, !strcmp(mode, "folder")};
+            char *display = strtok_r(NULL, "\t", &fields);
+            systems[system_count++] = (struct system){id, title, cores, unique, !strcmp(mode, "folder"),
+                display ? display_mode(display, DISPLAY_DEFAULT) : DISPLAY_DEFAULT};
         }
     }
     f = read_file(FLIP_LIBRETRO "/systems");
@@ -635,8 +645,7 @@ static struct profile get_profile(const char *key)
         if (!strcmp(p, "bios") && (!n || !strcmp(v, "@") || component(v, n))) strcpy(result.bios, v);
         if (!strcmp(p, "aspect")) {
             if (!*v || !strcmp(v, "inherit")) result.aspect = -1;
-            else for (int a = DISPLAY_DEFAULT; a <= DISPLAY_SOFT; ++a)
-                if (!strcmp(v, aspect_keys[a])) result.aspect = a;
+            else result.aspect = display_mode(v, result.aspect);
         }
     }
     result.read_error = ferror(f);
@@ -748,10 +757,8 @@ static struct profile effective(const struct games *g, int sys, const char *path
     if (game_ok && game.bios[0]) strcpy(result.bios, game.bios);
     else if (base_ok && !strcmp(id, base_core)) strcpy(result.bios, base.bios);
     if (!result.bios[0]) strcpy(result.bios, "@");
-    const char *system = systems[sys].id;
-    int display = !strcmp(system, "gba") ? DISPLAY_MIX :
-                  !strcmp(system, "gb") || !strcmp(system, "gbc") ? DISPLAY_SOFT : DISPLAY_DEFAULT;
-    result.aspect = game.aspect >= 0 ? game.aspect : base.aspect >= 0 ? base.aspect : display;
+    result.aspect = game.aspect >= 0 ? game.aspect :
+                    base.aspect >= 0 ? base.aspect : systems[sys].display;
     if (!display_available(sys, result.aspect)) result.aspect = DISPLAY_KEEP;
     return result;
 }

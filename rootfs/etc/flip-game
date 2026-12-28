@@ -17,7 +17,15 @@ pack=$3
 aspect=$4
 case "$id" in ""|*[!a-z0-9_]*) fail "Invalid core name." ;; esac
 case "$pack" in ""|.*|*/*|*'"'*|*'\'*|*'#'*) fail "Invalid BIOS pack." ;; esac
-case "$aspect" in 0|1|2|3|4|5) ;; *) fail "Invalid display setting." ;; esac
+case "$aspect" in
+    0) display= ;;
+    1) display=keep ;;
+    2) display=fill ;;
+    3) display=pixel ;;
+    4) display=mix ;;
+    5) display=soft ;;
+    *) fail "Invalid display setting." ;;
+esac
 formats=
 while read -r key rest; do
     if [ "$id" = "$key" ]; then
@@ -107,7 +115,7 @@ LC_ALL=C /bin/busybox grep -aEv "$line" "$cfg" >/dev/null || status=$?
 # Optional read-only factory presets; DATA can still use native RetroArch overrides.
 preset=/etc/flip-retroarch/cores/$id.cfg
 launch() {
-    if [ "$pack" = @ ] && [ "$aspect" = 0 ] && [ ! -r "$preset" ] && [ -z "${FLIP_AUTOSTART:-}" ]; then
+    if [ "$pack" = @ ] && [ -z "$display" ] && [ ! -r "$preset" ] && [ -z "${FLIP_AUTOSTART:-}" ]; then
         # RetroArch 1.16 truncates --config in place. Keep relative includes
         # working and reuse the copy on DATA when nothing changed last time.
         session=$HOME/.flip-session.cfg
@@ -138,22 +146,10 @@ launch() {
             # A different --config parent would otherwise redirect this default.
             printf 'core_options_path = "%s/retroarch-core-options.cfg"\n' "$HOME"
         fi
-        case "$aspect" in
-            1|2|3|4|5)
-                keep=true
-                integer=false
-                interpolation=0
-                filter=
-                case "$aspect" in
-                    2) keep=false ;;
-                    3) integer=true ;;
-                    4) filter=/etc/retroarch-filters/gba-mix.filt ;;
-                    5) interpolation=1 ;; # SDL RS90 horizontal semi-linear
-                esac
-                printf 'video_dingux_ipu_keep_aspect = "%s"\nvideo_scale_integer = "%s"\n' "$keep" "$integer"
-                printf 'video_filter = "%s"\nvideo_dingux_rs90_softfilter_type = "%s"\n' "$filter" "$interpolation"
-                ;;
-        esac
+        if [ -n "$display" ]; then
+            file=/etc/flip-retroarch/display/$display.cfg
+            [ -s "$file" ] && cat "$file" || fail "Cannot read the factory display preset."
+        fi
     } > "$work/game.cfg" || fail "Cannot write game settings."
     if [ -n "${FLIP_AUTOSTART:-}" ]; then
         export LD_PRELOAD=/usr/lib/flip-miyoo/boot-video.so

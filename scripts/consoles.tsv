@@ -1,7 +1,7 @@
-# system	title	core priority	unique extensions	detection
-gb	Game Boy	gambatte|gearboy|mgba	gb|dmg	auto
-gbc	Game Boy Color	gambatte|gearboy|mgba	gbc|cgb	auto
-gba	GBA	gpsp|mgba	gba|agb|gbz|u1	auto
+# system	title	core priority	unique extensions	detection	display (optional)
+gb	Game Boy	gambatte|gearboy|mgba	gb|dmg	auto	soft
+gbc	Game Boy Color	gambatte|gearboy|mgba	gbc|cgb	auto	soft
+gba	GBA	gpsp|mgba	gba|agb|gbz|u1	auto	mix
 nes	NES / Famicom	fceumm|quicknes	nes|fds|unf|unif	auto
 snes	SNES	snes9x2002|snes9x2005	sfc|smc|fig|bsx|swc	auto
 megadrive	Mega Drive	picodrive|genesisplusgx|genesisplusgxwide	md|smd|gen|mdx	auto
