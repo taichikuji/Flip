@@ -361,16 +361,32 @@ static void load_recent(struct games *g)
             break;
         }
     }
+    if (ferror(f)) g->nrecent = 0;
     fclose(f);
+}
+
+static const char *selected(const struct games *g);
+
+static void clear_catalog(struct games *g, const char *keep)
+{
+    for (unsigned i = 0; i < g->nroms; ++i) {
+        char *path = g->roms[i].path;
+        if (path == keep && !g->resume) g->resume = path;
+        else free(path);
+    }
+    g->nroms = g->nrecent = 0;
+    memset(g->start, 0, sizeof g->start);
 }
 
 static void load_cache(struct games *g)
 {
     FILE *f = read_file(CACHE);
-    if (!f) return;
-    for (unsigned i = 0; i < g->nroms; ++i) free(g->roms[i].path);
-    g->nroms = 0;
-    memset(g->start, 0, sizeof g->start);
+    if (!f) {
+        if (errno != ENOENT) g->notice = "CANNOT READ ROM CACHE";
+        return;
+    }
+    clear_catalog(g, selected(g));
+    const char *error = NULL;
     char line[PATH_CAP + 32];
     while (g->nroms < ROM_LIMIT && fgets(line, sizeof line, f)) {
         char *end = strchr(line, '\n'), *path = strchr(line, '\t');
@@ -393,11 +409,17 @@ static void load_cache(struct games *g)
         bool same = prev && prev->sys == s && !strcmp(ext(prev->path + prev->name), ext(name));
         if (!same && !cores_for(g, s, path, NULL)) continue;
         char *copy = strdup(path);
-        if (!copy) break;
+        if (!copy) { error = "NOT ENOUGH MEMORY"; break; }
         g->roms[g->nroms++] = (struct rom){copy, s, name - path};
         ++g->start[s + 1];
     }
+    if (ferror(f)) error = "CANNOT READ ROM CACHE";
     fclose(f);
+    if (error) {
+        clear_catalog(g, NULL);
+        g->notice = error;
+        return;
+    }
     qsort(g->roms, g->nroms, sizeof *g->roms, compare_rom);
     for (int s = 0; s < system_count; ++s) g->start[s + 1] += g->start[s];
     load_recent(g);
@@ -458,7 +480,7 @@ void games_close(struct games *g)
     if (!g) return;
     // The short-lived worker owns its lock and can finish without this UI.
     if (g->scanner) waitpid(g->scanner, NULL, WNOHANG);
-    for (unsigned i = 0; i < g->nroms; ++i) free(g->roms[i].path);
+    clear_catalog(g, NULL);
     free(g->roms);
     free(g->resume);
     free(g);
@@ -497,13 +519,9 @@ static const char *selected(const struct games *g)
 void games_release_cache(struct games *g)
 {
     if (!g) return;
-    const char *path = selected(g);
-    if (path && !g->resume) g->resume = strdup(path);
-    for (unsigned i = 0; i < g->nroms; ++i) free(g->roms[i].path);
+    clear_catalog(g, selected(g));
     free(g->roms);
     g->roms = NULL;
-    g->nroms = g->nrecent = 0;
-    memset(g->start, 0, sizeof g->start);
 }
 
 // Keep Home on the same console or trailing action when a scan changes
@@ -541,18 +559,16 @@ bool games_update(struct games *g, unsigned *home)
         if (!result || (result < 0 && errno == EINTR)) return false;
         g->scanner = 0;
         if (result > 0 && WIFEXITED(status) && !WEXITSTATUS(status)) {
-            const char *path = selected(g);
-            if (path && !g->resume) g->resume = strdup(path);
             // Apps can release the index while a worker finishes. Keep only
             // its on-disk result until Games is displayed again.
+            g->notice = NULL;
             if (g->roms && home) reload_home(g, home);
             else if (g->roms) load_cache(g);
-            if (g->roms && g->resume) {
+            if (g->roms && g->resume && !g->notice) {
                 free(g->resume);
                 g->resume = NULL;
                 g->index = 0;
             }
-            g->notice = NULL;
         } else g->notice = "RESCAN FAILED";
         redraw = true;
     }

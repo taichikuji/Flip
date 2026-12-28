@@ -4,7 +4,12 @@
 #define FLIP_EXEC_GAME capture
 #define FLIP_CPU_CLOCK_RATE "./cpu-clock"
 static int capture(const char *, char *const []);
+#define _POSIX_C_SOURCE 200809L
+#include <string.h>
+static int fail_copy;
+#define strdup(s) (fail_copy && !--fail_copy ? NULL : strdup(s))
 #include "../src/games.c"
+#undef strdup
 #undef NDEBUG
 #include <assert.h>
 #include <time.h>
@@ -242,6 +247,15 @@ int main(int argc, char **argv)
         assert(strcmp(g->roms[i].path, "ps1/Audio.BIN"));
     }
     games_resume(g, "gba/pokemon emerald.gba", "0");
+    // Fail while rebuilding the in-memory list, then retry from the same ROM.
+    press(g, KEY_SPACE);
+    assert(games_update(g, NULL) && games_scan_pending(g));
+    fail_copy = 2;
+    settled(g);
+    assert(!g->nroms && !g->nrecent && g->notice && !selected(g));
+    press(g, KEY_SPACE);
+    settled(g);
+    assert(g->nroms == 12 && !strcmp(selected(g), "gba/pokemon emerald.gba"));
     struct stat cached, reopened;
     assert(!stat(CACHE, &cached));
     games_release_cache(g);
