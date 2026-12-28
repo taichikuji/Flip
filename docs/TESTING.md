@@ -335,6 +335,40 @@ full hardware coverage is claimed.
 
 ## Physical V90 observations
 
+### GBA CPU frequency comparison
+
+On 2026-12-28 the maintainer tested Pokémon Emerald on the original V90
+with gpSP. After boot, Terminal reported `408000000` Hz from
+`/sys/kernel/flip_cpu_clock/rate` with the system clock selected. The
+test compared the supported per-core CPU settings by listening to music
+during gameplay, including a demanding cave with a fog effect, entering
+battles and saving in-game. The same handheld and game were used; the
+exact installed image hash and the live rate during each game were not
+recorded.
+
+| CPU setting (MHz) | Gameplay and audio | In-game save |
+| --- | --- | --- |
+| System (408 measured) | Frequent audible interruptions, including while stationary | Not separately recorded |
+| 528 | Noticeably better, but still interrupted in the cave | Slow |
+| 600 | Near full speed by ear; very short gaps roughly every five seconds in the cave | Still slowed |
+| 648 | Little change in gameplay versus 600 | Faster, still slowed |
+| 672 | Some new gaps on entering battle; not consistently better | Nearly smooth |
+| 696 | Practically smooth in the tested scenes | Slight slowdown |
+| 720 | No slowdown or audio gaps noticed in the tested scenes | No slowdown noticed |
+
+These are subjective observations from short runs, not measured FPS,
+audio-gap durations, battery runtime or a sustained stability test.
+Encounter transitions differ, and the save slowdown can also involve
+storage I/O. Results cannot be generalized to all GBA games or handhelds.
+
+For this turn-based game, 600 MHz is a reasonable starting point when
+occasional gaps are acceptable; 696–720 MHz is worth trying when smooth
+play is more important. Higher clocks can increase power use and heat
+and reduce stability. No battery-runtime improvement or hardware lifespan
+was measured. For action or racing games, test the most demanding scene
+and pick the lowest clock that feels responsive. The default remains
+System; see [how to choose a per-core clock](RETROARCH.md#cpu-frequency-by-core-original-v90-family).
+
 ### Physical smoke checks already confirmed
 
 Maintainer observations on development builds, 2026-12-18. These are smoke checks, not a sign-off for the exact release candidate.

@@ -278,11 +278,12 @@ point; don't share savestates across cores or BIOS modes. Test both a
 representative game and a demanding scene (e.g. a Super FX title for SNES).
 Report what runs acceptably; a synthetic pattern in QEMU is not a speed ranking.
 
-- Record the governor and actual frequency exposed under
-  `/sys/devices/system/cpu/cpu0/cpufreq/` when available. If absent, record
-  the image/boot clock configuration and say the live clock is unverified.
-  Keep the same stock profile for each run; don't compare guessed MHz or
-  change the PLL.
+- Record the actual clock with `cat /sys/kernel/flip_cpu_clock/rate` (Hz)
+  on Flip, and the governor under `/sys/devices/system/cpu/cpu0/cpufreq/`
+  when available. If no live reading is available, record the image/boot
+  clock configuration and say the live clock is unverified. Keep the
+  same CPU profile for core comparisons; vary it only for clock tests
+  using Flip's supported per-core options.
 - Keep ALSA, nearest resampling, no filters or smoothing, and disable
   rewind, run-ahead and thumbnails for the comparison. Record the core's
   reported pixel format and framebuffer bpp; 16-bpp output alone does not
@@ -340,6 +341,21 @@ done
    with hash verification, then check shutdown after success and BIOS failure.
 
 ## CPU frequency by core (original V90 family)
+
+Flip leaves the boot clock unchanged by default. On the tested original
+V90 it was 408 MHz, read in Terminal with
+`cat /sys/kernel/flip_cpu_clock/rate` (the value is in Hz).
+
+**GBA (gpSP):** Keep the default display mode and start with System. If
+audio or gameplay stutters, try 600 MHz first; for more demanding scenes,
+try 696 or 720 MHz if needed. In a physical test of Pokémon Emerald,
+600 MHz substantially improved audio with occasional short gaps; 696 MHz
+was nearly smooth and at 720 MHz no slowdown or gaps were observed.
+See the [full frequency comparison and limitations](TESTING.md#gba-cpu-frequency-comparison).
+Higher clocks trade potential battery life and stability for performance;
+choose the lowest acceptable setting for your game. System remains the
+default, and no display or audio quality changes are required to try a
+different clock.
 
 **Experimental PS1 on dev.27 (original V90):** Resident Evil 3: Nemesis ran
 without an official BIOS using PCSX ReARMed's HLE fallback. At the system clock

@@ -38,6 +38,7 @@ Native 320×240 frames from Flip's on-device UI renderer, using sample data.
 | --- | --- |
 | Find your way, copy files or use Explorer and Terminal | [Getting started](docs/GETTING-STARTED.md) |
 | Play games or configure cores, BIOS and saves | [Games](docs/RETROARCH.md) |
+| Tune game performance and battery life | [CPU frequency recommendations](docs/RETROARCH.md#cpu-frequency-by-core-original-v90-family) · [Physical GBA test](docs/TESTING.md#gba-cpu-frequency-comparison) |
 | Play MP3s, change volume or remap buttons | [Music and audio](docs/MUSIC.md) |
 | Customize the launcher or add homebrew | [Launcher and apps](docs/LAUNCHER.md) |
 | Use USB, understand the SD layout or troubleshoot boot | [USB](docs/USB.md) · [Storage](docs/STORAGE.md) · [Diagnostics](docs/DIAGNOSTICS.md) |
