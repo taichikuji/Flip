@@ -256,27 +256,34 @@ static bool walk(const struct games *g, int fd, char path[PATH_CAP], size_t off,
     }
     rewinddir(dir);
     bool ok = true;
+    const char *last_suffix = NULL;
+    int sys = -1;
     while (*count < ROM_LIMIT) {
         errno = 0;
         struct dirent *e = readdir(dir);
         if (!e) { ok = !errno; break; }
         size_t n = strlen(e->d_name);
         if (!component(e->d_name, n) || off + n + 2 >= PATH_CAP) continue;
-        memcpy(path + off, e->d_name, n + 1);
         struct stat st;
         if (fstatat(fd, e->d_name, &st, AT_SYMLINK_NOFOLLOW)) continue;
         if (S_ISDIR(st.st_mode) && depth < DEPTH) {
             int sub = openat(fd, e->d_name, DIR_FLAGS);
             if (sub < 0) { ok = false; break; }
+            last_suffix = NULL;
+            memcpy(path + off, e->d_name, n);
             path[off + n] = '/';
             if (!walk(g, sub, path, off + n + 1, depth + 1, count, out)) {
                 ok = false;
                 break;
             }
         } else if (S_ISREG(st.st_mode) && st.st_size > 0 && !has_track(&tracks, e->d_name)) {
-            int s = identify(g, path);
-            if (s >= 0) {
-                if (fprintf(out, "%s\t%s\n", systems[s].id, path) < 0) { ok = false; break; }
+            // Within one directory only the suffix affects identification.
+            bool same = last_suffix && !strcmp(last_suffix, ext(e->d_name));
+            memcpy(path + off, e->d_name, n + 1);
+            last_suffix = ext(path + off);
+            if (!same) sys = identify(g, path);
+            if (sys >= 0) {
+                if (fprintf(out, "%s\t%s\n", systems[sys].id, path) < 0) { ok = false; break; }
                 ++*count;
             }
         }
