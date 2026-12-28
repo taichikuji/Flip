@@ -13,18 +13,27 @@ if [ -e "$clock" ] && ! printf '0\n' > "$clock"; then
     echo "Cannot restore CPU clock during shutdown" >&2
 fi
 
+# Bound the waiting shell, even when its child is stuck in kernel I/O.
+# Expiry is a failure, never permission to detach DATA or blank the LCD.
+cleanup() {
+    /bin/timeout -s KILL 30 /bin/sh -c '"$@"; exit $?' sh "$@" && return 0
+    echo "Shutdown: $1 failed or timed out ($?)" >&2
+    return 1
+}
+
 stage usb
 # Do not remount the boot volume just to save the USB log during shutdown.
 usb_ok=0
-FLIP_SHUTDOWN=1 /etc/flip-usb off && usb_ok=1
+export FLIP_SHUTDOWN=1
+cleanup /etc/flip-usb off && usb_ok=1
 stage data
 data_ok=0
 # A failed gadget stop can leave a responder writing DATA. Do not detach it
 # or signal safe removal until that writer has been stopped.
-[ "$usb_ok" = 1 ] && /etc/flip-data stop && data_ok=1
+[ "$usb_ok" = 1 ] && cleanup /etc/flip-data stop && data_ok=1
 stage sync
 sync_ok=0
-/bin/sync && sync_ok=1
+cleanup /bin/sync && sync_ok=1
 
 [ -f /run/flip-poweroff-requested ] || exit 0
 if [ "$data_ok" = 1 ] && [ "$sync_ok" = 1 ]; then
