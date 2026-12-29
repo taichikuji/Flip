@@ -196,14 +196,25 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    if (argc == 2 && !strcmp(argv[1], "--init-audio")) {
+    if (argc == 2 && !strcmp(argv[1], "--init-settings")) {
         // PID 1 calls this once, after DATA has been mounted if available.
-        if (!sound_apply(sound_saved())) {
-            int log = open("/dev/kmsg", O_WRONLY | O_CLOEXEC);
-            if (log >= 0) {
-                dprintf(log, "<5>flip: software volume not initialized\n");
-                close(log);
-            }
+        int max = screen_light(true);
+        int level = setting_number("brightness", NULL, 0);
+        bool light_ok = true;
+        if (max > 0) {
+            if (level < 1 || level > max)
+                level = screen_light(false) == 0 ? (max > 1 ? max / 2 : 1) : 0;
+            if (level) light_ok = screen_set_light(level);
+        }
+        int volume = sound_saved();
+        bool applied = sound_apply(volume);
+        FILE *log = fopen(FLIP_RUN "/flip-boot.log", "a");
+        if (log) {
+            if (!light_ok) fputs("SETTINGS: backlight write failed\n", log);
+            fprintf(log, "SETTINGS: DATA %s, volume %d, mixer %s\n",
+                    access(MOUNTED, F_OK) ? "absent" : "mounted", volume,
+                    applied ? "verified" : "write/readback failed");
+            fclose(log);
         }
         return 0;
     }
@@ -264,7 +275,7 @@ int main(int argc, char **argv)
     unsigned selected = quick_power ? SETTING_SHUTDOWN : SETTING_THEME;
     bool usb = false, choosing_theme = false, display = false, sound = false;
     int guide_page = -1, volume = -1;
-    int level = 0, max = 0;
+    int level = 0, max = 0, saved_light = 0;
     unsigned usb_choice = 0;
     const char *usb_status = "Serial requires a trusted host.";
     bool confirm = quick_power, proceed = false, dropped = false, return_home = false;
@@ -366,6 +377,10 @@ int main(int argc, char **argv)
         if (display) {
             if (event.code == KEY_LEFTCTRL) {
                 held_brightness = 0;
+                if (!preview && level > 0 && level != saved_light && !save_number("brightness", level)) {
+                    screen_status("Not saved", "Check DATA and turn off MTP");
+                    sleep(1);
+                }
                 display = false;
                 draw(selected, confirm, proceed, autostart);
             } else if (max > 0 && (event.code == KEY_LEFT || event.code == KEY_RIGHT)) {
@@ -489,7 +504,7 @@ int main(int argc, char **argv)
             if (!confirm && selected == SETTING_DISPLAY) {
                 display = true;
                 max = preview ? BRIGHTNESS_STEPS : screen_light(true);
-                level = preview ? 12 : screen_light(false);
+                saved_light = level = preview ? 12 : screen_light(false);
                 if (level <= 0 || level > max)
                     max = -1;
                 screen_display(max > 0 ? level * 100 / max : -1);

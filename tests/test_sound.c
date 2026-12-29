@@ -10,6 +10,11 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+int menu_main(int argc, char **argv);
+static int light;
+int __wrap_screen_light(bool maximum) { return maximum ? 10 : light; }
+bool __wrap_screen_set_light(int level) { light = level; return true; }
+
 static int logical_level = 10, hardware_gain = 10;
 static bool mixer_present = true, readback_ok = true;
 
@@ -63,6 +68,12 @@ int main(int argc, char **argv)
     assert(symlinkat("/does-not-exist", dir, ".flip-volume-percent") == 0);
     assert(sound_saved() == SOUND_DEFAULT);
     assert(sound_save(65) && sound_saved() == 65);
+    char *boot[] = {"flip-menu", "--init-settings", NULL};
+    assert(save_number("brightness", 7));
+    assert(!menu_main(2, boot) && light == 7 && sound_level() == 65);
+    light = 0;
+    assert(save_number("brightness", 0));
+    assert(!menu_main(2, boot) && light == 5 && sound_level() == 65);
     readback_ok = false;
     assert(!sound_apply(65));
     mixer_present = false;

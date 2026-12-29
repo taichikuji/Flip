@@ -1,6 +1,6 @@
 ::sysinit:/etc/flip-init
 ::sysinit:/etc/flip-swap
 ::sysinit:/etc/flip-data
-::sysinit:/bin/flip-menu --init-audio
+::sysinit:/bin/flip-menu --init-settings
 ::shutdown:/etc/flip-shutdown
 tty1::respawn:/etc/flip-home
