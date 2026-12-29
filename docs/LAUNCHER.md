@@ -22,6 +22,7 @@ tools if the launcher is missing or fails.
 - On Home and in the built-in tools, the **center button** turns only the
   backlight off or restores its previous level. Presses made while the screen
   is off aren't passed to the menu. Settings → Brightness adjusts in 5% steps. Hold Left or Right to repeat.
+  Press **B** to save the final level once. Blanking the screen leaves it unchanged.
   The shortcut does not take over while a third-party app owns input.
 - The battery has **five bars**, not a percentage. Flip uses
   [MiyooCFW's voltage bands](https://github.com/MiyooCFW/gmenu2x/blob/master/src/platform/miyoo.h)
@@ -34,13 +35,41 @@ tools if the launcher is missing or fails.
   No low-battery automatic shutdown is enabled.
 
 
+## Saved settings
+
+After mounting DATA, Flip restores brightness and software volume before
+Home or Boot to Game. The launcher reads up to 2 KiB of plain text from
+`DATA/.flip-launch-config`. Each setting has its own default.
+
+```ini
+brightness=10
+volume=50
+theme=mono
+autostart=0
+```
+
+Brightness uses backlight steps 1–20 on the original V90. An invalid or
+missing value leaves the boot brightness alone unless the light is off,
+in which case Flip restores half brightness. Volume accepts 0–100 in steps
+of five. Unknown keys survive edits. Flip refuses to overwrite a file
+larger than 2 KiB or containing NUL bytes.
+
+On upgrade, Flip reads `.flip-volume-percent`, `.flip-theme` and the
+`.flip-autostart` marker until the first Settings save. It imports the
+other values under the USB lock and removes the old files only after
+syncing the replacement. Any existing launch config takes precedence,
+even if empty. To reset, empty it. Back up the old files before upgrading
+if you plan to downgrade. Older firmware needs those files restored or
+the settings selected again. Music keeps its own button map because its
+unprivileged player edits and validates the whole map separately.
+
 ## Theme
 
 Open **Settings → Theme**. **Up/Down** previews a palette immediately,
 **Left/Right** jumps a page, **A** applies it and **B** cancels. Mono is
 the default. Choose **Flip Original** for the green palette.
 
-Flip saves the palette ID in `DATA/.flip-theme`.
+Flip saves the palette ID as `theme` in [Saved settings](#saved-settings).
 Home, games lists, Apps, Music, Explorer and system menus use the same palette.
 The welcome screen uses Mono before DATA is available. Missing or unknown IDs
 also select Mono. Terminal and external apps draw their own screens.

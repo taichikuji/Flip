@@ -48,6 +48,11 @@ remain available.
 
 **Hold B while powering on** until Home appears to skip the game once.
 To disable it permanently, switch **Settings → Auto-start** off.
+For manual setup, save once in Settings to import old preferences, then edit
+`autostart=1` (on) or `autostart=0` (off) in
+[`DATA/.flip-launch-config`](LAUNCHER.md#saved-settings). The old
+`.flip-autostart` marker only works before migration.
+
 If the last ROM is missing, Flip leaves the option on and never substitutes
 a different game. Restore the file or play and exit another game to change
 the target.

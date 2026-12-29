@@ -49,7 +49,7 @@ data partition stays noexec. The player runs only when opened.
 Flip applies a software volume of **50/100** at boot unless a valid value was
 saved on DATA. Use **Settings → Sound**, then **Left/Right** to adjust in 5% steps.
 Each successful change takes effect immediately and is saved as
-`DATA/.flip-volume-percent`. The physical wheel still controls the
+`volume` in [Saved settings](LAUNCHER.md#saved-settings). The physical wheel still controls the
 output; start with the wheel low when trying a higher software level.
 
 The codec initializes below the 50% software default. Flip explicitly sets

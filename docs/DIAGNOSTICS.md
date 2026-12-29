@@ -1,5 +1,18 @@
 # Flip boot diagnostics
 
+## Settings and power
+
+Check `SETTINGS:` in `/run/flip-boot.log` for DATA availability, the requested
+software volume and mixer readback. A verified level confirms the driver's
+logical setting. Check the physical wheel separately. If Settings reports a
+save failure, turn off USB file transfer and check [the settings file](LAUNCHER.md#saved-settings).
+
+Shutdown allows 30 seconds each for USB teardown, DATA unmount and final
+sync. A USB failure skips unmount. An error or timeout leaves the display
+on with **SD cleanup not confirmed**. This gives no assurance that power
+can be cut. A kernel I/O request can outlive the timeout or stall the
+kernel's own shutdown. The hook reports the failed command and status on stderr.
+
 ## Boot to Game
 
 After an unexpected return to Home, read `cat /run/flip-boot.log` in Terminal
