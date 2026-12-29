@@ -9,7 +9,10 @@ contains the package recipes and frontend patches. See Flip build.sh and scripts
 * [Gambatte](https://github.com/libretro/gambatte-libretro/tree/40d0d7ac4e11b5c2d1feac2ce96e4d824c248985), from MiyooCFW Beta 2. See the [upstream GPLv2 text](Gambatte-COPYING.txt), the pinned archive in [beta2-sources.tsv](beta2-sources.tsv), and the build recipe staged by [games-sources.sh](../scripts/games-sources.sh).
 
 These programs are supplied without warranty. See RetroArch-GPL-3.0.txt and Gambatte-COPYING.txt for the respective GPL texts, and alsa-lib-LGPL-2.1.txt for the LGPL text.
-Before redistributing the image, provide equivalent free access alongside it to complete corresponding source for the shipped binaries including the exact patched trees, build configuration, scripts and required dependencies. Preserve copyright, licenses and warranty notices, identify changes and dates, allow rebuilding and relinking the LGPL components and supply installation information where required. Verify source availability and matching builds before publication. Links alone are not a source bundle. Also satisfy Flip's existing SDL, ALSA, kernel and other upstream obligations. No rights to games or firmware are granted.
+Before redistributing the image, provide equivalent free access alongside it to complete corresponding source for the shipped binaries including the exact patched trees, build configuration, scripts and required dependencies. Preserve copyright, licenses and warranty notices, identify changes and dates, allow rebuilding and relinking the LGPL components and supply installation information where required. Keep the reviewed corresponding source available for unchanged binaries;
+verify new or changed binaries against their matching inputs. Reusing the exact
+pinned v1.0.0 cores and their notices does not call for repeating their review
+or independently rebuilding them. Links alone are not a source bundle. Also satisfy Flip's existing SDL, ALSA, kernel and other upstream obligations. No rights to games or firmware are granted.
 
 ## Components and source delivery
 

@@ -46,7 +46,9 @@ a sampled pixel hash. A static image is inconclusive, and even changes can
 be firmware output. Audio counts in the [run log](../tests/cores/results.txt)
 are stereo samples submitted, including possible silence. No device FPS,
 audio dropouts or RAM measurements are inferred. VICE alone ran natively on
-x86-64. These earlier probes ran outside SYSTEM.
+x86-64. These earlier probes ran outside SYSTEM. The decisions in this table describe
+their historical stage and do not override the current
+[68-core bundle selection](../scripts/bundle-cores.txt) or the checklist.
 
 |Platform|Core and reported version|Fixture and result|BIOS, distribution and decision|
 |---|---|---|---|

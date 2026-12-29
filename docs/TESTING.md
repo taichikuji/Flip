@@ -210,8 +210,9 @@ The empty config fixed in `5bf0d00` and the VM's absent mixer are separate.
   ARM user mode verified a 5,243,007-byte MTP round trip and responder restart.
 - All 68 cores loaded and reported libretro API 1 in ARM user mode. Verified
   68 selected archive digests and evidence files with
-  `scripts/check-games-licenses.py --fetch` and retrieved all 18 selected gitlink revisions. Three lack an
-  identified evidence file. See [source availability](UPSTREAM.md#availability-for-the-68-core-image)
+  `scripts/check-games-licenses.py --fetch` and retrieved all 18 selected gitlink revisions. At that test revision three
+  evidence files had not been identified; see the later core-source staging
+  results above and [source availability](UPSTREAM.md#availability-for-the-68-core-image)
   and the [physical checks](../checklist.md#games). Loading alone cannot
   establish game compatibility or redistribution rights.
 
@@ -231,7 +232,7 @@ waits and mismatched geometry failed immediately. Neither failure formatted
 or mounted DATA. The stripped ARM launcher grew by 136 bytes and the helper
 by 180 bytes with the same build flags. These injected failures do not
 establish the cause of the original V90 hang. [Hardware checks](../checklist.md#games)
-remain required before release.
+remain the physical acceptance checks for the next stable release.
 
 ## v1.0.0 compatibility after cleanup
 
@@ -517,7 +518,7 @@ matched the ARM926 user-mode baseline. After the runs, the original game
 runner and core hashes were verified with no temporary mounts remaining.
 No `unsafe/` ROM was run.
 
-### Open regressions and next measurements
+### Regressions and measurements identified in the dev22/dev23 tests
 
 - USB serial went silent after RetroArch exited, even with no key press:
   launch the ARM or Memory test with the 120-frame limit, watch Flip return
@@ -569,10 +570,10 @@ This inventory describes a private test image built before v1.0.0.
 - Raw size: 143,654,912 bytes. XZ size: 8,870,564 bytes.
 - The image binary manifest has 62 entries. SYSTEM has 58 entries and BOOT
   has four entries including the pre-BOOT gap.
-- This image predates the launcher history cleanup on current main
+- This image predates the launcher history cleanup on the then-current main
   (`d8509dd`). It is useful for inventory and earlier QEMU evidence, but
-  it is not the v1 release image. Do not flash or approve it as the final
-  candidate.
+  it is not the v1.0.0 release image. It is retained for historical evidence,
+  not as an image to flash or a current release candidate.
 - Its XZ checksum is recorded in `dist/Flip-v90-candidate.img.xz.sha256`.
   The complete per-file inventory and hashes are
   `dist/Flip-v90-candidate.img.binaries`.

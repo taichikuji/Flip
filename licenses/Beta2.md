@@ -6,6 +6,11 @@ including corresponding source and relinking obligations where applicable.
 These references identify the inputs and do not alter upstream rights.
 No general rights to games, trademarks, BIOS or keys are granted.
 
+This inventory describes the historical 70-core upstream comparison, not
+the current public bundle. The [v1.0.0 manifest](../docs/release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries)
+and [68-core selection](../scripts/bundle-cores.txt) are the reference
+for Flip-only updates.
+
 ## Evidence
 
 [Source pins](beta2-sources.tsv) give the core, SHA-256 of the downloaded

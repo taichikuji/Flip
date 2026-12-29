@@ -1,6 +1,7 @@
 # Flip v0.0.1-dev.31 test candidates
 
-These build records document the two dev31 profiles for the original Powkiddy V90.
+These historical build records document the two retired dev31 profiles for
+the original Powkiddy V90. Neither is the current public bundle.
 
 Build revision [916ff6b](https://github.com/taichikuji/Flip/commit/916ff6b61836138ea9cc6cc4c0754427d6e5fb0f)
 includes 12 commits since dev30. Settings uses six 28-pixel rows, lists
@@ -15,7 +16,7 @@ checkpoints stay in RAM. The welcome marker and failure reports still use BOOT.
 Use [SHA256SUMS](SHA256SUMS) to identify the tested XZ files. Both expand to
 137 MiB before setup. See [BUILD.md](../../BUILD.md) for the candidate and
 bundle recipes. The two builds shared the freshly built kernel and verified
-tools. The full recipe reads three pinned cores and notices from dev28.
+tools. At the time, the full recipe read three pinned cores and notices from dev28.
 Dev30 served only as a control. All 70 cores and their metadata matched
 dev30. The compact profile keeps Gambatte, Gearboy and source-built gpSP.
 Its 62 manifest entries also match the full profile.

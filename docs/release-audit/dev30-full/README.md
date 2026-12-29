@@ -1,8 +1,9 @@
 # dev30 70-core build inventory
 
-This directory contains exact-image inventories, source records and checksums for the image attached to the existing `v0.0.1-dev.30` prerelease.
+This directory contains exact-image inventories, source records and checksums for the image attached to the former `v0.0.1-dev.30` prerelease, which has been retired.
+This is historical evidence, not the current public 68-core bundle.
 
-The live release asset is `Flip-v90-dev30.img.xz`, SHA-256 `90ae8d370e5fba5d376cfae8c0501d15d98c3383f79352976aef24a661b315ee`; it contains 70 cores. The image and prerelease were not changed.
+The original release asset was `Flip-v90-dev30.img.xz`, SHA-256 `90ae8d370e5fba5d376cfae8c0501d15d98c3383f79352976aef24a661b315ee`; it contains 70 cores. The image and prerelease were not changed.
 
 ## Recorded source-input archives
 

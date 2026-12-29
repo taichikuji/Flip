@@ -44,6 +44,8 @@ hardware experiments are not blockers to publishing a test image.
   restoration and migration in host and QEMU tests.
 - [ ] In dev1, repeat immediate shutdown after gpSP, verify brightness and
   volume after a cold boot, and check shutdown after real MTP transfers.
+- [ ] On the original V90, check USB Serial after returning from games and
+  reconnecting the cable; see the [historical reproduction](docs/TESTING.md#regressions-and-measurements-identified-in-the-dev22dev23-tests).
 - [x] Compare GBA CPU frequency settings on the original V90 and document
   the results without changing the factory frequency.
 

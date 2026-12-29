@@ -2,7 +2,7 @@
 
 This creates an SD image for the **original Powkiddy V90**. It does not flash a drive and it does not require the console.
 
-## One-command build
+## Local one-command build
 
 Run this on an x86-64 Linux host (tested on Debian 13). The host needs Bash, Python 3.11+, curl, dpkg-deb, standard coreutils, tar, xz, bzip2 and Make. On a fresh Debian machine, install the bootstrap prerequisites if missing:
 
@@ -18,6 +18,9 @@ git clone https://github.com/taichikuji/Flip.git
 cd Flip
 ./build.sh
 ```
+
+This default command produces the small two-core local test profile, not
+the 68-core public bundle.
 
 The script downloads and checks SHA-256 for each input, extracts the image tools into an isolated temporary directory, builds and checks the filesystem, then leaves `dist/Flip-v90-dev.img` relative to the current directory and prints its checksum. It does not run sudo, install packages globally, mount a disk, or overwrite an existing image. Allow at least 5 GB of free space in the working temporary directory.
 
@@ -58,8 +61,28 @@ with that build's `.binaries` file. It is an opt-in diagnostic,
 not part of building or publishing. The [EightyOne source build](eightyone-external-firmware.md) can also
 be run independently without building an image.
 
-## Compact V90 bundle
+## Flip-only update using the verified v1.0.0 bundle
 
+For launcher, settings, app, or other Flip-only changes, keep the exact 68
+core binaries, metadata and notices from the checksum-verified v1.0.0
+image. Recompile only affected Flip programs and replace the corresponding
+root filesystem files. Preserve BOOT and kernel when they have not changed.
+The packaged image must retain the 68-core inventory; compare the generated
+binary manifest with the stable reference, for example:
+
+```sh
+diff <(grep "  SYSTEM/usr/lib/libretro/" docs/release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries) \
+     <(grep "  SYSTEM/usr/lib/libretro/" dist/Flip-v90-dev.img.binaries)
+```
+
+An empty diff is required for a Flip-only update. Test the final image
+geometry and checksum; use the [physical checklist](../checklist.md) for
+hardware observations. Development prereleases enable those tests.
+
+## Independent compact V90 bundle build
+
+Use this optional full source-build route when independently rebuilding the
+bundle or explicitly changing cores. It is not required for Flip-only updates.
 From the checkout root, with the prerequisites above, run one command.
 
 ```sh
@@ -114,8 +137,10 @@ engines still require the original game data. XRick's author describes the
 license as being in the spirit of GPL; the pinned REminiscence engine revision
 postdates the explicit GPL grant in version 0.2.1. No broader grant is assumed.
 
-## Build and stage matching source inputs for a release candidate
+## Build and stage matching source inputs for an independent rebuild
 
+Use this route when staging an independent bundle build or changed upstream
+components, rather than recreating the unchanged v1.0.0 core review.
 Run this from a clean committed checkout on the same supported Linux build
 host, with enough extra space for the upstream source archives and Buildroot
 legal-info downloads:
@@ -130,7 +155,7 @@ primary notices), builds the bundle with those notices installed, retains
 the actual build workspace, and stages the runtime sources, kernel config,
 bootloader source, exact Flip revision and the matching binary manifest.
 The staged directories are private build inputs, not public release assets.
-For the precise current limitations see [Upstream sources](UPSTREAM.md#full-bundle-source-inputs).
+For the source references see [Upstream sources](UPSTREAM.md#full-bundle-source-inputs).
 No tag, release or image is uploaded by these commands.
 
 To exercise the compressed result, install `mtools` and follow the

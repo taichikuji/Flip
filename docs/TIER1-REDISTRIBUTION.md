@@ -2,7 +2,9 @@
 
 Reference: MiyooCFW 2.0.0 Beta 2 MUSL and Flip Tier 1 at `44fb93f`.
 The recorded local Tier 1 image is distinct from the dev25 release.
-The observations below describe the exact historical binaries.
+This is a historical record, not the current release checklist or core inventory.
+The observations below describe the exact historical binaries; use the
+[v1.0.0 manifest](release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries) for current builds.
 
 ## Embedded data found in the laboratory image
 
@@ -31,8 +33,10 @@ to the hardware dump or supersede separate grants on linked code.
 
 ## Historical dev25 substitutions
 
-The [archived source sidecars and checksums](https://github.com/taichikuji/Flip/releases/tag/v0.0.1-dev.25)
-document these noncommercial builds. Each component retains its own license.
+The source sidecars and checksums originally attached to dev25 documented
+these noncommercial builds. That prerelease was retired. The historical
+[provenance commit](https://github.com/taichikuji/Flip/commit/36cf9f0291bbc952257ac260bd2fb666627d8c77)
+records the substitutions; each component retains its own license.
 
 - SNES uses rebuilt **Snes9x 2002 Plain** with no embedded DSP‑1B or original
   SPC700 IPL. Its [replacement IPL](https://github.com/monteslu/romdev/tree/3b6ef085)

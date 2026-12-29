@@ -4,13 +4,15 @@ Read-only baseline: fetched `origin/main` at
 `1cc5899764ec95279ee02c817a7ccd4fd4958f3a`, equal to the requested reference.
 The report was presented before tracked files changed. Work ran entirely in
 Codex Cloud, Debian 13; no personal VM or physical handheld was accessed.
-File/line references below refer to that baseline. This is not a 1.0 sign-off.
+File/line references below refer to that historical baseline. The report is
+retained for evidence and is not an active release gate. Use the current
+[checklist](../checklist.md) and [test results](TESTING.md).
 
 ## Priorities established before editing
 
 | Priority | Evidence and reproduction | Minimum change and check |
 | --- | --- | --- |
-| Release blocker | `rootfs/etc/flip-shutdown:18` ignores USB-stop failure. Inject failure with otherwise successful unmount/sync: the backlight still goes off. A responder may still own DATA. | Do not unmount DATA or announce safe removal unless USB stopped. Inject each failure independently, including reboot. |
+| Blocker at the audited baseline | `rootfs/etc/flip-shutdown:18` ignores USB-stop failure. Inject failure with otherwise successful unmount/sync: the backlight still goes off. A responder may still own DATA. | Do not unmount DATA or announce safe removal unless USB stopped. Inject each failure independently, including reboot. |
 | Source provenance | At the reviewed revision, the Games source inputs did not cover all SYSTEM components. | See [upstream notices](../licenses/RetroArch.md). |
 | GBA | The standard profile at this baseline contained Gambatte and Gearboy; gpSP had a separate build recipe. | See the [earlier V90 test notes](TESTING.md). |
 | Reproduced input fault | `src/music/button-menu.c:29` accepts A/Down between `SYN_DROPPED` and `SYN_REPORT`; a lost frame changes the draft and attempts a save. | Discard the lost interval. Host/ARM event regression. Ignored events also need no repaint. |
@@ -98,7 +100,7 @@ setup required repair outside the checkout; no uninterrupted full build is
 claimed. All 286 final SYSTEM inodes are root-owned with checked modes.
 Final image SHA-256:
 `ad10f1ea05870af53f4385969ab9e1bd8a0fd3a3954db0473c0a28ca3d17c158`.
-Standard remains GB/GBC only.
+The standard profile at this historical baseline was GB/GBC only.
 
 | On-disk quantity | Baseline | Final |
 | --- | ---: | ---: |
@@ -149,7 +151,9 @@ safe first-boot setup, then cold-booted to Home and halted through the UI.
 The lab's missing V90 module/backlight/audio devices are expected; they do
 not test physical panel, speaker, power switch or U-Boot.
 
-## GBA candidate and remaining acceptance
+<a id="gba-candidate-and-remaining-acceptance"></a>
+
+## Historical GBA candidate and acceptance
 
 The existing source build recipe produced byte-identical RetroArch and
 both gpSP variants in two clean directories. Pins, flags, linked dependency

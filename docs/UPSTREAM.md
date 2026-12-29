@@ -137,9 +137,10 @@ cores and describes upstream binaries before Flip's rebuilds.
 | [14 rebuilt cores](../scripts/source-built-cores.txt) | Supply the exact modified sources and preparation scripts, including external firmware changes. |
 | gpSP, PicoDrive and Snes9x 2002 | Reviewed v1.0.0 variants; see the 4 MiB gpSP recipe and historical dev25 build notes. |
 
-Check each grant before redistribution. For example, Cannonball, Genesis Plus
-GX, PicoDrive, Snes9x and classic MAME have use or distribution restrictions.
-Preserve GPL source and LGPL relinking rights where applicable.
+Retain the upstream grants established for the reviewed bundle, including the
+use or distribution restrictions of Cannonball, Genesis Plus GX, PicoDrive,
+Snes9x and classic MAME. Check grants for new or changed components and
+preserve GPL source and LGPL relinking rights where applicable.
 
 The [selected gitlinks](../licenses/beta2-gitlinks.tsv) now include Cyclone
 `425e3a40` (GPLv2 or MAME, see `License.txt`) and both libpicofe READMEs
@@ -151,8 +152,8 @@ These choices do not remove the parent cores' restrictions.
 The [historical build notes](TIER1-REDISTRIBUTION.md) identify Cyclone
 with CZ80 instead of DrZ80 and Snes9x 2002 Plain without DSP-1B, with
 a replacement MIT SPC700 IPL. Keep the CZ80, IPL and Shay Green notices
-in the image's `usr/share/licenses/dev25` directory. The maintainer confirms the core redistribution review was closed
-before v1.0.0. For Flip-only development images keep the exact 68 binaries
+in the image's `usr/share/licenses/dev25` directory. The maintainer confirms the core redistribution review was
+closed before v1.0.0. For Flip-only development images keep the exact 68 binaries
 from the checksum-verified v1.0.0 image, alongside their notices. Compare the
 entire core inventory against the [v1.0.0 binary manifest](release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries).
 Do not replace a core with a different hash unless a core change is explicitly intended.

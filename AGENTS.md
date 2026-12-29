@@ -18,9 +18,20 @@
   users should not have to download runtime files. User-supplied ROMs and
   BIOS files are the normal exceptions. Never ship private test fixtures,
   personal ROM dumps or personal BIOS files. Preserve upstream notices.
+- **Canonical core bundle:** the 68 cores in `v1.0.0` are the maintainer-reviewed
+  baseline. XRick and REminiscence are intentionally excluded from public images.
+  For Flip-only changes, extract the 68 cores, metadata and notices from the
+  checksum-verified v1.0.0 image and compare every core hash against the
+  [stable binary manifest](docs/release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries).
+  Do not rebuild, replace or reopen the completed review of unchanged cores.
+  A different hash is a core change: discard it unless explicitly requested.
+  If concrete new evidence changes an earlier decision, ask the maintainer
+  before changing the bundle. Keep upstream source access and notices intact.
 - Publish requested development images as GitHub prereleases and stable
   versions as normal GitHub releases. Do not substitute a direct attachment
-  or a smaller build for the requested image.
+  or a smaller build for the requested image. A temporary hardware-test
+  prerelease does not require the physical tests it is intended to enable.
+  Do not turn optional experiments or historical results into release gates.
 - Keep one source of truth per topic. Start from the documentation map in
   [README.md](README.md). Put open work in [checklist.md](checklist.md),
   commands in the relevant guide, and measured results in [TESTING.md](docs/TESTING.md)
