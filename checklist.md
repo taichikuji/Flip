@@ -23,8 +23,8 @@ for published builds.
   - [ ] Confirm saves, states, custom settings and clock restoration on exit.
     Verify MTP transfer, rescan, clean shutdown and a subsequent cold boot.
 - [x] Verify the 68 core hashes, stage selected submodule notices and reproduce 4 MiB gpSP.
-- [ ] Recover PicoDrive and Snes9x 2002 [variant recipes](docs/UPSTREAM.md#availability-for-the-68-core-image)
-  and verify a matching source package before distributing another image.
+- [x] Rebuild PicoDrive and Snes9x 2002 for new bundles using [checksum-pinned recipes](docs/UPSTREAM.md#availability-for-the-68-core-image); historical v1.0.0 variants are not claimed to be reproduced.
+- [ ] Verify and retain the matching source package for the next image before distributing it.
 - [ ] Compare PS1 performance and saving with real content. It remains experimental.
 - [ ] Evaluate standalone emulators individually if they offer a clear benefit.
 - [x] Make long selected ROM and Explorer filenames easier to read without

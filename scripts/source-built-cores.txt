@@ -7,8 +7,10 @@ freeintv
 jumpnbump
 mame2000
 numero
+picodrive
 prboom
 race
+snes9x2002
 theodore
 tyrquake
 vecx

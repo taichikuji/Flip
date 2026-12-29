@@ -598,3 +598,25 @@ refusal, launcher flows, Games core loading, synthetic ROM-tail checks,
 MTP protocol, Terminal PTY and two original IPK smoke tests. Those results
 apply only where the corresponding bytes are unchanged. They do not test
 the exact current-main release image.
+
+### New PicoDrive and Snes9x 2002 source variants
+
+Two independent clean ARMv5 GCC 13.3.0 builds matched the new binaries:
+
+| Core | SHA-256 | Bytes |
+| --- | --- | ---: |
+| PicoDrive (Cyclone + CZ80) | `98ffd8a65a298183689fba49c2c7e995873a121d5ae2638d848bd59f04e85533` | 1,889,812 |
+| Snes9x 2002 Plain | `9009bda0e3889a14cf4fac3c132404a4c9ffd5bcad16598b613834cd406284e1` | 746,660 |
+
+These hashes differ from the historical v1.0.0 variants. In QEMU ARM926
+user mode with the v1.0.0 target libc, all 68 cores loaded and both new
+cores ran 120 synthetic frames with audio callbacks. The SNES plain-cart
+fixture ran; the DSP cartridge fixture was rejected. Real hardware and
+sustained performance remain unverified. No claim is made about exact
+correspondence of the old variants. The full host suite passed (110 PASS,
+plus PCM playback); the packaged root filesystem has the same 68-core
+inventory and passes the image metadata/manifest checks. The real ARM
+RetroArch ran four sessions, preserving SRAM and a saved state. The image
+was assembled from the checksum-verified v1.0.0 immutable BOOT and
+unchanged ELF files, recompiling all changed Flip programs and the two
+source variants; this is not a full independent kernel/bundle rebuild.

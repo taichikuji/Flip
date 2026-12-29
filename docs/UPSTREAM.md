@@ -118,9 +118,9 @@ source inputs and recipe, including any concrete missing variant recipe.
 
 The downloaded inputs can include files not needed by the actual V90 build;
 keep them local and package only the corresponding sources and relevant
-notices. In particular, the v1.0.0 PicoDrive and Snes9x 2002 variants still
-need their exact original build inputs or source rebuilds before their
-corresponding sources can be claimed complete. The selected core count and
+notices. The exact original build inputs for the historical v1.0.0 PicoDrive
+and Snes9x 2002 binaries remain unavailable. New bundles instead rebuild both
+from their checksum-pinned inputs and preserve the matching preparation scripts. The selected core count and
 staged source files are not by themselves a legal clearance or proof of
 matching a prebuilt ELF. Preserve the final source archive with the image
 and its hashes, rather than replacing or removing it on subsequent releases.
@@ -138,8 +138,8 @@ cores and describes upstream binaries before Flip's rebuilds.
 | Selected inputs | Evidence and remaining work |
 | --- | --- |
 | 51 imported Beta 2 cores | Retain the matching Buildroot configurations, patches, dependency trees and notices. |
-| [14 rebuilt cores](../scripts/source-built-cores.txt) | Supply the exact modified sources and preparation scripts, including external firmware changes. |
-| gpSP, PicoDrive and Snes9x 2002 | gpSP has a 4 MiB recipe. Resolve the two outstanding variant recipes above before claiming complete correspondence. |
+| [16 rebuilt cores](../scripts/source-built-cores.txt) | Supply the exact modified sources and preparation scripts, including external firmware changes. |
+| gpSP | The v1.0.0 4 MiB variant has a reproduced matching recipe. |
 
 Check each grant before redistribution. For example, Cannonball, Genesis Plus
 GX, PicoDrive, Snes9x and classic MAME have use or distribution restrictions.
@@ -155,9 +155,9 @@ These choices do not remove the parent cores' restrictions.
 The [historical build notes](TIER1-REDISTRIBUTION.md) identify Cyclone
 with CZ80 instead of DrZ80 and Snes9x 2002 Plain without DSP-1B, with
 a replacement MIT SPC700 IPL. Keep the CZ80, IPL and Shay Green notices
-in the image's `usr/share/licenses/dev25` directory. The checked repository
-history and public v1.0.0 assets lack the exact variant patches and build
-commands. Recover those inputs and compare both outputs against
-`REFERENCE_CORES` in [build.py](../scripts/build.py) before claiming a
-match. The stock recipes and the notices alone cannot reproduce those
-changes. See [verification results](TESTING.md#core-source-inputs).
+in the image's `usr/share/licenses/dev25` directory. The checked repository history and public v1.0.0 assets lack the historical
+exact variant patches and build commands. Do not claim that the new builds
+match those old hashes. [PicoDrive](../scripts/build-picodrive.sh) uses the
+pinned Cyclone host generator and CZ80; [Snes9x 2002](../scripts/build-snes9x2002.sh)
+rejects non-plain cartridges, replaces the IPL with its pinned MIT implementation
+and removes the DSP ROM table. Both use the pinned ARMv5 musl GCC SDK.

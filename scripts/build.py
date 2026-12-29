@@ -123,7 +123,7 @@ def extract_reference_cores(archive, work, root):
     licenses = notices.parent / "dev25"
     reference = work / "reference"
     run("unsquashfs", "-no-progress", "-d", reference, system,
-        *(f"usr/lib/libretro/{key}_libretro.so" for key in REFERENCE_CORES),
+        "usr/lib/libretro/gpsp_libretro.so",
         licenses, *(notices / name for name in names))
     system.unlink()
     shutil.copytree(reference / licenses, root / licenses)
@@ -199,9 +199,10 @@ def install_games(main, root, work, parity, overrides=None, candidate=False, reb
         if overrides and key in REFERENCE_CORES:
             digest, label = REFERENCE_CORES[key]
             title = label or title
-            core.unlink()
-            core = overrides / core.name
-            check_hash(core, digest)
+            if key not in rebuilt:
+                core.unlink()
+                core = overrides / core.name
+                check_hash(core, digest)
         core.rename(target / core.name)
         record = source / "core_info" / (info + "_libretro.info")
         check_hash(record, info_digest)
@@ -359,6 +360,18 @@ def build(release, busybox, out, menu, storage, launcher, music_source, alsa_hea
             rebuilt[key] = target
             evidence = Path(pins[key][3])
             shutil.copyfile(target / evidence, notices / f"{key}-{evidence.name}")
+            if key == "picodrive":
+                paths = ["cpu/cz80/readme.txt", "zlib/README",
+                         "cpu/cyclone/License-GPLv2.txt", "platform/libpicofe/arm/neon_scale_license.txt"]
+                paths += [f"{path}/{notice}" for name, path, _, _, notice in
+                          (row.split("\t") for row in (KIT / "licenses/beta2-gitlinks.tsv").read_text().splitlines())
+                          if name == key]
+                for path in paths:
+                    dest = notices / key / path
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(target / path, dest)
+            if key == "snes9x2002":
+                shutil.copyfile(target / "romdev-IPL-MIT.txt", notices / "romdev-IPL-MIT.txt")
             if key == "bluemsx":
                 header = (target / "Src/VideoChips/V9938.c").read_text().split("*/", 1)[0] + "*/\n"
                 (notices / "bluemsx-V9938.txt").write_text(header)

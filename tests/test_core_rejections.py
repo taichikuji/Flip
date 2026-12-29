@@ -29,6 +29,18 @@ with tempfile.TemporaryDirectory() as work:
         assert result.returncode == status and marker in output, (core, result.returncode, output)
         print(f'PASS: {core}: {Path(arg).name} -> {marker}')
 
+    sys.path.insert(0, str(probe.parent))
+    from fixtures import put
+    plain = put(32768, (0, '78 a9 0f 8d 00 21 9c 21 21 e8 8e 22 21 8e 22 21 80 f4'),
+                (0x7fc0, b'FLIP'.ljust(21) + bytes.fromhex('20 00 05 00 01 00 00 ff ff 00 00')),
+                (0x7ffc, '00 80'))
+    (work / 'plain.sfc').write_bytes(plain)
+    chip = bytearray(plain)
+    chip[0x7fd6] = 3  # DSP cartridge, deliberately unsupported
+    (work / 'dsp.sfc').write_bytes(chip)
+    test('snes9x2002', work / 'plain.sfc', 0, 'RESULT frames=120')
+    test('snes9x2002', work / 'dsp.sfc', 3, 'REJECT')
+
     fixtures = {
         'test.chf': b'\x55\x2b\x90\xfe' + bytes(2044),
         'test.int': bytes(16384),
