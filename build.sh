@@ -98,12 +98,12 @@ if ((bundle)); then
         fi
     done < "$kit/scripts/source-built-extras.tsv"
     # Rebuild legacy C++ and assembly cores with the pinned ARMv5 musl GCC SDK.
-    if grep -Eq '^(81|bluemsx|numero|mame2000|picodrive|prboom|snes9x2002|tyrquake)$' "$kit/scripts/source-built-cores.txt"; then
+    if grep -Eq '^(81|bluemsx|numero|mame2000|prboom|tyrquake)$' "$kit/scripts/source-built-cores.txt"; then
         sdk=armv5-eabi--musl--stable-2024.05-1.tar.xz
         fetch "https://toolchains.bootlin.com/downloads/releases/toolchains/armv5-eabi/tarballs/$sdk" \
             9825d9a4515a92d2251aab3228ddbb6258440b0f952b95fcaa94653a4b29c71a "$work/tools/$sdk"
     fi
-    # Only the pinned gpSP core and existing notices come from the reference.
+    # Only three pinned cores and their notices come from the reference.
     fetch 'https://github.com/taichikuji/Flip/releases/download/v1.0.0/Flip-v90-v1.0.0.img.xz' \
         206f74e9362ab7d7087c2aa8c79b48bb2ca94f36e2e4ed6538d2a2e3a04620d1 "$work/tools/cores.img.xz"
 fi

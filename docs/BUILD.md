@@ -79,8 +79,8 @@ files under `dist/`. Use an empty destination or pass a new `.img` filename.
 The bundle fixes the compact 128 MiB SYSTEM layout and the normal panel
 configuration. It builds the kernel, Flip programs, BOOT and SYSTEM from
 the checkout and pinned inputs. The explicit [bundle selection](../scripts/bundle-cores.txt)
-contains 68 cores: 51 unchanged Beta 2 cores, the v1.0.0 gpSP variant and
-sixteen rebuilt from their pinned sources. 2048 uses the existing MIT-licensed
+contains 68 cores: 51 unchanged Beta 2 cores, three v1.0.0 variants and
+fourteen rebuilt from their pinned sources. 2048 uses the existing MIT-licensed
 TIC-80 font. EightyOne, Cap32, RACE, Theodore and vecx keep their emulators
 and original firmware-dependent behavior, but require user-provided firmware
 instead of including it in the core. See [external firmware](external-core-firmware.md).
@@ -91,10 +91,9 @@ Only XRick and REminiscence are not in the distributable bundle.
 The two-core and three-core profiles are independent. The 70-core parity mode is for local comparison only.
 
 The builder downloads the [v1.0.0 archive](https://github.com/taichikuji/Flip/releases/tag/v1.0.0),
-checks its SHA-256 and extracts only gpSP and the accompanying notices. PicoDrive (Cyclone + CZ80)
-and Snes9x 2002 Plain are built from the pinned sources, like the other fourteen
-rebuilt cores. The new binaries are not claimed to match the historical v1.0.0
-variants byte for byte. Each imported core is checked before packaging.
+checks its SHA-256 and extracts only gpSP, PicoDrive, Snes9x 2002 and the
+accompanying notices. Those binaries differ from stock. Each imported core
+is checked before packaging; the fourteen rebuilt cores are built locally from the pinned sources.
 This is the same 68-core selection validated on the original V90 before release. See [Testing](TESTING.md) for the scope of the physical checks.
 
 ## Personal 70-core image

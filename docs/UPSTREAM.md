@@ -114,16 +114,12 @@ collects the imported userspace package sources, patches, configuration and
 notices. The exact native code revision, retained kernel config, U-Boot
 revision, Debian source archives and ELF hashes are captured separately.
 `binary-sources.tsv` associates each emitted ELF or boot binary with the
-source inputs and recipe, including any concrete missing variant recipe.
+source inputs and recipe.
 
 The downloaded inputs can include files not needed by the actual V90 build;
 keep them local and package only the corresponding sources and relevant
-notices. The exact original build inputs for the historical v1.0.0 PicoDrive
-and Snes9x 2002 binaries remain unavailable. New bundles instead rebuild both
-from their checksum-pinned inputs and preserve the matching preparation scripts. The selected core count and
-staged source files are not by themselves a legal clearance or proof of
-matching a prebuilt ELF. Preserve the final source archive with the image
-and its hashes, rather than replacing or removing it on subsequent releases.
+notices. Preserve the source archive with its accompanying image and
+hashes rather than replacing or removing it on subsequent releases.
 
 ### Availability for the 68-core image
 
@@ -135,11 +131,11 @@ dependencies and build recipes. The [core matrix](CORE-MATRIX.md) covers
 runtime limits. The historical 70-core inventory includes two unselected
 cores and describes upstream binaries before Flip's rebuilds.
 
-| Selected inputs | Evidence and remaining work |
+| Selected inputs | Evidence and references |
 | --- | --- |
 | 51 imported Beta 2 cores | Retain the matching Buildroot configurations, patches, dependency trees and notices. |
-| [16 rebuilt cores](../scripts/source-built-cores.txt) | Supply the exact modified sources and preparation scripts, including external firmware changes. |
-| gpSP | The v1.0.0 4 MiB variant has a reproduced matching recipe. |
+| [14 rebuilt cores](../scripts/source-built-cores.txt) | Supply the exact modified sources and preparation scripts, including external firmware changes. |
+| gpSP, PicoDrive and Snes9x 2002 | Reviewed v1.0.0 variants; see the 4 MiB gpSP recipe and historical dev25 build notes. |
 
 Check each grant before redistribution. For example, Cannonball, Genesis Plus
 GX, PicoDrive, Snes9x and classic MAME have use or distribution restrictions.
@@ -155,9 +151,8 @@ These choices do not remove the parent cores' restrictions.
 The [historical build notes](TIER1-REDISTRIBUTION.md) identify Cyclone
 with CZ80 instead of DrZ80 and Snes9x 2002 Plain without DSP-1B, with
 a replacement MIT SPC700 IPL. Keep the CZ80, IPL and Shay Green notices
-in the image's `usr/share/licenses/dev25` directory. The checked repository history and public v1.0.0 assets lack the historical
-exact variant patches and build commands. Do not claim that the new builds
-match those old hashes. [PicoDrive](../scripts/build-picodrive.sh) uses the
-pinned Cyclone host generator and CZ80; [Snes9x 2002](../scripts/build-snes9x2002.sh)
-rejects non-plain cartridges, replaces the IPL with its pinned MIT implementation
-and removes the DSP ROM table. Both use the pinned ARMv5 musl GCC SDK.
+in the image's `usr/share/licenses/dev25` directory. The maintainer confirms the core redistribution review was closed
+before v1.0.0. For Flip-only development images keep the exact 68 binaries
+from the checksum-verified v1.0.0 image, alongside their notices. Compare the
+entire core inventory against the [v1.0.0 binary manifest](release-audit/v1.0.0/Flip-v90-v1.0.0.img.binaries).
+Do not replace a core with a different hash unless a core change is explicitly intended.

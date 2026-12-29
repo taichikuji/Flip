@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as work:
     work = Path(work)
     index.main(manifest, work / 'index')
     lines = manifest.read_text().splitlines(True)
-    for key in ('gpsp', 'gearboy'):
+    for key in ('picodrive', 'snes9x2002', 'gearboy'):
         line = next(row for row in lines if row.endswith(f'/{key}_libretro.so\n'))
         bad = work / 'bad'
         bad.write_text(manifest.read_text().replace(line, '0' * 64 + line[64:]))

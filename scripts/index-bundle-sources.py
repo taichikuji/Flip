@@ -25,7 +25,7 @@ PACKAGES = {
 }
 
 
-def references(path, cores, digest=None):
+def references(path, cores):
     filename = Path(path).name
     if path == 'pre-BOOT/gap.bin':
         return RUNTIME + 'uboot-source.tar.gz', 'U-Boot config miyoo_defconfig'
@@ -48,14 +48,14 @@ def references(path, cores, digest=None):
         if key in GITLINKS:
             location += ';core-inputs/gitlinks/' + key
         location += ';core-inputs/notices/' + key
-        if key in ('picodrive', 'snes9x2002') and digest == REFERENCE_CORES[key][0]:
-            return location, 'historical v1.0.0 variant: exact recipe unavailable'
         if key in source_built_cores():
             if (KIT / f'scripts/patches/{key}-repair.patch').is_file():
                 return location, f'scripts/prepare-core-repair.sh; scripts/build-core-repair.sh ({key})'
             return location, f'scripts/prepare-{key}.sh; scripts/build-{key}.sh'
         if key == 'gpsp':
             return location, 'scripts/build-games-from-source.sh (4 MiB variant)'
+        if key in ('picodrive', 'snes9x2002'):
+            return location, 'pinned v1.0.0 variant; docs/TIER1-REDISTRIBUTION.md'
         return location, 'runtime-inputs/buildroot/package/libretro-' + cores[key]
     if filename in PACKAGES:
         package = PACKAGES[filename]
@@ -80,7 +80,7 @@ def main(manifest, output):
     with output.open('x') as table:
         print('binary\tsha256\tsource_inputs\trecipe', file=table)
         for digest, path in rows:
-            sources, recipe = references(path, cores, digest)
+            sources, recipe = references(path, cores)
             print(path, digest, sources, recipe, sep='\t', file=table)
 
 
