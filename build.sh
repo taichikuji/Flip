@@ -153,7 +153,7 @@ case ${FLIP_PARITY:-0} in
 esac
 export ZIG_GLOBAL_CACHE_DIR="$work/zig-cache" ZIG_LOCAL_CACHE_DIR="$work/zig-local"
 "$work/tools/zig-x86_64-linux-0.15.2/zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s \
-    -Os -static -s -Wall -Wextra -Werror "$kit/src/menu.c" "$kit/src/sound.c" "$kit/src/keypad.c" "$kit/src/battery.c" "$kit/src/theme.c" "$kit/src/screen.c" -o "$work/flip-menu"
+    -Os -static -s -Wall -Wextra -Werror "$kit/src/menu.c" "$kit/src/settings.c" "$kit/src/sound.c" "$kit/src/keypad.c" "$kit/src/battery.c" "$kit/src/theme.c" "$kit/src/screen.c" -o "$work/flip-menu"
 
 "$work/tools/zig-x86_64-linux-0.15.2/zig" cc -target arm-linux-musleabi -mcpu=arm926ej_s \
     -Os -static -s -Wall -Wextra -Werror -DFLIP_SYSTEM_MIB="$FLIP_SYSTEM_MIB" "$kit/src/storage.c" -o "$work/flip-storage"

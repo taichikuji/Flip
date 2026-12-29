@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "game-files.h"
+#include "settings.h"
 #include "explorer.h"
 #include "keypad.h"
 #include "screen.h"

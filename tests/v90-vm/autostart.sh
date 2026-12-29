@@ -10,7 +10,7 @@ if [ "$mode" = damaged ]; then
 else
     : > "$d/RetroArch/retroarch.cfg"
 fi
-: > "$d/.flip-autostart"
+echo autostart=1 > "$d/.flip-launch-config"
 echo Probe.gb > "$d/.flip-recent-v1"
 printf '[Probe.gb]\ncore=gearboy\n' > "$d/Config/Games.ini"
 if [ "$mode" != no-audio ]; then
@@ -20,7 +20,7 @@ fi
 mkdir -p "$d/RetroArch/saves/Probe.gb" "$d/RetroArch/states/Probe.gb"
 echo save > "$d/RetroArch/saves/Probe.gb/keep"
 echo state > "$d/RetroArch/states/Probe.gb/keep"
-sha256sum "$d/ROMs/Probe.gb" "$d/Config/Games.ini" "$d/.flip-autostart" "$d/.flip-recent-v1" "$d"/RetroArch/*/Probe.gb/keep > /run/check
+sha256sum "$d/ROMs/Probe.gb" "$d/Config/Games.ini" "$d/.flip-launch-config" "$d/.flip-recent-v1" "$d"/RetroArch/*/Probe.gb/keep > /run/check
 echo 'pcm.default { type null }' > /run/alsa.conf
 # Keep the ELF on SquashFS. Only the bind-mounted wrapper sees fake devices.
 : > /run/ra

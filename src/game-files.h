@@ -18,12 +18,6 @@
 #define RECENT DATA "/.flip-recent-v1"
 enum { PATH_CAP = 768, RECENT_LIMIT = 12 };
 
-static inline bool autostart_enabled(void)
-{
-    struct stat st;
-    return !access(MOUNTED, F_OK) && !lstat(AUTOSTART, &st) && S_ISREG(st.st_mode);
-}
-
 static inline void boot_failure(const char *phase, const char *reason)
 {
     FILE *log = fopen(FLIP_RUN "/flip-boot.log", "a");

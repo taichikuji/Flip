@@ -16,7 +16,5 @@ extern const unsigned theme_count;
 unsigned theme_load(void);
 bool theme_save(unsigned index);
 int theme_find(const char *id);
-unsigned theme_read_at(int dir);
-bool theme_write_at(int dir, unsigned index);
 
 #endif

@@ -1,11 +1,6 @@
 #include "theme.h"
 
-#include <errno.h>
-#include <fcntl.h>
-#include <stdio.h>
-#include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include "settings.h"
 
 // Flip interpretations of the supplied swatches; adjusted for the 320×240 LCD.
 const struct flip_theme themes[] = {
@@ -41,10 +36,6 @@ const struct flip_theme themes[] = {
 };
 const unsigned theme_count = sizeof(themes) / sizeof(*themes);
 
-#define DATA_DIR "/run/flip-data"
-#define DATA_MARKER "/run/flip-data.mounted"
-#define THEME_FILE ".flip-theme"
-
 int theme_find(const char *id)
 {
     for (unsigned i = 0; i < theme_count; ++i)
@@ -53,75 +44,9 @@ int theme_find(const char *id)
     return -1;
 }
 
-unsigned theme_read_at(int dir)
-{
-    int fd = openat(dir, THEME_FILE, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
-    if (fd < 0)
-        return 0;
-    char value[32];
-    struct stat st;
-    ssize_t n = fstat(fd, &st) == 0 && S_ISREG(st.st_mode)
-        ? read(fd, value, sizeof(value)) : -1;
-    close(fd);
-    if (n <= 1 || n >= (ssize_t)sizeof(value) || value[n - 1] != '\n'
-        || memchr(value, '\0', (size_t)n))
-        return 0;
-    value[n - 1] = '\0';
-    int index = theme_find(value);
-    return index >= 0 ? (unsigned)index : 0;
-}
-
-bool theme_write_at(int dir, unsigned index)
-{
-    if (index >= theme_count)
-        return false;
-    char temp[48];
-    int fd = -1;
-    for (unsigned attempt = 0; attempt < 16; ++attempt) {
-        snprintf(temp, sizeof(temp), ".flip-theme.%ld.%u", (long)getpid(), attempt);
-        fd = openat(dir, temp, O_WRONLY | O_CLOEXEC | O_CREAT | O_EXCL, 0644);
-        if (fd >= 0 || errno != EEXIST)
-            break;
-    }
-    if (fd < 0)
-        return false;
-    // Keep the older selection intact if a write fails; only replace a full file.
-    bool ok = dprintf(fd, "%s\n", themes[index].id) > 0 && fsync(fd) == 0;
-    if (close(fd) < 0)
-        ok = false;
-    if (ok && renameat(dir, temp, dir, THEME_FILE) == 0) {
-        // Some FAT implementations do not support syncing a directory.
-        if (fsync(dir) != 0)
-            sync();
-        return true;
-    }
-    unlinkat(dir, temp, 0);
-    return false;
-}
-
-static int data_directory(void)
-{
-    if (access(DATA_MARKER, F_OK) < 0)
-        return -1;
-    return open(DATA_DIR, O_RDONLY | O_CLOEXEC | O_DIRECTORY | O_NOFOLLOW);
-}
-
 unsigned theme_load(void)
 {
-    int dir = data_directory();
-    if (dir < 0)
-        return 0;
-    unsigned index = theme_read_at(dir);
-    close(dir);
-    return index;
-}
-
-bool theme_save(unsigned index)
-{
-    int dir = data_directory();
-    if (dir < 0)
-        return false;
-    bool ok = theme_write_at(dir, index);
-    close(dir);
-    return ok;
+    char id[VALUE_SIZE];
+    int i = setting_get("theme", OLD_THEME, id) ? theme_find(id) : -1;
+    return i < 0 ? 0 : (unsigned)i;
 }

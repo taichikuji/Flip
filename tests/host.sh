@@ -43,7 +43,7 @@ mkdir "$work/edits"
 compile explorer -D_GNU_SOURCE tests/test_explorer.c src/editor.c "${shared[@]}"
 mkdir "$work/files"
 "$work/explorer" "$work/files"
-compile menu src/{menu,sound}.c "${shared[@]}"
+compile menu src/{menu,sound,settings}.c "${shared[@]}"
 python3 tests/test_menu.py "$work/menu"
 compile homebrew -D_GNU_SOURCE tests/test_homebrew.c src/{ipk,keypad,app-profile}.c -lz
 python3 tests/test_homebrew.py "$work/homebrew"
@@ -54,16 +54,17 @@ compile app-profile -D_GNU_SOURCE tests/test_app_profile.c src/apps.c
 mkdir "$work/profiles"
 "$work/app-profile" "$work/profiles"
 compile menu.o -Dmain=menu_main -c src/menu.c
-compile screen tests/test_screen.c "$work/menu.o" src/{screen,theme,battery,sound}.c \
+compile screen tests/test_screen.c "$work/menu.o" src/{screen,theme,battery,sound,settings}.c \
     -Wl,--wrap={open,close,ioctl,mmap,munmap,system,read}
 "$work/screen"
-compile sound tests/test_sound.c src/sound.c -Wl,--wrap={open,ioctl}
-compile theme tests/test_theme.c src/theme.c
+compile settings '-DFLIP_RUN="."' tests/test_settings.c src/{sound,theme,settings}.c -Wl,--wrap=fsync
+compile sound '-DFLIP_RUN="."' tests/test_sound.c src/{sound,settings,theme}.c -Wl,--wrap={open,ioctl}
+compile theme '-DFLIP_RUN="."' tests/test_theme.c src/{theme,settings}.c
 for name in library title buttons; do
     compile "$name" "tests/music/test_$name.c" "src/music/$name.c"
 done
 compile mapping tests/music/test_button_menu.c src/music/{button-menu,buttons}.c
-for name in sound theme library buttons mapping; do
+for name in settings sound theme library buttons mapping; do
     mkdir "$work/$name-data"
     "$work/$name" "$work/$name-data"
 done

@@ -3,7 +3,7 @@
 #include "sound.h"
 #include "keypad.h"
 #include "theme.h"
-#include "game-files.h"
+#include "settings.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -32,19 +32,6 @@ static long long brightness_now_ms(void)
 }
 
 static const char *const labels[] = {"Theme", "Brightness", "Sound", "USB tools", "Help", "Auto-start last played game", "Restart", "Shut down"};
-
-static bool toggle_autostart(bool enabled)
-{
-    if (!lock_data()) return false;
-    bool ok;
-    if (enabled) ok = !unlink(AUTOSTART);
-    else {
-        int fd = open(AUTOSTART, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0644);
-        ok = fd >= 0 && !close(fd);
-    }
-    rmdir(USB_LOCK);
-    return ok;
-}
 
 static void draw(unsigned selected, bool confirm, bool proceed, bool autostart)
 {
@@ -486,7 +473,7 @@ int main(int argc, char **argv)
             break;
         case KEY_LEFTALT: // Physical A, Miyoo layout 1.
             if (!confirm && selected == SETTING_AUTOSTART) {
-                if (preview || toggle_autostart(autostart)) autostart = !autostart;
+                if (preview || save_number("autostart", !autostart)) autostart = !autostart;
                 else {
                     screen_status("Not saved", "Check DATA and turn off MTP");
                     sleep(1);
