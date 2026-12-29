@@ -2,7 +2,8 @@
 
 This is the working backlog, not a release checklist. See [Testing](docs/TESTING.md)
 for recorded results and [GitHub Releases](https://github.com/taichikuji/Flip/releases)
-for published builds.
+for published builds. Development prereleases support physical testing; open
+hardware experiments are not blockers to publishing a test image.
 
 ## Apps and everyday use
 
@@ -14,7 +15,7 @@ for published builds.
 
 ## Games
 
-- [ ] Before release, validate [Boot to Game recovery](https://github.com/taichikuji/Flip/issues/3)
+- [ ] Before the next stable release, validate [Boot to Game recovery](https://github.com/taichikuji/Flip/issues/3)
   on the original V90 with a backed-up spare card and stock clock
   - [ ] Alternate cold boots to Home and the same game on two cards. Record
     logo-to-frame time, audio, input and any failure log before rebooting.
@@ -32,10 +33,19 @@ for published builds.
   shrinking the list or animating every row ([MiyooCFW #579](https://github.com/TriForceX/MiyooCFW/issues/579)).
 - [x] Tell users when the 4,096-ROM catalog limit is reached; keep the bound
   and leave all files untouched ([#672](https://github.com/TriForceX/MiyooCFW/issues/672)).
-- [ ] Compare existing lightweight scaling options on the V90; expose a
-  smoother option only if it preserves playable frame timing ([#546](https://github.com/TriForceX/MiyooCFW/issues/546)).
+- [x] Compare existing lightweight scaling options in ARM926/QEMU and migrate
+  factory presets without changing their appearance.
+- [ ] Compare the presets on the physical V90; change defaults only if it
+  preserves playable frame timing ([#546](https://github.com/TriForceX/MiyooCFW/issues/546)).
 
 ## Hardware experiments
+
+- [x] Bound shutdown waits and unify launcher preferences; verify brightness
+  restoration and migration in host and QEMU tests.
+- [ ] In dev1, repeat immediate shutdown after gpSP, verify brightness and
+  volume after a cold boot, and check shutdown after real MTP transfers.
+- [x] Compare GBA CPU frequency settings on the original V90 and document
+  the results without changing the factory frequency.
 
 - [ ] On the original V90, time cold boot to Home and D-pad response with a
   large SD catalog. Check RGB565 output for tearing, focus after USB rescans,
