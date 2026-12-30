@@ -22,7 +22,10 @@ hardware experiments are not blockers to publishing a test image.
     logo-to-frame time, audio, input and any failure log before rebooting.
   - [ ] Hold B once, release at Home, then reboot without B. Check a slow core,
     a missing ROM and a manual retry. Check the last-game target after an app.
-  - [ ] Confirm save states, custom settings and clock restoration on exit.
+  - [x] Confirm clock restoration on exit with a 720 MHz GBA profile (dev1,
+    original V90, 30 December 2026). Serial checks also confirmed that
+    RetroArch exited and available memory recovered.
+  - [ ] Confirm save states and custom settings on exit.
     Verify MTP transfer, rescan, clean shutdown and a subsequent cold boot.
 - [x] Verify the 68 core hashes, stage selected submodule notices and reproduce 4 MiB gpSP.
 - [x] PicoDrive and Snes9x 2002 variants rebuilt and reviewed for v1.0.0,
