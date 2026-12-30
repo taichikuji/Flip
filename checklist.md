@@ -15,13 +15,14 @@ hardware experiments are not blockers to publishing a test image.
 
 ## Games
 
-- [ ] Before the next stable release, validate [Boot to Game recovery](https://github.com/taichikuji/Flip/issues/3)
-  on the original V90 with a backed-up spare card and stock clock
+- [x] Confirm normal Boot to Game and in-game save/load on the original V90 with v1.0.0-dev1 (30 December 2026).
+- [ ] Before the next stable release, validate the remaining [Boot to Game recovery](https://github.com/taichikuji/Flip/issues/3)
+  scenarios on the original V90 with a backed-up spare card and stock clock
   - [ ] Alternate cold boots to Home and the same game on two cards. Record
     logo-to-frame time, audio, input and any failure log before rebooting.
   - [ ] Hold B once, release at Home, then reboot without B. Check a slow core,
     a missing ROM and a manual retry. Check the last-game target after an app.
-  - [ ] Confirm saves, states, custom settings and clock restoration on exit.
+  - [ ] Confirm save states, custom settings and clock restoration on exit.
     Verify MTP transfer, rescan, clean shutdown and a subsequent cold boot.
 - [x] Verify the 68 core hashes, stage selected submodule notices and reproduce 4 MiB gpSP.
 - [x] PicoDrive and Snes9x 2002 variants rebuilt and reviewed for v1.0.0,
@@ -37,15 +38,21 @@ hardware experiments are not blockers to publishing a test image.
   factory presets without changing their appearance.
 - [ ] Compare the presets on the physical V90; change defaults only if it
   preserves playable frame timing ([#546](https://github.com/TriForceX/MiyooCFW/issues/546)).
+  - [x] GBA (Pokémon Emerald): normal gameplay and save/load tested on dev1.
+  - [ ] GB/GBC, NES and SNES: check image, controls, audio and return to launcher.
 
 ## Hardware experiments
 
 - [x] Bound shutdown waits and unify launcher preferences; verify brightness
   restoration and migration in host and QEMU tests.
-- [ ] In dev1, repeat immediate shutdown after gpSP, verify brightness and
-  volume after a cold boot, and check shutdown after real MTP transfers.
-- [ ] On the original V90, check USB Serial after returning from games and
-  reconnecting the cable; see the [historical reproduction](docs/TESTING.md#regressions-and-measurements-identified-in-the-dev22dev23-tests).
+- [x] On dev1, repeat immediate shutdown after gpSP and verify brightness and
+  volume persistence after power cycling (original V90, 30 December 2026).
+- [x] Verify USB Serial on dev1: macOS enumeration and interactive shell;
+  read-only SquashFS, writable VFAT DATA and active 256 MiB swap confirmed.
+- [ ] Check shutdown after a real MTP transfer; USB Serial passed, but MTP
+  itself was not tested on dev1.
+- [ ] Check USB Serial after returning from games and reconnecting the cable;
+  see the [historical reproduction](docs/TESTING.md#regressions-and-measurements-identified-in-the-dev22dev23-tests).
 - [x] Compare GBA CPU frequency settings on the original V90 and document
   the results without changing the factory frequency.
 
